@@ -1,0 +1,872 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.7">
+    <model name="Delta">
+        <link name="Forearm">
+            <pose>0.16060436559606203 -0.05502798608085598 0.04461074320263194 -0.11213980335967412 -0.25164964046224125 -0.09887165590651237</pose>
+            <inertial>
+                <mass>0.2155598849150598</mass>
+                <pose>-0.16790244969603527 0.05198444706035788 0.4386228519799359 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.001956700647850435</ixx>
+                    <iyy>0.0020021263126948105</iyy>
+                    <izz>9.413791552359877e-05</izz>
+                    <ixy>3.934393600483196e-05</ixy>
+                    <iyz>-0.00020933694586232668</iyz>
+                    <ixz>0.00036258309210252654</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Forearm_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Forearm_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Forearm">
+            <pose>0.300117616482488 -0.046017809239469014 0.012604606878553568 -0.07818641188714043 0.1344685220559936 -0.0052674124684442365</pose>
+            <inertial>
+                <mass>0.2155598849150598</mass>
+                <pose>-0.16790244969603518 0.05198444706035782 0.4386228519799349 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.001956700647850603</ixx>
+                    <iyy>0.0020021263126948695</iyy>
+                    <izz>9.413791552360031e-05</izz>
+                    <ixy>3.9343936004835745e-05</ixy>
+                    <iyz>-0.00020933694586232536</iyz>
+                    <ixz>0.00036258309210254725</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Forearm_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Forearm_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Forearm">
+            <pose>0.13260436559605843 -0.10352540869279425 0.04461074320263351 -0.11213980335962773 -0.2516496404622617 -0.09887165590662245</pose>
+            <inertial>
+                <mass>0.2155598849150598</mass>
+                <pose>-0.16790244969603518 0.051984447060357826 0.43862285197993595 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.001956700647850423</ixx>
+                    <iyy>0.0020021263126947983</iyy>
+                    <izz>9.413791552360659e-05</izz>
+                    <ixy>3.934393600483453e-05</ixy>
+                    <iyz>-0.00020933694586233075</iyz>
+                    <ixz>0.0003625830921025322</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Forearm_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Forearm_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Forearm">
+            <pose>0.33178068713457737 0.17455577136100212 0.8790029947538807 3.0634062417026517 0.1344685220559937 -0.0052674124684417714</pose>
+            <inertial>
+                <mass>0.2155598849150598</mass>
+                <pose>-0.16790244969603332 0.051984447060357715 0.43862285197992407 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.001956700647850878</ixx>
+                    <iyy>0.0020021263126945355</iyy>
+                    <izz>9.413791552348712e-05</izz>
+                    <ixy>3.9343936004381356e-05</ixy>
+                    <iyz>-0.00020933694586233755</iyz>
+                    <ixz>0.0003625830921025094</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Forearm_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Forearm_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Forearm">
+            <pose>-0.10363737972652129 -0.30951572331837646 -0.04294521502439231 -8.90409693080711e-15 0.15542841961036638 -1.5707963267948921</pose>
+            <inertial>
+                <mass>0.2155598849150598</mass>
+                <pose>-0.16790244969603454 0.05198444706035763 0.4386228519799354 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.0019567006478505146</ixx>
+                    <iyy>0.00200212631269509</iyy>
+                    <izz>9.413791552364912e-05</izz>
+                    <ixy>3.934393600492391e-05</ixy>
+                    <iyz>-0.00020933694586234395</iyz>
+                    <ixz>0.0003625830921025972</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Forearm_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Forearm_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Forearm">
+            <pose>0.0899922916468178 0.07920901972922671 0.017964938253027044 8.618073546460171e-15 -0.15542841961036727 1.5707963267949</pose>
+            <inertial>
+                <mass>0.2155598849150598</mass>
+                <pose>-0.16790244969603443 0.051984447060357444 0.43862285197993583 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.001956700647850106</ixx>
+                    <iyy>0.0020021263126941743</iyy>
+                    <izz>9.413791552361715e-05</izz>
+                    <ixy>3.934393600476628e-05</ixy>
+                    <iyz>-0.00020933694586232007</iyz>
+                    <ixz>0.0003625830921024906</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Forearm_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Forearm_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Forearm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.06356651482381388 -0.01678399907250519 0.2797492437760369 3.1052659496911073 -0.2726707091473834 -0.38945894072896253</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.00012499999999999892 3.137011384808468e-13 6.965998958219366e-18 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.0750665870687786e-08</ixx>
+                    <iyy>3.869066062481013e-08</iyy>
+                    <izz>3.869065946396507e-08</izz>
+                    <ixy>4.681987540645216e-19</ixy>
+                    <iyz>-9.367820437163038e-21</iyz>
+                    <ixz>-7.510799961981491e-21</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Upperarm">
+            <pose>0.1417248802458313 -0.08182489776079574 0.04377787032761472 -0.14016009842919414 -0.23740718188682902 0.01674312193851488</pose>
+            <inertial>
+                <mass>0.3981999432465738</mass>
+                <pose>-0.13273294242551215 0.06545351241050891 0.6016861044354204 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.0002775220255437742</ixx>
+                    <iyy>0.0008154066111719881</iyy>
+                    <izz>0.0010216537469959622</izz>
+                    <ixy>0.00040041110919606206</ixy>
+                    <iyz>7.36475356795956e-05</iyz>
+                    <ixz>-0.00013807077932273185</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Upperarm_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Upperarm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Upperarm_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Upperarm.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="EndEffector">
+            <pose>0.06267820398096506 -0.04490186294036274 -0.023870877830052782 -0.14016009842919644 -0.23740718188658277 0.016743121938514027</pose>
+            <inertial>
+                <mass>0.39389149989054817</mass>
+                <pose>-0.0068228359993555004 -0.008499366389758164 0.3209743114200764 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.00021998575764763348</ixx>
+                    <iyy>0.00021998990149410278</iyy>
+                    <izz>0.0004126790056730791</izz>
+                    <ixy>3.443186084602921e-09</ixy>
+                    <iyz>-6.277147218050475e-10</iyz>
+                    <ixz>-5.178380946838307e-10</ixz>
+                </inertia>
+            </inertial>
+            <visual name="EndEffector_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/EndEffector.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="EndEffector_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/EndEffector.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Shaft">
+            <pose>0.031137712925060547 0.07513615880440122 0.6131802144262175 3.141592653589776 0.15542841961040715 0.5235987755982997</pose>
+            <inertial>
+                <mass>0.007554086804915515</mass>
+                <pose>-1.4562190429195931e-16 0.05899999999999999 0.00046400860118126137 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>3.2669924603662533e-07</ixx>
+                    <iyy>5.442481790310164e-08</iyy>
+                    <izz>3.3708857412988416e-07</izz>
+                    <ixy>2.8950678115306354e-21</ixy>
+                    <iyz>-1.3678719156640334e-19</iyz>
+                    <ixz>-5.826660234823527e-20</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Shaft_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Shaft.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Shaft_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Shaft.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Upperarm-2">
+            <pose>-0.08153146214575656 -0.04707221161728928 0.017381803822846324 -0.07818641188715027 0.13446852205599624 -0.005267412468416073</pose>
+            <inertial>
+                <mass>0.3971650896035882</mass>
+                <pose>0.11968151838121134 0.06291268912288323 0.6272132910110797 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.0003370843021191308</ixx>
+                    <iyy>0.0007592692422726543</iyy>
+                    <izz>0.000997719985683267</izz>
+                    <ixy>-0.00042031570953692866</ixy>
+                    <iyz>-0.00010087409420376681</iyz>
+                    <ixz>-0.00016380350935656551</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Upperarm-2_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Upperarm-2.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Upperarm-2_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Upperarm-2.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Shaft">
+            <pose>0.04662745596015331 -0.08319104497595362 0.6131802144262212 3.1415926535897856 0.15542841961036513 -1.5707963267948892</pose>
+            <inertial>
+                <mass>0.007554086804915515</mass>
+                <pose>1.3209648219020265e-16 0.0589999999999999 0.000464008601181766 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>3.2669924603727993e-07</ixx>
+                    <iyy>5.442481790371078e-08</iyy>
+                    <izz>3.3708857412996977e-07</izz>
+                    <ixy>5.420713026857619e-20</ixy>
+                    <iyz>8.55107990671303e-20</iyz>
+                    <ixz>-2.276070173500911e-19</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Shaft_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Shaft.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Shaft_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Shaft.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Upperarm-3">
+            <pose>-5.52891066263328e-15 0.09391951973130575 0.020269957138447696 0.15542841961036793 9.384792627100911e-15 1.3046229916587537e-16</pose>
+            <inertial>
+                <mass>0.3981999721826147</mass>
+                <pose>-0.007782514579921027 -0.15451478856498851 0.6016734071411826 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>0.0010277363053133037</ixx>
+                    <iyy>6.406753623145934e-05</iyy>
+                    <izz>0.001023095934713921</izz>
+                    <ixy>3.095832523377639e-05</ixy>
+                    <iyz>-0.00015229113585384432</iyz>
+                    <ixz>5.0061223673661e-06</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Upperarm-3_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Upperarm-3.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Upperarm-3_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Upperarm-3.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="Shaft">
+            <pose>-0.09823279614133712 -0.017441954052258204 0.6131802144262206 -3.1415926535897687 0.1554284196103946 2.617993877991504</pose>
+            <inertial>
+                <mass>0.007554086804915515</mass>
+                <pose>4.472333961502706e-19 0.05900000000000016 0.00046400860118152006 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>3.266992460367774e-07</ixx>
+                    <iyy>5.442481790387996e-08</iyy>
+                    <izz>3.370885741296895e-07</izz>
+                    <ixy>2.74521824502508e-19</ixy>
+                    <iyz>-5.391134876387474e-20</iyz>
+                    <ixz>1.2747184111687178e-19</ixz>
+                </inertia>
+            </inertial>
+            <visual name="Shaft_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Shaft.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="Shaft_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/Shaft.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.18782109994148158 0.06366900596474706 0.558934011910904 3.0239254591732156 -0.2491555017446411 -0.07656614503690501</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.00012499999999998813 3.1370642227237177e-13 -2.83044529654497e-17 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.075066587119441e-08</ixx>
+                    <iyy>3.869066062528903e-08</iyy>
+                    <izz>3.8690659463972394e-08</izz>
+                    <ixy>4.68316368807869e-19</ixy>
+                    <iyz>4.508713364842788e-20</iyz>
+                    <ixz>4.400600858782107e-21</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.1598210999414819 0.1121664285766758 0.558934011910903 -3.044435517948512 0.2576947317112504 2.9832656974347884</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.0001250000000000263 3.137083120028771e-13 -2.465882316046719e-17 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.07506658707738e-08</ixx>
+                    <iyy>3.8690660624977294e-08</iyy>
+                    <izz>3.869065946388905e-08</izz>
+                    <ixy>5.025244230399995e-19</ixy>
+                    <iyz>-4.083377093868021e-21</iyz>
+                    <ixz>1.31577965677585e-19</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.1878210999414817 0.06366900596474707 0.5589340119109041 0.2588620858269606 -0.09393937820917472 -1.753957079813754</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.00012499999999999363 3.1371000818635397e-13 -1.1133401058710524e-17 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.0750665870894985e-08</ixx>
+                    <iyy>3.869066062516864e-08</iyy>
+                    <izz>3.869065946403842e-08</izz>
+                    <ixy>4.35751302067422e-19</ixy>
+                    <iyz>-1.7766185196413928e-20</iyz>
+                    <ixz>-1.2482569033731464e-20</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.06356651482381373 -0.016783999072505225 0.2797492437760369 -3.105265949691113 0.2726707091473797 2.752133712860831</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.000124999999999999 3.1370096610964203e-13 -7.054090384733813e-18 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.0750665870650576e-08</ixx>
+                    <iyy>3.869066062480197e-08</iyy>
+                    <izz>3.8690659463963454e-08</izz>
+                    <ixy>4.846133778388122e-19</ixy>
+                    <iyz>-3.839565608318016e-21</iyz>
+                    <ixz>3.038399826029781e-20</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.03556651482381295 0.03171342353942383 0.27974924377603644 2.8701668181355595 0.044875325647805824 1.2070202119632032</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.00012499999999999474 3.137006364020673e-13 5.8648561267887755e-18 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.075066587077599e-08</ixx>
+                    <iyy>3.869066062487638e-08</iyy>
+                    <izz>3.869065946396326e-08</izz>
+                    <ixy>4.553457632127313e-19</ixy>
+                    <iyz>-4.579271871093561e-21</iyz>
+                    <ixz>6.420989504942877e-22</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.03556651482381312 0.03171342353942385 0.2797492437760364 2.8701668181355573 0.04487532564780453 1.2070202119632019</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.00012499999999998938 3.136999071066997e-13 4.758631097674659e-18 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.075066587066677e-08</ixx>
+                    <iyy>3.8690660624777547e-08</iyy>
+                    <izz>3.869065946395439e-08</izz>
+                    <ixy>4.566454707502052e-19</ixy>
+                    <iyz>-3.6343007393129824e-20</iyz>
+                    <ixz>-2.8386770671288527e-21</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <link name="DummyLink">
+            <pose>-0.15982109994148197 0.1121664285766758 0.558934011910903 -3.0209753955731147 0.2477635126802583 3.077022836013992</pose>
+            <inertial>
+                <mass>0.003995163377570055</mass>
+                <pose>-0.00012499999999998978 3.137068877169763e-13 4.70950318673391e-19 0.0 0.0 0.0</pose>
+                <inertia>
+                    <ixx>4.07506658708447e-08</ixx>
+                    <iyy>3.8690660624730556e-08</iyy>
+                    <izz>3.869065946393044e-08</izz>
+                    <ixy>4.410293347609697e-19</ixy>
+                    <iyz>1.128605227767351e-20</iyz>
+                    <ixz>-3.711228536280414e-20</ixz>
+                </inertia>
+            </inertial>
+            <visual name="DummyLink_visual">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </visual>
+            <collision name="DummyLink_collision">
+                <geometry>
+                    <mesh>
+                        <uri>model://Delta/meshes/DummyLink.stl</uri>
+                        <scale>0.001 0.001 0.001</scale>
+                    </mesh>
+                </geometry>
+            </collision>
+        </link>
+        <joint name="Upperarm-3_Revolute-29" type="revolute">
+            <pose>4.5206152960087376e-07 -4.559601539354291e-07 -4.0825946509638875e-07 0.0 0.0 0.0</pose>
+            <parent>Upperarm-3</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.0 -0.154803 0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-30" type="revolute">
+            <pose>-0.180998455960151 -0.313037466886661 0.06370978334573592 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.0 -0.154803 0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-31" type="revolute">
+            <pose>-0.08474445596015014 -0.14242314189905503 0.3195673977214325 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.0 0.154803 -0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="Upperarm-3_Revolute-32" type="revolute">
+            <pose>4.520615301489069e-07 -4.5596015409849293e-07 -4.082594641115015e-07 0.0 0.0 0.0</pose>
+            <parent>Upperarm-3</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.0 -0.154803 0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-33" type="revolute">
+            <pose>-0.12499845596015104 -0.31303746688666184 0.06370978334573635 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.0 -0.154803 0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-34" type="revolute">
+            <pose>-0.02874445596015002 -0.14242314189905564 0.3195673977214333 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.0 0.154803 -0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="Upperarm-2_Revolute-35" type="revolute">
+            <pose>-9.257607173378881e-08 -4.0087892088460667e-07 -1.8350219013717121e-07 0.0 0.0 0.0</pose>
+            <parent>Upperarm-2</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.134064 0.077402 0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-36" type="revolute">
+            <pose>0.04900624880972288 -0.3331149664452484 0.10272957394197473 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.134064 0.077402 0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-37" type="revolute">
+            <pose>-0.05844817886587803 -0.1996295430416259 0.37562586734418385 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.134064 -0.077402 -0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="Upperarm-2_Revolute-38" type="revolute">
+            <pose>-5.139143769285882e-07 -3.9867295723522273e-07 -1.5079132014729716e-07 0.0 0.0 0.0</pose>
+            <parent>Upperarm-2</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.134064 0.077402 0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-39" type="revolute">
+            <pose>-0.0587409111287767 -0.14413583820866432 0.3681183356650663 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.134064 -0.077402 -0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-40" type="revolute">
+            <pose>-0.10694560147779816 -0.17162954304162736 0.37562586734417586 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.134064 -0.077402 -0.987945</xyz>
+            </axis>
+        </joint>
+        <joint name="EndEffector_Revolute-43" type="revolute">
+            <pose>4.97571924719e-07 -1.8081154457403667e-07 1.2063545579270415e-07 0.0 0.0 0.0</pose>
+            <parent>EndEffector</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-44" type="revolute">
+            <pose>0.0072122882944033444 -0.05553300502398359 1.7801903139034312e-07 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-45" type="revolute">
+            <pose>4.97571924719e-07 -1.8081154457403667e-07 1.2063545579270415e-07 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.235183 -0.135783 -0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="EndEffector_Revolute-49" type="revolute">
+            <pose>-5.569433241960146e-07 -3.6377422637098557e-07 1.780190372832085e-07 0.0 0.0 0.0</pose>
+            <parent>EndEffector</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-50" type="revolute">
+            <pose>-5.569433242357545e-07 -3.637742265496839e-07 1.7801903729301062e-07 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-51" type="revolute">
+            <pose>-0.05523081327199759 -0.009251190486785911 1.2063546228316195e-07 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.235183 -0.135783 -0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="Shaft_Revolute-52" type="revolute">
+            <pose>0.06613802813765933 0.014514016245290272 0.6131800116165961 0.0 0.0 0.0</pose>
+            <parent>Shaft</parent>
+            <child>Upperarm-2</child>
+            <axis>
+                <xyz expressed_in="__model__">0.5 -0.866025 0.0</xyz>
+            </axis>
+        </joint>
+        <joint name="Upperarm-3_Revolute-53" type="revolute">
+            <pose>-1.1239881165195041e-08 0.07000045596015325 2.1880380760415185e-07 0.0 0.0 0.0</pose>
+            <parent>Upperarm-3</parent>
+            <child>Shaft</child>
+            <axis>
+                <xyz expressed_in="__model__">-1.0 -0.0 0.0</xyz>
+            </axis>
+        </joint>
+        <joint name="Upperarm_Revolute-54" type="revolute">
+            <pose>2.9444660501889917e-07 0.07000005030697726 1.7090510233088977e-07 0.0 0.0 0.0</pose>
+            <parent>Upperarm</parent>
+            <child>Shaft</child>
+            <axis>
+                <xyz expressed_in="__model__">0.5 0.866025 -0.0</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-55" type="revolute">
+            <pose>-0.05255293874694086 0.019343026036278646 -9.316134692826205e-08 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="Upperarm_Revolute-56" type="revolute">
+            <pose>9.407673210386326e-08 -5.9386141031601936e-09 3.577777133344104e-08 0.0 0.0 0.0</pose>
+            <parent>Upperarm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-57" type="revolute">
+            <pose>0.03003890760726617 0.05976343561052391 -0.3088398196323039 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.235183 -0.135783 -0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="Forearm_Revolute-58" type="revolute">
+            <pose>-1.5773802858042835e-07 -4.0030964663662065e-07 9.31613525132904e-08 0.0 0.0 0.0</pose>
+            <parent>Forearm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="Upperarm_Revolute-59" type="revolute">
+            <pose>-1.2057613884619142e-07 -4.1302602049355805e-07 9.31613525327122e-08 0.0 0.0 0.0</pose>
+            <parent>Upperarm</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">-0.235183 0.135783 0.96242</xyz>
+            </axis>
+        </joint>
+        <joint name="DummyLink_Revolute-60" type="revolute">
+            <pose>-0.04042056731226196 -0.08259224666385492 0.3088398196323077 0.0 0.0 0.0</pose>
+            <parent>DummyLink</parent>
+            <child>DummyLink</child>
+            <axis>
+                <xyz expressed_in="__model__">0.235183 -0.135783 -0.96242</xyz>
+            </axis>
+        </joint>
+    </model>
+</sdf>
