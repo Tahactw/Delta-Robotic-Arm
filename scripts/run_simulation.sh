@@ -21,8 +21,14 @@ done
 for f in /usr/lib/*/gz-rendering-*/engine-plugins/libgz-rendering*-ogre2.so.*; do
   [ -e "$f" ] && ln -sf "$f" "$PLUG/libgz-rendering-ogre2.so"
 done
+for f in /usr/lib/*/libgz-sim8-*-system.so.*; do
+  [ -e "$f" ] || continue
+  base=$(basename "$f" | sed 's/^libgz-sim8-/gz-sim-/; s/\.so\..*//')
+  ln -sf "$f" "$PLUG/lib${base}.so"
+done
 export GZ_SIM_PHYSICS_ENGINE_PATH="$PLUG${GZ_SIM_PHYSICS_ENGINE_PATH:+:$GZ_SIM_PHYSICS_ENGINE_PATH}"
 export GZ_RENDERING_PLUGIN_PATH="$PLUG${GZ_RENDERING_PLUGIN_PATH:+:$GZ_RENDERING_PLUGIN_PATH}"
+export GZ_SIM_SYSTEM_PLUGIN_PATH="$PLUG${GZ_SIM_SYSTEM_PLUGIN_PATH:+:$GZ_SIM_SYSTEM_PLUGIN_PATH}"
 OUT="${1:-/tmp/delta_gazebo_motion.mp4}"
 export DELTA_FRAMES=/tmp/delta_frames
 rm -rf "$DELTA_FRAMES"; mkdir -p "$DELTA_FRAMES"

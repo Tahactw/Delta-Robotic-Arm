@@ -25,6 +25,7 @@
     </light>
     <model name="ground_plane">
       <static>true</static>
+      <pose>0 0 -0.02 0 0 0</pose>
       <link name="link">
         <collision name="collision"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry></collision>
         <visual name="visual"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry>
@@ -34,7 +35,7 @@
     <include><uri>model://DeltaFixed</uri></include>
     <model name="camera_rig">
       <static>true</static>
-      <pose>0.55 -0.55 0.60 0 0.28 2.356</pose>
+      <pose>0.76 -0.20 0.44 0 0.30 2.880</pose>
       <link name="camera_link">
         <sensor name="delta_camera" type="camera">
           <topic>/delta/camera</topic>

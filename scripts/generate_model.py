@@ -1,18 +1,12 @@
 """Generate models/DeltaFixed/model.sdf + worlds/delta_world.sdf.
 
-Faithful rebuild from Taha's own design, NOT an invented robot:
-* STL vertices are in CAD assembly coordinates (mm). Upperarm /
-  Upperarm-2 / Upperarm-3 / EndEffector placed exactly where CAD puts
-  them (relative to centre (-7,-9,613) mm); the one arm CAD leaves
-  raised (Upperarm-2, tip z=640 vs 593 mm) is rotated about its motor
-  axis down to match the other two -> 3-fold symmetry.
-* No invented motor boxes, no invented base disc. base_link is an
-  invisible frame carrying only his three Shaft meshes at their
-  exported poses, fixed to the world.
-* Six Forearm rods (his mesh) in parallelogram pairs, universal joints
-  both ends, upper-arm tip anchors -> effector ball anchors; DummyLink
-  balls at rod ends. Geometry measured: delta_kinematics.py.
-Original export models/Delta/Delta.sdf kept untouched.
+Built from Taha's STEP assembly (Delta X 1.STEP), the ground truth:
+meshes in models/DeltaFixed/meshes/ are tessellated directly from the
+STEP solids by scripts/extract_step_meshes.py (static frame/MainBox/
+gearboxes/steppers, 3 Outer Arms with pulleys, 6 OuterArm1 rods,
+MovingBase effector). No invented geometry. Anchors measured from the
+STEP: delta_kinematics.py. Original ACDC4Robot export
+models/Delta/Delta.sdf kept untouched.
 """
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,33 +16,20 @@ from delta_kinematics import (R_BASE, R_EFF, L_UPPER, L_FORE, Z_BASE,
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THETA0 = inverse_kinematics((0.0, 0.0, EFF_HOME_Z))[0]
-CAD_C = (-0.007, -0.009, 0.613)
-ARM_MESHES = ["Upperarm", "Upperarm-2", "Upperarm-3"]
-SHAFT_POSES = [
-    (0.031137712925060547, 0.07513615880440122, 0.6131802144262175,
-     3.141592653589776, 0.15542841961040715, 0.5235987755982997),
-    (0.04662745596015331, -0.08319104497595362, 0.6131802144262212,
-     3.1415926535897856, 0.15542841961036513, -1.5707963267948892),
-    (-0.09823279614133712, -0.017441954052258204, 0.6131802144262206,
-     -3.1415926535897687, 0.1554284196103946, 2.617993877991504),
-]
-FORE_CENTROID = (-168.45, 50.94, 438.63)
-FORE_PCA = [(0.183, -0.106, -0.977), (0.845, -0.491, 0.211),
-            (-0.502, -0.865, -0.001)]
+# Rotate the whole robot 30 deg in world: with an arm exactly at
+# azimuth 180 deg, gz-sim reports that motor joint offset by pi and
+# the position controller fights the closed loop.
+ROT = math.radians(30)
 
 
-def sub(a, b): return [a[i] - b[i] for i in range(3)]
 def add(a, b): return [a[i] + b[i] for i in range(3)]
+def sub(a, b): return [a[i] - b[i] for i in range(3)]
 def scale(a, s): return [x * s for x in a]
 def cross(a, b):
     return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
 def norm(a):
     n = math.sqrt(sum(x*x for x in a)); return [x/n for x in a]
 def transpose(m): return [[m[j][i] for j in range(3)] for i in range(3)]
-def mat_mul(a, b):
-    return [[sum(a[i][k]*b[k][j] for k in range(3)) for j in range(3)]
-            for i in range(3)]
-def mat_vec(m, v): return [sum(m[i][j]*v[j] for j in range(3)) for i in range(3)]
 def cols(x, y, z): return transpose([x, y, z])
 
 def rpy_from_matrix(r):
@@ -56,21 +37,14 @@ def rpy_from_matrix(r):
             math.atan2(-r[2][0], math.hypot(r[0][0], r[1][0])),
             math.atan2(r[1][0], r[0][0]))
 
+def mat_mul(a, b):
+    return [[sum(a[i][k]*b[k][j] for k in range(3)) for j in range(3)]
+            for i in range(3)]
+def rot_z(a):
+    return [[math.cos(a), -math.sin(a), 0],
+            [math.sin(a), math.cos(a), 0], [0, 0, 1]]
 def pose_str(xyz, rpy):
     return " ".join(f"{v:.6f}" for v in (*xyz, *rpy))
-
-def rot_axis(axis, ang):
-    x, y, z = norm(axis); c, s = math.cos(ang), math.sin(ang); C = 1 - c
-    return [[c+x*x*C, x*y*C-z*s, x*z*C+y*s],
-            [y*x*C+z*s, c+y*y*C, y*z*C-x*s],
-            [z*x*C-y*s, z*y*C+x*s, c+z*z*C]]
-
-def visual_from_affine(A, b, link_origin, R_link):
-    Rv = mat_mul(transpose(R_link), A)
-    t = mat_vec(transpose(R_link), sub(b, link_origin))
-    return pose_str(t, rpy_from_matrix(Rv))
-
-I3 = [[1,0,0],[0,1,0],[0,0,1]]
 
 
 def link(name, pose, mass, ixx, visuals, collision=""):
@@ -84,57 +58,41 @@ def link(name, pose, mass, ixx, visuals, collision=""):
 def mesh_visual(name, mesh, pose, color):
     return f"""      <visual name="{name}">
         <pose>{pose}</pose>
-        <geometry><mesh><uri>model://Delta/meshes/{mesh}.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <geometry><mesh><uri>model://DeltaFixed/meshes/{mesh}.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>{color}</ambient><diffuse>{color}</diffuse></material>
       </visual>"""
 
-ARM_COLOR = "0.62 0.66 0.72 1"
-ROD_COLOR = "0.25 0.26 0.29 1"
-EFF_COLOR = "0.90 0.45 0.05 1"
-STEEL = "0.55 0.58 0.62 1"
+STATIC_COLOR = "0.72 0.74 0.78 1"
+ARM_COLOR = "0.85 0.45 0.10 1"
+ROD_COLOR = "0.20 0.21 0.24 1"
+EFF_COLOR = "0.85 0.45 0.10 1"
 
 
 def build_model():
     links, joints, plugins = [], [], []
-    base_vis = []
-    for i, sp in enumerate(SHAFT_POSES, 1):
-        base_vis.append(mesh_visual(f"shaft_{i}", "Shaft",
-                                    pose_str(sub(sp[:3], CAD_C), sp[3:]), STEEL))
-    links.append(link("base_link", f"0 0 {Z_BASE:.6f} 0 0 0", 2.0, 0.01, base_vis))
+    # Static frame: mesh already in world coords (mm, axis at origin).
+    links.append(link("base_link", "0 0 0 0 0 0", 5.0, 0.05,
+                      [mesh_visual("static_mesh", "static",
+                                   pose_str([0,0,0], (0, 0, ROT)),
+                                   STATIC_COLOR)]))
     joints.append("""    <joint name="base_fixed" type="fixed">
       <parent>world</parent><child>base_link</child>
     </joint>""")
 
-    pca = [norm(list(a)) for a in FORE_PCA]
-    if sum(cross(pca[0], pca[1])[i] * pca[2][i] for i in range(3)) < 0:
-        pca[2] = scale(pca[2], -1)
-    Rv = transpose(cols(*pca))
-    cent = [c * 0.001 for c in FORE_CENTROID]
-    fore_visual = pose_str(scale(mat_vec(Rv, cent), -1), rpy_from_matrix(Rv))
-    ball = lambda x: f"{x:.6f} 0 0 0 0 0"
-
-    for i, phi in enumerate(PHIS, 1):
+    for i, phi0 in enumerate(PHIS, 1):
+        phi = phi0 + ROT
         u = [math.cos(phi), math.sin(phi), 0.0]
         tang = [-math.sin(phi), math.cos(phi), 0.0]
-        M = scale(u, R_BASE)
+        pivot = add(scale(u, R_BASE), [0, 0, Z_BASE])
         X = norm(add(scale(u, math.cos(THETA0)), [0, 0, -math.sin(THETA0)]))
         R_link = cols(X, tang, cross(X, tang))
-        if i == 2:
-            alpha = math.radians(11.0) + THETA0
-            tip_cad = sub([0.168, 0.092, 0.640], CAD_C)
-            for sgn in (1, -1):
-                A = rot_axis(tang, sgn * alpha)
-                if add(M, mat_vec(A, sub(tip_cad, M)))[2] < -0.015:
-                    break
-            b = sub(M, mat_vec(A, add(CAD_C, M)))
-        else:
-            A, b = I3, scale(CAD_C, -1)
-        arm_visual = visual_from_affine(A, b, M, R_link)
+        # mesh verts are world-aligned relative to pivot; undo link frame
+        arm_visual = pose_str([0, 0, 0], rpy_from_matrix(
+            mat_mul(transpose(R_link), rot_z(ROT))))
         links.append(link(
-            f"upperarm_{i}",
-            pose_str(add(M, [0, 0, Z_BASE]), rpy_from_matrix(R_link)),
+            f"upperarm_{i}", pose_str(pivot, rpy_from_matrix(R_link)),
             0.20, 0.0004,
-            [mesh_visual("upperarm_mesh", ARM_MESHES[i-1], arm_visual, ARM_COLOR)],
+            [mesh_visual("arm_mesh", f"arm_{i}", arm_visual, ARM_COLOR)],
             collision=f'\n      <collision name="upper_collision"><pose>{L_UPPER/2:.6f} 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.015</radius><length>{L_UPPER}</length></cylinder></geometry></collision>'))
         joints.append(f"""    <joint name="motor_{i}" type="revolute">
       <parent>base_link</parent><child>upperarm_{i}</child>
@@ -144,29 +102,28 @@ def build_model():
         plugins.append(f"""    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>motor_{i}</joint_name>
       <topic>/delta/motor_{i}/cmd_pos</topic>
-      <p_gain>300</p_gain><i_gain>0</i_gain><d_gain>25</d_gain>
+      <p_gain>600</p_gain><i_gain>0</i_gain><d_gain>40</d_gain>
       <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
     </plugin>""")
 
-        tip = sub(elbow(THETA0, phi), [0, 0, Z_BASE])
+        tip = elbow(THETA0, phi)
         for j, sgn in enumerate((-1, 1), 1):
             top = add(tip, scale(tang, sgn * ROD_OFFSET))
-            bot = add(scale(u, R_EFF), scale(tang, sgn * ROD_OFFSET))
-            bot[2] = EFF_HOME_Z - Z_BASE
-            mid = scale(add(top, bot), 0.5)
+            bot = add(add(scale(u, R_EFF), scale(tang, sgn * ROD_OFFSET)),
+                      [0, 0, EFF_HOME_Z])
             Xr = norm(sub(bot, top))
             R_rod = cols(Xr, tang, cross(Xr, tang))
             rod = f"forearm_{i}_{j}"
+            rod_visual = pose_str([0, 0, 0], rpy_from_matrix(
+                mat_mul(transpose(R_rod), rot_z(ROT))))
             links.append(link(
-                rod, pose_str(add(mid, [0, 0, Z_BASE]), rpy_from_matrix(R_rod)),
+                rod, pose_str(top, rpy_from_matrix(R_rod)),
                 0.05, 0.0004,
-                [mesh_visual("forearm_mesh", "Forearm", fore_visual, ROD_COLOR),
-                 mesh_visual("ball_top", "DummyLink", ball(-L_FORE/2), STEEL),
-                 mesh_visual("ball_bottom", "DummyLink", ball(L_FORE/2), STEEL)],
-                collision=f'\n      <collision name="rod_collision"><pose>0 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>{L_FORE}</length></cylinder></geometry></collision>'))
+                [mesh_visual("rod_mesh", f"rod_{i}_{j}", rod_visual,
+                             ROD_COLOR)],
+                collision=f'\n      <collision name="rod_collision"><pose>{L_FORE/2:.6f} 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>{L_FORE}</length></cylinder></geometry></collision>'))
             joints.append(f"""    <joint name="elbow_universal_{i}_{j}" type="universal">
       <parent>upperarm_{i}</parent><child>{rod}</child>
-      <pose>{-L_FORE/2:.6f} 0 0 0 0 0</pose>
       <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
     </joint>""")
             anchor = add(scale(u, R_EFF), scale(tang, sgn * ROD_OFFSET))
@@ -176,17 +133,17 @@ def build_model():
       <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
     </joint>""")
 
-    E = [0, 0, EFF_HOME_Z - Z_BASE]
-    eff_visual = visual_from_affine(I3, scale(CAD_C, -1), E, I3)
     links.append(link("end_effector", f"0 0 {EFF_HOME_Z:.6f} 0 0 0",
                       0.30, 0.0006,
-                      [mesh_visual("effector_mesh", "EndEffector",
-                                   eff_visual, EFF_COLOR)],
+                      [mesh_visual("effector_mesh", "effector",
+                                   pose_str([0,0,0], (0, 0, ROT)),
+                                   EFF_COLOR)],
                       collision='\n      <collision name="effector_collision"><geometry><cylinder><radius>0.05</radius><length>0.02</length></cylinder></geometry></collision>'))
 
     return f"""<?xml version="1.0"?>
-<!-- Faithful delta model from Taha's CAD/STLs. Original export untouched
-     at models/Delta/Delta.sdf. See scripts/generate_model.py. -->
+<!-- Delta robot from Taha's STEP assembly (Delta X 1.STEP): meshes
+     tessellated from the STEP solids, anchors measured from the STEP.
+     See scripts/extract_step_meshes.py + scripts/delta_kinematics.py. -->
 <sdf version="1.10">
   <model name="DeltaFixed">
     <self_collide>false</self_collide>
@@ -233,6 +190,7 @@ def build_world():
     </light>
     <model name="ground_plane">
       <static>true</static>
+      <pose>0 0 -0.02 0 0 0</pose>
       <link name="link">
         <collision name="collision"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry></collision>
         <visual name="visual"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry>
@@ -242,7 +200,7 @@ def build_world():
     <include><uri>model://DeltaFixed</uri></include>
     <model name="camera_rig">
       <static>true</static>
-      <pose>0.55 -0.55 0.60 0 0.28 2.356</pose>
+      <pose>0.76 -0.20 0.44 0 0.30 2.880</pose>
       <link name="camera_link">
         <sensor name="delta_camera" type="camera">
           <topic>/delta/camera</topic>
@@ -269,12 +227,13 @@ if __name__ == "__main__":
         fh.write("""<?xml version="1.0"?>
 <model>
   <name>DeltaFixed</name>
-  <version>2.0.0</version>
+  <version>3.0.0</version>
   <sdf version="1.10">model.sdf</sdf>
   <author><name>Dash — Squad 1 Leader</name></author>
-  <description>Faithful delta robot from the original CAD/STLs: invisible base frame with his shafts, 3 actuated revolute joints, 6 universal-jointed forearm rods, original meshes at CAD positions.</description>
+  <description>Delta robot built from the STEP assembly (Delta X 1.STEP): meshes tessellated from STEP solids (static frame/MainBox/gearboxes/steppers, Outer Arms, OuterArm1 rods, MovingBase), anchors measured from the STEP, 3 actuated revolute joints, 6 universal-jointed forearm rods.</description>
 </model>
 """)
     with open(os.path.join(ROOT, "worlds/delta_world.sdf"), "w") as fh:
         fh.write(build_world())
     print("wrote models/DeltaFixed/model.sdf, model.config, worlds/delta_world.sdf")
+    print("home theta deg:", round(math.degrees(THETA0), 2))

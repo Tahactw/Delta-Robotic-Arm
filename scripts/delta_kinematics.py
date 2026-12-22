@@ -1,32 +1,34 @@
-"""Delta geometry measured from Taha's original STL meshes / CAD assembly.
+"""Delta geometry measured from Taha's STEP assembly (Delta X 1.STEP).
 
-The STL vertices are in CAD assembly coordinates (mm). Measured anchors:
-  motor centres   radius 66 mm from centre axis, z = 613 mm (CAD)
-  upper-arm tips  radius ~203 mm, z = 593 mm (two arms; the third is
-                  raised in CAD, z = 640 mm) -> upper-arm length 139 mm,
-                  home pitch 8.3 deg below horizontal
-  effector balls  6 balls, pair midpoints radius 35 mm, z = 326 mm,
-                  pair spacing 56 mm
-  forearm rod     tip anchor -> effector anchor = 316 mm
-                  (mesh extent 330 mm including ball ends)
-Arm azimuths in CAD: 150, 30, -90 degrees.
+STEP coords: Y-up, mm, delta axis at (x=154, z=138.5). Measured:
+  motor/output-shaft pivot  radius 75 mm, height y=58 mm
+    (Bearing 8_16 centres + GT2_60T pulley centre share x/y)
+  upper-arm tip / rod top   radius 203.4 mm, y=38 mm, rod pair
+    tangential offset +/-28.6 mm -> upper arm 129.9 mm, home pitch
+    8.9 deg below horizontal
+  effector rod anchors      radius 34.8 mm, y=-229.7 mm, offset +/-28.6
+  forearm rod length        316.4 mm (anchor to anchor)
+  arm azimuths (STEP XZ)    60, -60, 180 deg
+Gazebo frame: (x, -z, y), z offset +300 mm, so azimuths negate and
+pivot height z=0.358 m, effector home z=0.0703 m.
 """
 import math
 
-R_BASE = 0.066
-R_EFF = 0.035
-L_UPPER = 0.139
-L_FORE = 0.316
-Z_BASE = 0.620          # motor plane height in world (m)
-ROD_OFFSET = 0.028      # tangential half-spacing of each rod pair (m)
-PHIS = [math.radians(a) for a in (150, 30, -90)]
-THETA_HOME = math.radians(8.3)   # upper-arm pitch below horizontal at home
-EFF_HOME_Z = Z_BASE - 0.287      # effector centre height at home
+R_BASE = 0.075
+R_EFF = 0.0348
+L_UPPER = 0.1299
+L_FORE = 0.3164
+Z_BASE = 0.358          # pivot plane height in world (m)
+ROD_OFFSET = 0.0286     # tangential half-spacing of each rod pair (m)
+PHIS = [math.radians(a) for a in (-60, 60, 180)]
+THETA_HOME = math.radians(8.86)   # upper-arm pitch below horizontal
+EFF_HOME_Z = 0.0703               # effector anchor plane height at home
 
 
 def elbow(theta, phi):
     r = R_BASE + L_UPPER * math.cos(theta)
-    return (r * math.cos(phi), r * math.sin(phi), Z_BASE - L_UPPER * math.sin(theta))
+    return (r * math.cos(phi), r * math.sin(phi),
+            Z_BASE - L_UPPER * math.sin(theta))
 
 
 def inverse_kinematics(p):
