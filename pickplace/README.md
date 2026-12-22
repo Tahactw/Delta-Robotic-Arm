@@ -17,7 +17,7 @@ echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-
   | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
 sudo apt-get update
 sudo apt-get install -y gz-sim8-cli libgz-sim8 libgz-sim8-plugins \
-  libgz-physics7-bullet libgz-rendering8-ogre2 python3-gz-sim8 \
+  libgz-physics7-bullet libgz-physics7-dartsim libgz-rendering8-ogre2 python3-gz-sim8 \
   python3-gz-transport13 python3-gz-msgs10 python3-opencv \
   python3-numpy python3-pil ffmpeg xvfb
 gz sim --version   # -> Gazebo Sim 8.x (Harmonic)
