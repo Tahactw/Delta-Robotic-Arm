@@ -77,6 +77,8 @@ SEED=3 CUBES=9 BELT_SPEED=0.03 ./run.sh
   `sudo apt-get install -y xvfb`.
 - Plugin fails to load (`libPickPlace.so`) -> wrong architecture/OS:
   rebuild with `./plugin/build.sh` (needs `libgz-sim8-dev`).
+- `No space left on device` while composing -> frames need ~1 GB
+  free disk; don't clone into a small tmpfs `/tmp`.
 - Very slow -> software rendering (`LIBGL_ALWAYS_SOFTWARE=1` is set
   for headless safety). With a working GPU driver you can try
   `LIBGL_ALWAYS_SOFTWARE=0 ./run.sh`.
