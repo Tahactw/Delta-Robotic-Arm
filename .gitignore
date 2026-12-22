@@ -1,2 +1,5 @@
 __pycache__/
 .venv/
+pickplace/frames/
+pickplace/run_summary.json
+pickplace/wobble_log.json

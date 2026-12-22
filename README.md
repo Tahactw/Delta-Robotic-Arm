@@ -7,8 +7,9 @@
 connectors and 2020 profiles, three stepper servos with gearboxes and
 GT2 belt pulleys, three `Outer Arm` upper arms, six `OuterArm1`
 forearm rods with `ArmSpring`s, and the `MovingBase` end effector.
-The STEP file itself is not committed (15 MB); meshes extracted from
-it are.
+The STEP file itself is committed at `cad/Delta_X_1_-_v2.STEP`
+(15 MB); meshes extracted from it are in `models/` and
+`pickplace/models/`.
 
 The earlier STL-only model was wrong precisely because the STL export
 contains none of the frame/box/motor parts — only arms, rods and
@@ -82,3 +83,14 @@ radius 74.8 vs 75 mm, effector radius 34.6 vs 34.8 mm; trajectory peak
 63 mm/s / ~100 mm/s^2 is well inside firmware defaults (300 mm/s,
 2000 mm/s^2). Firmware theta sign matches (positive = arm pitches
 down); its -38.5 deg home is the raised endstop pose.
+
+## Pick-and-place sorting simulation
+
+`pickplace/` contains the full graduation simulation: conveyor with
+random coloured cubes, overhead camera + Python/OpenCV colour
+detection, intercept control, suction pick, colour boxes — 6/6
+sorted in one take. **To run it yourself:** install Gazebo Harmonic,
+then `cd pickplace && ./run.sh` — step-by-step instructions,
+scene options (seed / cube count / belt speed) and troubleshooting
+are in [`pickplace/README.md`](pickplace/README.md). Presentation
+summary: [`pickplace/PRESENTATION.md`](pickplace/PRESENTATION.md).
