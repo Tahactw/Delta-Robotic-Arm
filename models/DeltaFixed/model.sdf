@@ -1,0 +1,315 @@
+<?xml version="1.0"?>
+<!-- Corrected delta model. Original ACDC4Robot export kept at models/Delta/Delta.sdf.
+     Geometry derived from the original STL meshes; see scripts/delta_kinematics.py. -->
+<sdf version="1.10">
+  <model name="DeltaFixed">
+    <self_collide>false</self_collide>
+    <link name="base_link">
+      <pose>0 0 0.65 0 0 0</pose>
+      <inertial><mass>2.0</mass><inertia><ixx>0.01</ixx><iyy>0.01</iyy><izz>0.01</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="base_plate">
+        <geometry><cylinder><radius>0.115</radius><length>0.02</length></cylinder></geometry>
+        <material><ambient>0.15 0.16 0.18 1</ambient><diffuse>0.15 0.16 0.18 1</diffuse></material>
+      </visual>
+      <visual name="motor_1">
+        <pose>0.000000 0.080000 0.035 0 0 1.570796</pose>
+        <geometry><box><size>0.055 0.045 0.05</size></box></geometry>
+        <material><ambient>0.85 0.45 0.05 1</ambient><diffuse>0.85 0.45 0.05 1</diffuse></material>
+      </visual>
+      <visual name="motor_2">
+        <pose>-0.069282 -0.040000 0.035 0 0 3.665191</pose>
+        <geometry><box><size>0.055 0.045 0.05</size></box></geometry>
+        <material><ambient>0.85 0.45 0.05 1</ambient><diffuse>0.85 0.45 0.05 1</diffuse></material>
+      </visual>
+      <visual name="motor_3">
+        <pose>0.069282 -0.040000 0.035 0 0 5.759587</pose>
+        <geometry><box><size>0.055 0.045 0.05</size></box></geometry>
+        <material><ambient>0.85 0.45 0.05 1</ambient><diffuse>0.85 0.45 0.05 1</diffuse></material>
+      </visual>
+      <collision name="base_collision"><geometry><cylinder><radius>0.115</radius><length>0.02</length></cylinder></geometry></collision>
+    </link>
+    <link name="upperarm_1">
+      <pose>0.000000 0.080000 0.65 0 0 1.570796</pose>
+      <inertial><mass>0.2</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="upperarm_mesh">
+        <pose>0.021551 0.012031 0.617540 -3.061803 -0.133394 2.609306</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Upperarm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.85 0.45 0.05 1</ambient><diffuse>0.85 0.45 0.05 1</diffuse></material>
+      </visual>
+      <visual name="shaft_mesh">
+        <pose>0.000250 -0.059000 -0.001190 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Shaft.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.6 0.62 0.65 1</ambient><diffuse>0.6 0.62 0.65 1</diffuse></material>
+      </visual>
+      <collision name="upper_collision"><pose>0.07 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.018</radius><length>0.14</length></cylinder></geometry></collision>
+    </link>
+    <link name="forearm_1_1">
+      <pose>0.025000 0.132500 0.516046 -2.562966 0.000000 3.141593</pose>
+      <inertial><mass>0.05</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="forearm_mesh">
+        <pose>0.074801 -0.040060 0.464768 -3.033520 -0.184082 -0.536057</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Forearm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.75 0.77 0.80 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material>
+      </visual>
+      <visual name="ball_top">
+        <pose>0.000240 -0.000010 -0.160020 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <visual name="ball_bottom">
+        <pose>0.000240 -0.000010 0.159980 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <collision name="rod_collision"><geometry><cylinder><radius>0.006</radius><length>0.32</length></cylinder></geometry></collision>
+    </link>
+    <link name="forearm_1_2">
+      <pose>-0.025000 0.132500 0.516046 -2.562966 0.000000 3.141593</pose>
+      <inertial><mass>0.05</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="forearm_mesh">
+        <pose>0.074801 -0.040060 0.464768 -3.033520 -0.184082 -0.536057</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Forearm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.75 0.77 0.80 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material>
+      </visual>
+      <visual name="ball_top">
+        <pose>0.000240 -0.000010 -0.160020 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <visual name="ball_bottom">
+        <pose>0.000240 -0.000010 0.159980 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <collision name="rod_collision"><geometry><cylinder><radius>0.006</radius><length>0.32</length></cylinder></geometry></collision>
+    </link>
+    <link name="upperarm_2">
+      <pose>-0.069282 -0.040000 0.65 0 0 3.665191</pose>
+      <inertial><mass>0.2</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="upperarm_mesh">
+        <pose>0.021551 0.012031 0.617540 -3.061803 -0.133394 2.609306</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Upperarm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.85 0.45 0.05 1</ambient><diffuse>0.85 0.45 0.05 1</diffuse></material>
+      </visual>
+      <visual name="shaft_mesh">
+        <pose>0.000250 -0.059000 -0.001190 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Shaft.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.6 0.62 0.65 1</ambient><diffuse>0.6 0.62 0.65 1</diffuse></material>
+      </visual>
+      <collision name="upper_collision"><pose>0.07 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.018</radius><length>0.14</length></cylinder></geometry></collision>
+    </link>
+    <link name="forearm_2_1">
+      <pose>-0.127248 -0.044599 0.516046 -2.562966 0.000000 -1.047198</pose>
+      <inertial><mass>0.05</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="forearm_mesh">
+        <pose>0.074801 -0.040060 0.464768 -3.033520 -0.184082 -0.536057</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Forearm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.75 0.77 0.80 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material>
+      </visual>
+      <visual name="ball_top">
+        <pose>0.000240 -0.000010 -0.160020 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <visual name="ball_bottom">
+        <pose>0.000240 -0.000010 0.159980 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <collision name="rod_collision"><geometry><cylinder><radius>0.006</radius><length>0.32</length></cylinder></geometry></collision>
+    </link>
+    <link name="forearm_2_2">
+      <pose>-0.102248 -0.087901 0.516046 -2.562966 -0.000000 -1.047198</pose>
+      <inertial><mass>0.05</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="forearm_mesh">
+        <pose>0.074801 -0.040060 0.464768 -3.033520 -0.184082 -0.536057</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Forearm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.75 0.77 0.80 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material>
+      </visual>
+      <visual name="ball_top">
+        <pose>0.000240 -0.000010 -0.160020 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <visual name="ball_bottom">
+        <pose>0.000240 -0.000010 0.159980 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <collision name="rod_collision"><geometry><cylinder><radius>0.006</radius><length>0.32</length></cylinder></geometry></collision>
+    </link>
+    <link name="upperarm_3">
+      <pose>0.069282 -0.040000 0.65 0 0 5.759587</pose>
+      <inertial><mass>0.2</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="upperarm_mesh">
+        <pose>0.021551 0.012031 0.617540 -3.061803 -0.133394 2.609306</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Upperarm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.85 0.45 0.05 1</ambient><diffuse>0.85 0.45 0.05 1</diffuse></material>
+      </visual>
+      <visual name="shaft_mesh">
+        <pose>0.000250 -0.059000 -0.001190 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Shaft.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.6 0.62 0.65 1</ambient><diffuse>0.6 0.62 0.65 1</diffuse></material>
+      </visual>
+      <collision name="upper_collision"><pose>0.07 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.018</radius><length>0.14</length></cylinder></geometry></collision>
+    </link>
+    <link name="forearm_3_1">
+      <pose>0.102248 -0.087901 0.516046 -2.562966 0.000000 1.047198</pose>
+      <inertial><mass>0.05</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="forearm_mesh">
+        <pose>0.074801 -0.040060 0.464768 -3.033520 -0.184082 -0.536057</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Forearm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.75 0.77 0.80 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material>
+      </visual>
+      <visual name="ball_top">
+        <pose>0.000240 -0.000010 -0.160020 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <visual name="ball_bottom">
+        <pose>0.000240 -0.000010 0.159980 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <collision name="rod_collision"><geometry><cylinder><radius>0.006</radius><length>0.32</length></cylinder></geometry></collision>
+    </link>
+    <link name="forearm_3_2">
+      <pose>0.127248 -0.044599 0.516046 -2.562966 0.000000 1.047198</pose>
+      <inertial><mass>0.05</mass><inertia><ixx>0.0004</ixx><iyy>0.0004</iyy><izz>0.0004</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="forearm_mesh">
+        <pose>0.074801 -0.040060 0.464768 -3.033520 -0.184082 -0.536057</pose>
+        <geometry><mesh><uri>model://Delta/meshes/Forearm.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.75 0.77 0.80 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material>
+      </visual>
+      <visual name="ball_top">
+        <pose>0.000240 -0.000010 -0.160020 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <visual name="ball_bottom">
+        <pose>0.000240 -0.000010 0.159980 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/DummyLink.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material>
+      </visual>
+      <collision name="rod_collision"><geometry><cylinder><radius>0.006</radius><length>0.32</length></cylinder></geometry></collision>
+    </link>
+    <link name="end_effector">
+      <pose>0 0 0.382091 0 0 0</pose>
+      <inertial><mass>0.3</mass><inertia><ixx>0.0006</ixx><iyy>0.0006</iyy><izz>0.0006</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="effector_mesh">
+        <pose>0.007200 0.009150 -0.322420 0.000000 0.000000 0.000000</pose>
+        <geometry><mesh><uri>model://Delta/meshes/EndEffector.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.10 0.35 0.85 1</ambient><diffuse>0.10 0.35 0.85 1</diffuse></material>
+      </visual>
+      <visual name="tool_tip">
+        <pose>0 0 -0.045 0 0 0</pose>
+        <geometry><cylinder><radius>0.006</radius><length>0.07</length></cylinder></geometry>
+        <material><ambient>0.9 0.1 0.1 1</ambient><diffuse>0.9 0.1 0.1 1</diffuse></material>
+      </visual>
+      <collision name="effector_collision"><geometry><cylinder><radius>0.05</radius><length>0.02</length></cylinder></geometry></collision>
+    </link>
+    <joint name="base_fixed" type="fixed">
+      <parent>world</parent><child>base_link</child>
+    </joint>
+    <joint name="motor_1" type="revolute">
+      <parent>base_link</parent><child>upperarm_1</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-0.35</lower><upper>1.20</upper><effort>200</effort><velocity>3.0</velocity></limit>
+      <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
+    </joint>
+    <joint name="elbow_universal_1_1" type="universal">
+      <parent>upperarm_1</parent><child>forearm_1_1</child>
+      <pose>0 0 -0.160000 0 0 0</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="effector_universal_1_1" type="universal">
+      <parent>forearm_1_1</parent><child>end_effector</child>
+      <pose>0.025000 0.045000 0 -2.562966 0.000000 3.141593</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="elbow_universal_1_2" type="universal">
+      <parent>upperarm_1</parent><child>forearm_1_2</child>
+      <pose>0 0 -0.160000 0 0 0</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="effector_universal_1_2" type="universal">
+      <parent>forearm_1_2</parent><child>end_effector</child>
+      <pose>-0.025000 0.045000 0 -2.562966 0.000000 3.141593</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="motor_2" type="revolute">
+      <parent>base_link</parent><child>upperarm_2</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-0.35</lower><upper>1.20</upper><effort>200</effort><velocity>3.0</velocity></limit>
+      <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
+    </joint>
+    <joint name="elbow_universal_2_1" type="universal">
+      <parent>upperarm_2</parent><child>forearm_2_1</child>
+      <pose>0 0 -0.160000 0 0 0</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="effector_universal_2_1" type="universal">
+      <parent>forearm_2_1</parent><child>end_effector</child>
+      <pose>-0.051471 -0.000849 0 -2.562966 0.000000 -1.047198</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="elbow_universal_2_2" type="universal">
+      <parent>upperarm_2</parent><child>forearm_2_2</child>
+      <pose>0 0 -0.160000 0 0 0</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="effector_universal_2_2" type="universal">
+      <parent>forearm_2_2</parent><child>end_effector</child>
+      <pose>-0.026471 -0.044151 0 -2.562966 -0.000000 -1.047198</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="motor_3" type="revolute">
+      <parent>base_link</parent><child>upperarm_3</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-0.35</lower><upper>1.20</upper><effort>200</effort><velocity>3.0</velocity></limit>
+      <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
+    </joint>
+    <joint name="elbow_universal_3_1" type="universal">
+      <parent>upperarm_3</parent><child>forearm_3_1</child>
+      <pose>0 0 -0.160000 0 0 0</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="effector_universal_3_1" type="universal">
+      <parent>forearm_3_1</parent><child>end_effector</child>
+      <pose>0.026471 -0.044151 0 -2.562966 0.000000 1.047198</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="elbow_universal_3_2" type="universal">
+      <parent>upperarm_3</parent><child>forearm_3_2</child>
+      <pose>0 0 -0.160000 0 0 0</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <joint name="effector_universal_3_2" type="universal">
+      <parent>forearm_3_2</parent><child>end_effector</child>
+      <pose>0.051471 -0.000849 0 -2.562966 0.000000 1.047198</pose>
+      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+    </joint>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>motor_1</joint_name>
+      <topic>/delta/motor_1/cmd_pos</topic>
+      <p_gain>300</p_gain><i_gain>0</i_gain><d_gain>25</d_gain>
+      <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>motor_2</joint_name>
+      <topic>/delta/motor_2/cmd_pos</topic>
+      <p_gain>300</p_gain><i_gain>0</i_gain><d_gain>25</d_gain>
+      <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>motor_3</joint_name>
+      <topic>/delta/motor_3/cmd_pos</topic>
+      <p_gain>300</p_gain><i_gain>0</i_gain><d_gain>25</d_gain>
+      <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
+    </plugin>
+    <plugin filename="gz-sim-pose-publisher-system" name="gz::sim::systems::PosePublisher">
+      <publish_link_pose>true</publish_link_pose>
+      <publish_model_pose>true</publish_model_pose>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <joint_name>motor_1</joint_name><joint_name>motor_2</joint_name><joint_name>motor_3</joint_name>
+    </plugin>
+  </model>
+</sdf>
