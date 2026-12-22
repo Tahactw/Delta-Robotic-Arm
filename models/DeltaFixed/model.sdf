@@ -22,7 +22,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/arm_1.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.85 0.45 0.10 1</ambient><diffuse>0.85 0.45 0.10 1</diffuse></material>
       </visual>
-      <collision name="upper_collision"><pose>0.064950 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.015</radius><length>0.1299</length></cylinder></geometry></collision>
     </link>
     <link name="forearm_1_1">
       <pose>0.161816 -0.126449 0.338062 3.141593 1.008955 2.617994</pose>
@@ -32,7 +31,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/rod_1_1.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.20 0.21 0.24 1</ambient><diffuse>0.20 0.21 0.24 1</diffuse></material>
       </visual>
-      <collision name="rod_collision"><pose>0.158200 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>0.3164</length></cylinder></geometry></collision>
     </link>
     <link name="forearm_1_2">
       <pose>0.190416 -0.076912 0.338062 3.141593 1.008955 2.617994</pose>
@@ -42,7 +40,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/rod_1_2.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.20 0.21 0.24 1</ambient><diffuse>0.20 0.21 0.24 1</diffuse></material>
       </visual>
-      <collision name="rod_collision"><pose>0.158200 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>0.3164</length></cylinder></geometry></collision>
     </link>
     <link name="upperarm_2">
       <pose>0.000000 0.075000 0.358000 0.000000 0.154100 1.570796</pose>
@@ -52,7 +49,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/arm_2.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.85 0.45 0.10 1</ambient><diffuse>0.85 0.45 0.10 1</diffuse></material>
       </visual>
-      <collision name="upper_collision"><pose>0.064950 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.015</radius><length>0.1299</length></cylinder></geometry></collision>
     </link>
     <link name="forearm_2_1">
       <pose>0.028600 0.203361 0.338062 3.141593 1.008955 -1.570796</pose>
@@ -62,7 +58,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/rod_2_1.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.20 0.21 0.24 1</ambient><diffuse>0.20 0.21 0.24 1</diffuse></material>
       </visual>
-      <collision name="rod_collision"><pose>0.158200 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>0.3164</length></cylinder></geometry></collision>
     </link>
     <link name="forearm_2_2">
       <pose>-0.028600 0.203361 0.338062 3.141593 1.008955 -1.570796</pose>
@@ -72,7 +67,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/rod_2_2.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.20 0.21 0.24 1</ambient><diffuse>0.20 0.21 0.24 1</diffuse></material>
       </visual>
-      <collision name="rod_collision"><pose>0.158200 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>0.3164</length></cylinder></geometry></collision>
     </link>
     <link name="upperarm_3">
       <pose>-0.064952 -0.037500 0.358000 0.000000 0.154100 -2.617994</pose>
@@ -82,7 +76,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/arm_3.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.85 0.45 0.10 1</ambient><diffuse>0.85 0.45 0.10 1</diffuse></material>
       </visual>
-      <collision name="upper_collision"><pose>0.064950 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.015</radius><length>0.1299</length></cylinder></geometry></collision>
     </link>
     <link name="forearm_3_1">
       <pose>-0.190416 -0.076912 0.338062 3.141593 1.008955 0.523599</pose>
@@ -92,7 +85,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/rod_3_1.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.20 0.21 0.24 1</ambient><diffuse>0.20 0.21 0.24 1</diffuse></material>
       </visual>
-      <collision name="rod_collision"><pose>0.158200 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>0.3164</length></cylinder></geometry></collision>
     </link>
     <link name="forearm_3_2">
       <pose>-0.161816 -0.126449 0.338062 3.141593 1.008955 0.523599</pose>
@@ -102,7 +94,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/rod_3_2.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.20 0.21 0.24 1</ambient><diffuse>0.20 0.21 0.24 1</diffuse></material>
       </visual>
-      <collision name="rod_collision"><pose>0.158200 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>0.3164</length></cylinder></geometry></collision>
     </link>
     <link name="end_effector">
       <pose>0 0 0.070300 0 0 0</pose>
@@ -112,7 +103,6 @@
         <geometry><mesh><uri>model://DeltaFixed/meshes/effector.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
         <material><ambient>0.85 0.45 0.10 1</ambient><diffuse>0.85 0.45 0.10 1</diffuse></material>
       </visual>
-      <collision name="effector_collision"><geometry><cylinder><radius>0.05</radius><length>0.02</length></cylinder></geometry></collision>
     </link>
     <joint name="base_fixed" type="fixed">
       <parent>world</parent><child>base_link</child>
@@ -120,88 +110,88 @@
     <joint name="motor_1" type="revolute">
       <parent>base_link</parent><child>upperarm_1</child>
       <axis><xyz>0 1 0</xyz><limit><lower>-0.45</lower><upper>0.85</upper><effort>200</effort><velocity>3.0</velocity></limit>
-      <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
+      <dynamics><damping>0.75</damping><friction>0.1</friction></dynamics></axis>
     </joint>
     <joint name="elbow_universal_1_1" type="universal">
       <parent>upperarm_1</parent><child>forearm_1_1</child>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="effector_universal_1_1" type="universal">
       <parent>forearm_1_1</parent><child>end_effector</child>
       <pose>0.015838 -0.042168 0 0 0 0</pose>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="elbow_universal_1_2" type="universal">
       <parent>upperarm_1</parent><child>forearm_1_2</child>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="effector_universal_1_2" type="universal">
       <parent>forearm_1_2</parent><child>end_effector</child>
       <pose>0.044438 0.007368 0 0 0 0</pose>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="motor_2" type="revolute">
       <parent>base_link</parent><child>upperarm_2</child>
       <axis><xyz>0 1 0</xyz><limit><lower>-0.45</lower><upper>0.85</upper><effort>200</effort><velocity>3.0</velocity></limit>
-      <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
+      <dynamics><damping>0.75</damping><friction>0.1</friction></dynamics></axis>
     </joint>
     <joint name="elbow_universal_2_1" type="universal">
       <parent>upperarm_2</parent><child>forearm_2_1</child>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="effector_universal_2_1" type="universal">
       <parent>forearm_2_1</parent><child>end_effector</child>
       <pose>0.028600 0.034800 0 0 0 0</pose>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="elbow_universal_2_2" type="universal">
       <parent>upperarm_2</parent><child>forearm_2_2</child>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="effector_universal_2_2" type="universal">
       <parent>forearm_2_2</parent><child>end_effector</child>
       <pose>-0.028600 0.034800 0 0 0 0</pose>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="motor_3" type="revolute">
       <parent>base_link</parent><child>upperarm_3</child>
       <axis><xyz>0 1 0</xyz><limit><lower>-0.45</lower><upper>0.85</upper><effort>200</effort><velocity>3.0</velocity></limit>
-      <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
+      <dynamics><damping>0.75</damping><friction>0.1</friction></dynamics></axis>
     </joint>
     <joint name="elbow_universal_3_1" type="universal">
       <parent>upperarm_3</parent><child>forearm_3_1</child>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="effector_universal_3_1" type="universal">
       <parent>forearm_3_1</parent><child>end_effector</child>
       <pose>-0.044438 0.007368 0 0 0 0</pose>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="elbow_universal_3_2" type="universal">
       <parent>upperarm_3</parent><child>forearm_3_2</child>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <joint name="effector_universal_3_2" type="universal">
       <parent>forearm_3_2</parent><child>end_effector</child>
       <pose>-0.015838 -0.042168 0 0 0 0</pose>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>motor_1</joint_name>
       <topic>/delta/motor_1/cmd_pos</topic>
-      <p_gain>600</p_gain><i_gain>0</i_gain><d_gain>40</d_gain>
+      <p_gain>500</p_gain><i_gain>0</i_gain><d_gain>35</d_gain>
       <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
     </plugin>
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>motor_2</joint_name>
       <topic>/delta/motor_2/cmd_pos</topic>
-      <p_gain>600</p_gain><i_gain>0</i_gain><d_gain>40</d_gain>
+      <p_gain>500</p_gain><i_gain>0</i_gain><d_gain>35</d_gain>
       <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
     </plugin>
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>motor_3</joint_name>
       <topic>/delta/motor_3/cmd_pos</topic>
-      <p_gain>600</p_gain><i_gain>0</i_gain><d_gain>40</d_gain>
+      <p_gain>500</p_gain><i_gain>0</i_gain><d_gain>35</d_gain>
       <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
     </plugin>
     <plugin filename="gz-sim-pose-publisher-system" name="gz::sim::systems::PosePublisher">

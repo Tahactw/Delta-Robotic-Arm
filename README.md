@@ -67,3 +67,18 @@ produced NaN poses under Bullet in testing. Joint tracking is
 approximate (Bullet constraint softness): the effector follows the
 commanded circle with lag, not exactly. Meshes are tessellated at
 4 mm deflection; colours are assigned per link (STEP carries none here).
+
+Vibration fix: the 12 universal joints over-constrain the parallelogram
+pairs, and Bullet's default SOR 1.3 (over-relaxation) made the redundant
+constraints fight — measured joint jitter 0.37 deg RMS during motion.
+The world now sets SOR 1.0, 200 solver iterations, ERP 0.2, CFM 1e-4;
+rod joints carry damping/friction, link collisions are removed
+(self-collide was already off), PID is softened (P500/D35), home is
+commanded from the first step, and the trajectory envelope is
+smoothstep. Jitter after: 0.08 deg RMS, joint speed back near the
+commanded rate. Geometry cross-checks against Delta-X-Firmware
+(DELTA_X_PULY_S): RD_RF 130 vs 129.9 mm, RD_RE 315 vs 316.4 mm, pivot
+radius 74.8 vs 75 mm, effector radius 34.6 vs 34.8 mm; trajectory peak
+63 mm/s / ~100 mm/s^2 is well inside firmware defaults (300 mm/s,
+2000 mm/s^2). Firmware theta sign matches (positive = arm pitches
+down); its -38.5 deg home is the raised endstop pose.

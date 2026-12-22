@@ -92,17 +92,16 @@ def build_model():
         links.append(link(
             f"upperarm_{i}", pose_str(pivot, rpy_from_matrix(R_link)),
             0.20, 0.0004,
-            [mesh_visual("arm_mesh", f"arm_{i}", arm_visual, ARM_COLOR)],
-            collision=f'\n      <collision name="upper_collision"><pose>{L_UPPER/2:.6f} 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.015</radius><length>{L_UPPER}</length></cylinder></geometry></collision>'))
+            [mesh_visual("arm_mesh", f"arm_{i}", arm_visual, ARM_COLOR)]))
         joints.append(f"""    <joint name="motor_{i}" type="revolute">
       <parent>base_link</parent><child>upperarm_{i}</child>
       <axis><xyz>0 1 0</xyz><limit><lower>-0.45</lower><upper>0.85</upper><effort>200</effort><velocity>3.0</velocity></limit>
-      <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
+      <dynamics><damping>0.75</damping><friction>0.1</friction></dynamics></axis>
     </joint>""")
         plugins.append(f"""    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>motor_{i}</joint_name>
       <topic>/delta/motor_{i}/cmd_pos</topic>
-      <p_gain>600</p_gain><i_gain>0</i_gain><d_gain>40</d_gain>
+      <p_gain>500</p_gain><i_gain>0</i_gain><d_gain>35</d_gain>
       <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
     </plugin>""")
 
@@ -120,25 +119,23 @@ def build_model():
                 rod, pose_str(top, rpy_from_matrix(R_rod)),
                 0.05, 0.0004,
                 [mesh_visual("rod_mesh", f"rod_{i}_{j}", rod_visual,
-                             ROD_COLOR)],
-                collision=f'\n      <collision name="rod_collision"><pose>{L_FORE/2:.6f} 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>{L_FORE}</length></cylinder></geometry></collision>'))
+                             ROD_COLOR)]))
             joints.append(f"""    <joint name="elbow_universal_{i}_{j}" type="universal">
       <parent>upperarm_{i}</parent><child>{rod}</child>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>""")
             anchor = add(scale(u, R_EFF), scale(tang, sgn * ROD_OFFSET))
             joints.append(f"""    <joint name="effector_universal_{i}_{j}" type="universal">
       <parent>{rod}</parent><child>end_effector</child>
       <pose>{anchor[0]:.6f} {anchor[1]:.6f} 0 0 0 0</pose>
-      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
+      <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis><axis2><xyz>0 0 1</xyz><dynamics><damping>0.02</damping><friction>0.004</friction></dynamics></axis2>
     </joint>""")
 
     links.append(link("end_effector", f"0 0 {EFF_HOME_Z:.6f} 0 0 0",
                       0.30, 0.0006,
                       [mesh_visual("effector_mesh", "effector",
                                    pose_str([0,0,0], (0, 0, ROT)),
-                                   EFF_COLOR)],
-                      collision='\n      <collision name="effector_collision"><geometry><cylinder><radius>0.05</radius><length>0.02</length></cylinder></geometry></collision>'))
+                                   EFF_COLOR)]))
 
     return f"""<?xml version="1.0"?>
 <!-- Delta robot from Taha's STEP assembly (Delta X 1.STEP): meshes
@@ -169,6 +166,24 @@ def build_world():
     <physics name="default" type="bullet">
       <max_step_size>0.001</max_step_size>
       <real_time_factor>1.0</real_time_factor>
+      <!-- Closed-loop delta: 12 universal joints over-constrain the
+           parallelogram pairs. Default SOR 1.3 (over-relaxation)
+           makes the redundant constraints fight and buzz; SOR 1.0,
+           more iterations and softer ERP settle it. -->
+      <bullet>
+        <solver>
+          <type>sequential_impulse</type>
+          <iters>200</iters>
+          <sor>1.0</sor>
+        </solver>
+        <constraints>
+          <cfm>0.0001</cfm>
+          <erp>0.2</erp>
+          <contact_surface_layer>0.001</contact_surface_layer>
+          <split_impulse>true</split_impulse>
+          <split_impulse_penetration_threshold>-0.01</split_impulse_penetration_threshold>
+        </constraints>
+      </bullet>
     </physics>
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics">
       <engine><filename>gz-physics-bullet-plugin</filename></engine>
