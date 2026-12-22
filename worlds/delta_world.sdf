@@ -14,8 +14,8 @@
       <render_engine>ogre2</render_engine>
     </plugin>
     <scene>
-      <ambient>0.55 0.55 0.58 1</ambient>
-      <background>0.75 0.80 0.86 1</background>
+      <ambient>0.65 0.65 0.68 1</ambient>
+      <background>0.80 0.84 0.89 1</background>
       <shadows>true</shadows>
     </scene>
     <light name="sun" type="directional">
@@ -34,19 +34,16 @@
     <include><uri>model://DeltaFixed</uri></include>
     <model name="camera_rig">
       <static>true</static>
-      <pose>1.05 -1.05 0.78 0 0.32 2.356</pose>
+      <pose>0.55 -0.55 0.60 0 0.28 2.356</pose>
       <link name="camera_link">
         <sensor name="delta_camera" type="camera">
           <topic>/delta/camera</topic>
           <update_rate>30</update_rate>
           <camera>
-            <horizontal_fov>0.95</horizontal_fov>
+            <horizontal_fov>0.85</horizontal_fov>
             <image><width>960</width><height>720</height></image>
             <clip><near>0.05</near><far>10</far></clip>
           </camera>
-          <plugin filename="gz-sim-camera-video-recorder-system" name="gz::sim::systems::CameraVideoRecorder">
-            <service>delta/record_video</service>
-          </plugin>
         </sensor>
       </link>
     </model>

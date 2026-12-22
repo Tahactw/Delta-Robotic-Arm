@@ -1,55 +1,77 @@
 """Generate models/DeltaFixed/model.sdf + worlds/delta_world.sdf.
 
-Fixes vs the ACDC4Robot export in models/Delta/Delta.sdf:
-unique link names, a base_link fixed to the world tying the three motor
-shafts, three actuated revolute joints at 120 deg, six forearm rods on
-universal joints (parallelogram pairs), end effector constrained by the
-closed loop. Original STL meshes are reused as visuals, re-centred and
-re-oriented from their measured PCA axes (see delta_kinematics.py).
+Faithful rebuild from Taha's own design, NOT an invented robot:
+* STL vertices are in CAD assembly coordinates (mm). Upperarm /
+  Upperarm-2 / Upperarm-3 / EndEffector placed exactly where CAD puts
+  them (relative to centre (-7,-9,613) mm); the one arm CAD leaves
+  raised (Upperarm-2, tip z=640 vs 593 mm) is rotated about its motor
+  axis down to match the other two -> 3-fold symmetry.
+* No invented motor boxes, no invented base disc. base_link is an
+  invisible frame carrying only his three Shaft meshes at their
+  exported poses, fixed to the world.
+* Six Forearm rods (his mesh) in parallelogram pairs, universal joints
+  both ends, upper-arm tip anchors -> effector ball anchors; DummyLink
+  balls at rod ends. Geometry measured: delta_kinematics.py.
+Original export models/Delta/Delta.sdf kept untouched.
 """
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from delta_kinematics import R_BASE, R_EFF, L_UPPER, L_FORE, Z_BASE, ROD_OFFSET, PHIS, elbow, effector_home_z
+from delta_kinematics import (R_BASE, R_EFF, L_UPPER, L_FORE, Z_BASE,
+                              ROD_OFFSET, PHIS, EFF_HOME_Z, elbow,
+                              inverse_kinematics)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+THETA0 = inverse_kinematics((0.0, 0.0, EFF_HOME_Z))[0]
+CAD_C = (-0.007, -0.009, 0.613)
+ARM_MESHES = ["Upperarm", "Upperarm-2", "Upperarm-3"]
+SHAFT_POSES = [
+    (0.031137712925060547, 0.07513615880440122, 0.6131802144262175,
+     3.141592653589776, 0.15542841961040715, 0.5235987755982997),
+    (0.04662745596015331, -0.08319104497595362, 0.6131802144262212,
+     3.1415926535897856, 0.15542841961036513, -1.5707963267948892),
+    (-0.09823279614133712, -0.017441954052258204, 0.6131802144262206,
+     -3.1415926535897687, 0.1554284196103946, 2.617993877991504),
+]
+FORE_CENTROID = (-168.45, 50.94, 438.63)
+FORE_PCA = [(0.183, -0.106, -0.977), (0.845, -0.491, 0.211),
+            (-0.502, -0.865, -0.001)]
 
-# Measured mesh data (mm): centroid + PCA axes (unit vectors, mesh frame)
-MESH = {
-    "Upperarm": dict(centroid=(-153.72, 76.26, 598.25),
-                     pca=[(0.854, -0.497, 0.155), (0.503, 0.864, -0.001), (0.133, -0.079, -0.988)]),
-    "Forearm": dict(centroid=(-168.45, 50.94, 438.63),
-                    pca=[(0.183, -0.106, -0.977), (0.845, -0.491, 0.211), (0.502, 0.865, 0.001)]),
-    "EndEffector": dict(centroid=(-7.20, -9.15, 322.42), pca=None),
-    "Shaft": dict(centroid=(-0.25, 59.0, 1.19), pca=None),
-    "DummyLink": dict(centroid=(-0.24, 0.01, 0.02), pca=None),
-}
 
-def mat_vec(m, v): return [sum(m[i][j] * v[j] for j in range(3)) for i in range(3)]
+def sub(a, b): return [a[i] - b[i] for i in range(3)]
+def add(a, b): return [a[i] + b[i] for i in range(3)]
+def scale(a, s): return [x * s for x in a]
+def cross(a, b):
+    return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
+def norm(a):
+    n = math.sqrt(sum(x*x for x in a)); return [x/n for x in a]
 def transpose(m): return [[m[j][i] for j in range(3)] for i in range(3)]
-def mat_mul(a, b): return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+def mat_mul(a, b):
+    return [[sum(a[i][k]*b[k][j] for k in range(3)) for j in range(3)]
+            for i in range(3)]
+def mat_vec(m, v): return [sum(m[i][j]*v[j] for j in range(3)) for i in range(3)]
+def cols(x, y, z): return transpose([x, y, z])
 
 def rpy_from_matrix(r):
-    pitch = math.atan2(-r[2][0], math.hypot(r[0][0], r[1][0]))
-    roll = math.atan2(r[2][1], r[2][2])
-    yaw = math.atan2(r[1][0], r[0][0])
-    return roll, pitch, yaw
+    return (math.atan2(r[2][1], r[2][2]),
+            math.atan2(-r[2][0], math.hypot(r[0][0], r[1][0])),
+            math.atan2(r[1][0], r[0][0]))
 
-def visual_pose(mesh, targets, offset=(0, 0, 0)):
-    """Pose (xyz rpy) placing mesh centroid at offset, PCA axes -> targets."""
-    info = MESH[mesh]
-    c = [x * 0.001 for x in info["centroid"]]
-    if info["pca"] is None:
-        r = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
-    else:
-        p = transpose(info["pca"])          # columns = PCA axes
-        t = transpose(targets)              # columns = target dirs
-        r = mat_mul(t, transpose(p))
-    rc = mat_vec(r, c)
-    xyz = [offset[i] - rc[i] for i in range(3)]
-    rpy = rpy_from_matrix(r)
+def pose_str(xyz, rpy):
     return " ".join(f"{v:.6f}" for v in (*xyz, *rpy))
 
-def f(v): return f"{v:.6f}"
+def rot_axis(axis, ang):
+    x, y, z = norm(axis); c, s = math.cos(ang), math.sin(ang); C = 1 - c
+    return [[c+x*x*C, x*y*C-z*s, x*z*C+y*s],
+            [y*x*C+z*s, c+y*y*C, y*z*C-x*s],
+            [z*x*C-y*s, z*y*C+x*s, c+z*z*C]]
+
+def visual_from_affine(A, b, link_origin, R_link):
+    Rv = mat_mul(transpose(R_link), A)
+    t = mat_vec(transpose(R_link), sub(b, link_origin))
+    return pose_str(t, rpy_from_matrix(Rv))
+
+I3 = [[1,0,0],[0,1,0],[0,0,1]]
+
 
 def link(name, pose, mass, ixx, visuals, collision=""):
     vis = "\n".join(visuals)
@@ -66,42 +88,57 @@ def mesh_visual(name, mesh, pose, color):
         <material><ambient>{color}</ambient><diffuse>{color}</diffuse></material>
       </visual>"""
 
-def build_model():
-    z_eff = effector_home_z(0.0)  # assembled pose: upper arms horizontal (theta=0)
-    links, joints, plugins = [], [], []
+ARM_COLOR = "0.62 0.66 0.72 1"
+ROD_COLOR = "0.25 0.26 0.29 1"
+EFF_COLOR = "0.90 0.45 0.05 1"
+STEEL = "0.55 0.58 0.62 1"
 
-    # base_link: plate + motor housings, fixed to world
-    base_vis = [f"""      <visual name="base_plate">
-        <geometry><cylinder><radius>0.115</radius><length>0.02</length></cylinder></geometry>
-        <material><ambient>0.15 0.16 0.18 1</ambient><diffuse>0.15 0.16 0.18 1</diffuse></material>
-      </visual>"""]
-    for i, phi in enumerate(PHIS, 1):
-        x, y = R_BASE * math.cos(phi), R_BASE * math.sin(phi)
-        base_vis.append(f"""      <visual name="motor_{i}">
-        <pose>{f(x)} {f(y)} 0.035 0 0 {f(phi)}</pose>
-        <geometry><box><size>0.055 0.045 0.05</size></box></geometry>
-        <material><ambient>0.85 0.45 0.05 1</ambient><diffuse>0.85 0.45 0.05 1</diffuse></material>
-      </visual>""")
-    links.append(link("base_link", f"0 0 {Z_BASE} 0 0 0", 2.0, 0.01, base_vis,
-        collision='\n      <collision name="base_collision"><geometry><cylinder><radius>0.115</radius><length>0.02</length></cylinder></geometry></collision>'))
+
+def build_model():
+    links, joints, plugins = [], [], []
+    base_vis = []
+    for i, sp in enumerate(SHAFT_POSES, 1):
+        base_vis.append(mesh_visual(f"shaft_{i}", "Shaft",
+                                    pose_str(sub(sp[:3], CAD_C), sp[3:]), STEEL))
+    links.append(link("base_link", f"0 0 {Z_BASE:.6f} 0 0 0", 2.0, 0.01, base_vis))
     joints.append("""    <joint name="base_fixed" type="fixed">
       <parent>world</parent><child>base_link</child>
     </joint>""")
 
-    upper_pose = visual_pose("Upperarm", [(-1, 0, 0), (0, 1, 0), (0, 0, 1)], offset=(0.098, 0, 0))
-    shaft_pose = visual_pose("Shaft", None)
-    fore_pose = visual_pose("Forearm", [(0, 0, 1), (1, 0, 0), (0, -1, 0)])
-    ball_pose = lambda z: visual_pose("DummyLink", None, offset=(0, 0, z))
+    pca = [norm(list(a)) for a in FORE_PCA]
+    if sum(cross(pca[0], pca[1])[i] * pca[2][i] for i in range(3)) < 0:
+        pca[2] = scale(pca[2], -1)
+    Rv = transpose(cols(*pca))
+    cent = [c * 0.001 for c in FORE_CENTROID]
+    fore_visual = pose_str(scale(mat_vec(Rv, cent), -1), rpy_from_matrix(Rv))
+    ball = lambda x: f"{x:.6f} 0 0 0 0 0"
 
     for i, phi in enumerate(PHIS, 1):
-        ax, ay = R_BASE * math.cos(phi), R_BASE * math.sin(phi)
-        links.append(link(f"upperarm_{i}", f"{f(ax)} {f(ay)} {Z_BASE} 0 0 {f(phi)}", 0.20, 0.0004, [
-            mesh_visual("upperarm_mesh", "Upperarm", upper_pose, "0.85 0.45 0.05 1"),
-            mesh_visual("shaft_mesh", "Shaft", shaft_pose, "0.6 0.62 0.65 1"),
-        ], collision=f'\n      <collision name="upper_collision"><pose>{L_UPPER/2} 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.018</radius><length>{L_UPPER}</length></cylinder></geometry></collision>'))
+        u = [math.cos(phi), math.sin(phi), 0.0]
+        tang = [-math.sin(phi), math.cos(phi), 0.0]
+        M = scale(u, R_BASE)
+        X = norm(add(scale(u, math.cos(THETA0)), [0, 0, -math.sin(THETA0)]))
+        R_link = cols(X, tang, cross(X, tang))
+        if i == 2:
+            alpha = math.radians(11.0) + THETA0
+            tip_cad = sub([0.168, 0.092, 0.640], CAD_C)
+            for sgn in (1, -1):
+                A = rot_axis(tang, sgn * alpha)
+                if add(M, mat_vec(A, sub(tip_cad, M)))[2] < -0.015:
+                    break
+            b = sub(M, mat_vec(A, add(CAD_C, M)))
+        else:
+            A, b = I3, scale(CAD_C, -1)
+        arm_visual = visual_from_affine(A, b, M, R_link)
+        links.append(link(
+            f"upperarm_{i}",
+            pose_str(add(M, [0, 0, Z_BASE]), rpy_from_matrix(R_link)),
+            0.20, 0.0004,
+            [mesh_visual("upperarm_mesh", ARM_MESHES[i-1], arm_visual, ARM_COLOR)],
+            collision=f'\n      <collision name="upper_collision"><pose>{L_UPPER/2:.6f} 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.015</radius><length>{L_UPPER}</length></cylinder></geometry></collision>'))
         joints.append(f"""    <joint name="motor_{i}" type="revolute">
       <parent>base_link</parent><child>upperarm_{i}</child>
-      <axis><xyz>0 1 0</xyz><limit><lower>-0.35</lower><upper>1.20</upper><effort>200</effort><velocity>3.0</velocity></limit>
+      <axis><xyz>0 1 0</xyz><limit><lower>-0.45</lower><upper>0.85</upper><effort>200</effort><velocity>3.0</velocity></limit>
       <dynamics><damping>0.5</damping><friction>0.05</friction></dynamics></axis>
     </joint>""")
         plugins.append(f"""    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
@@ -111,55 +148,45 @@ def build_model():
       <cmd_max>150</cmd_max><cmd_min>-150</cmd_min>
     </plugin>""")
 
-        b = elbow(0.0, phi)
-        tang = (-math.sin(phi), math.cos(phi))
+        tip = sub(elbow(THETA0, phi), [0, 0, Z_BASE])
         for j, sgn in enumerate((-1, 1), 1):
-            top = (b[0] + sgn * ROD_OFFSET * tang[0], b[1] + sgn * ROD_OFFSET * tang[1], b[2])
-            bot = (R_EFF * math.cos(phi) + sgn * ROD_OFFSET * tang[0],
-                   R_EFF * math.sin(phi) + sgn * ROD_OFFSET * tang[1], z_eff)
-            mid = [(top[k] + bot[k]) / 2 for k in range(3)]
-            zaxis = [(bot[k] - top[k]) / L_FORE for k in range(3)]
-            xaxis = [tang[0], tang[1], 0.0]
-            d = sum(xaxis[k] * zaxis[k] for k in range(3))
-            xaxis = [xaxis[k] - d * zaxis[k] for k in range(3)]
-            n = math.sqrt(sum(v * v for v in xaxis)); xaxis = [v / n for v in xaxis]
-            yaxis = [zaxis[1] * xaxis[2] - zaxis[2] * xaxis[1],
-                     zaxis[2] * xaxis[0] - zaxis[0] * xaxis[2],
-                     zaxis[0] * xaxis[1] - zaxis[1] * xaxis[0]]
-            rpy = rpy_from_matrix(transpose([xaxis, yaxis, zaxis]))
-            pose = " ".join(f(v) for v in (*mid, *rpy))
+            top = add(tip, scale(tang, sgn * ROD_OFFSET))
+            bot = add(scale(u, R_EFF), scale(tang, sgn * ROD_OFFSET))
+            bot[2] = EFF_HOME_Z - Z_BASE
+            mid = scale(add(top, bot), 0.5)
+            Xr = norm(sub(bot, top))
+            R_rod = cols(Xr, tang, cross(Xr, tang))
             rod = f"forearm_{i}_{j}"
-            links.append(link(rod, pose, 0.05, 0.0004, [
-                mesh_visual("forearm_mesh", "Forearm", fore_pose, "0.75 0.77 0.80 1"),
-                mesh_visual("ball_top", "DummyLink", ball_pose(-L_FORE / 2), "0.2 0.2 0.22 1"),
-                mesh_visual("ball_bottom", "DummyLink", ball_pose(L_FORE / 2), "0.2 0.2 0.22 1"),
-            ], collision=f'\n      <collision name="rod_collision"><geometry><cylinder><radius>0.006</radius><length>{L_FORE}</length></cylinder></geometry></collision>'))
+            links.append(link(
+                rod, pose_str(add(mid, [0, 0, Z_BASE]), rpy_from_matrix(R_rod)),
+                0.05, 0.0004,
+                [mesh_visual("forearm_mesh", "Forearm", fore_visual, ROD_COLOR),
+                 mesh_visual("ball_top", "DummyLink", ball(-L_FORE/2), STEEL),
+                 mesh_visual("ball_bottom", "DummyLink", ball(L_FORE/2), STEEL)],
+                collision=f'\n      <collision name="rod_collision"><pose>0 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.006</radius><length>{L_FORE}</length></cylinder></geometry></collision>'))
             joints.append(f"""    <joint name="elbow_universal_{i}_{j}" type="universal">
       <parent>upperarm_{i}</parent><child>{rod}</child>
-      <pose>0 0 {f(-L_FORE / 2)} 0 0 0</pose>
-      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+      <pose>{-L_FORE/2:.6f} 0 0 0 0 0</pose>
+      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
     </joint>""")
-            ex = R_EFF * math.cos(phi) + sgn * ROD_OFFSET * tang[0]
-            ey = R_EFF * math.sin(phi) + sgn * ROD_OFFSET * tang[1]
+            anchor = add(scale(u, R_EFF), scale(tang, sgn * ROD_OFFSET))
             joints.append(f"""    <joint name="effector_universal_{i}_{j}" type="universal">
       <parent>{rod}</parent><child>end_effector</child>
-      <pose>{f(ex)} {f(ey)} 0 {f(rpy[0])} {f(rpy[1])} {f(rpy[2])}</pose>
-      <axis><xyz>1 0 0</xyz></axis><axis2><xyz>0 1 0</xyz></axis2>
+      <pose>{anchor[0]:.6f} {anchor[1]:.6f} 0 0 0 0</pose>
+      <axis><xyz>0 1 0</xyz></axis><axis2><xyz>0 0 1</xyz></axis2>
     </joint>""")
 
-    eff_pose = visual_pose("EndEffector", None)
-    links.append(link("end_effector", f"0 0 {f(z_eff)} 0 0 0", 0.30, 0.0006, [
-        mesh_visual("effector_mesh", "EndEffector", eff_pose, "0.10 0.35 0.85 1"),
-        """      <visual name="tool_tip">
-        <pose>0 0 -0.045 0 0 0</pose>
-        <geometry><cylinder><radius>0.006</radius><length>0.07</length></cylinder></geometry>
-        <material><ambient>0.9 0.1 0.1 1</ambient><diffuse>0.9 0.1 0.1 1</diffuse></material>
-      </visual>""",
-    ], collision='\n      <collision name="effector_collision"><geometry><cylinder><radius>0.05</radius><length>0.02</length></cylinder></geometry></collision>'))
+    E = [0, 0, EFF_HOME_Z - Z_BASE]
+    eff_visual = visual_from_affine(I3, scale(CAD_C, -1), E, I3)
+    links.append(link("end_effector", f"0 0 {EFF_HOME_Z:.6f} 0 0 0",
+                      0.30, 0.0006,
+                      [mesh_visual("effector_mesh", "EndEffector",
+                                   eff_visual, EFF_COLOR)],
+                      collision='\n      <collision name="effector_collision"><geometry><cylinder><radius>0.05</radius><length>0.02</length></cylinder></geometry></collision>'))
 
     return f"""<?xml version="1.0"?>
-<!-- Corrected delta model. Original ACDC4Robot export kept at models/Delta/Delta.sdf.
-     Geometry derived from the original STL meshes; see scripts/delta_kinematics.py. -->
+<!-- Faithful delta model from Taha's CAD/STLs. Original export untouched
+     at models/Delta/Delta.sdf. See scripts/generate_model.py. -->
 <sdf version="1.10">
   <model name="DeltaFixed">
     <self_collide>false</self_collide>
@@ -176,6 +203,7 @@ def build_model():
   </model>
 </sdf>
 """
+
 
 def build_world():
     return """<?xml version="1.0"?>
@@ -194,8 +222,8 @@ def build_world():
       <render_engine>ogre2</render_engine>
     </plugin>
     <scene>
-      <ambient>0.55 0.55 0.58 1</ambient>
-      <background>0.75 0.80 0.86 1</background>
+      <ambient>0.65 0.65 0.68 1</ambient>
+      <background>0.80 0.84 0.89 1</background>
       <shadows>true</shadows>
     </scene>
     <light name="sun" type="directional">
@@ -214,25 +242,23 @@ def build_world():
     <include><uri>model://DeltaFixed</uri></include>
     <model name="camera_rig">
       <static>true</static>
-      <pose>1.05 -1.05 0.78 0 0.32 2.356</pose>
+      <pose>0.55 -0.55 0.60 0 0.28 2.356</pose>
       <link name="camera_link">
         <sensor name="delta_camera" type="camera">
           <topic>/delta/camera</topic>
           <update_rate>30</update_rate>
           <camera>
-            <horizontal_fov>0.95</horizontal_fov>
+            <horizontal_fov>0.85</horizontal_fov>
             <image><width>960</width><height>720</height></image>
             <clip><near>0.05</near><far>10</far></clip>
           </camera>
-          <plugin filename="gz-sim-camera-video-recorder-system" name="gz::sim::systems::CameraVideoRecorder">
-            <service>delta/record_video</service>
-          </plugin>
         </sensor>
       </link>
     </model>
   </world>
 </sdf>
 """
+
 
 if __name__ == "__main__":
     os.makedirs(os.path.join(ROOT, "models/DeltaFixed"), exist_ok=True)
@@ -243,10 +269,10 @@ if __name__ == "__main__":
         fh.write("""<?xml version="1.0"?>
 <model>
   <name>DeltaFixed</name>
-  <version>1.0.0</version>
+  <version>2.0.0</version>
   <sdf version="1.10">model.sdf</sdf>
   <author><name>Dash — Squad 1 Leader</name></author>
-  <description>Corrected delta robot: base_link, 3 actuated revolute joints, 6 universal-jointed forearm rods, original STL visuals.</description>
+  <description>Faithful delta robot from the original CAD/STLs: invisible base frame with his shafts, 3 actuated revolute joints, 6 universal-jointed forearm rods, original meshes at CAD positions.</description>
 </model>
 """)
     with open(os.path.join(ROOT, "worlds/delta_world.sdf"), "w") as fh:

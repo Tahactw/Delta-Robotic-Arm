@@ -7,8 +7,7 @@ Saves camera frames as PNGs and logs joint states for verification.
 """
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from drive import Publisher, target, DURATION
-from delta_kinematics import inverse_kinematics
+from drive import Publisher, joint_commands, DURATION
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAMES = os.environ.get("DELTA_FRAMES", "/tmp/delta_frames")
@@ -57,7 +56,7 @@ while True:
     t = sim_time[0] - start_sim
     if t > DURATION:
         break
-    pub.publish(inverse_kinematics(target(t)))
+    pub.publish(joint_commands(t))
     time.sleep(0.02)
 print(f"drive end at sim t={sim_time[0]:.2f}", flush=True)
 time.sleep(2)
