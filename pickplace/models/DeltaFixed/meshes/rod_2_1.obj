@@ -1,4 +1,4 @@
-# Delta X link mesh, STEP per-component tessellation (fine 0.6mm/0.25rad), smooth normals crease 45deg
+# Delta Robot link mesh, STEP per-component tessellation (fine 0.6mm/0.25rad), smooth normals crease 45deg
 v -90.9703 -136.6094 -249.2657
 v -90.9690 -136.1015 -249.1081
 v -90.9621 -136.2744 -249.0158

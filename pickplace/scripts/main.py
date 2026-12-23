@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Delta X pick-and-place: Gazebo physics + overhead OpenCV vision +
+"""Delta Robot pick-and-place: Gazebo physics + overhead OpenCV vision +
 intercept control. Robot links kinematic (exact IK), cubes/belt/boxes/
 suction-force full Bullet physics. See README for honest split.
 

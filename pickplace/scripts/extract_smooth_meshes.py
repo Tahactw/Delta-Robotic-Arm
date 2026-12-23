@@ -187,7 +187,7 @@ def write_obj_smooth(path, tris_mm):
                 out_f[f, s] = idx
     out_v = np.array(out_v); out_n = np.array(out_n)
     with open(path, 'w') as fh:
-        fh.write("# Delta X link mesh, STEP per-component tessellation "
+        fh.write("# Delta Robot link mesh, STEP per-component tessellation "
                  "(fine 0.6mm/0.25rad), smooth normals crease 45deg\n")
         fh.write("\n".join(f"v {x:.4f} {y:.4f} {z:.4f}" for x, y, z in out_v))
         fh.write("\n")

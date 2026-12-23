@@ -1,6 +1,6 @@
-# Delta X — Vision-Guided Pick & Place (Gazebo Harmonic)
+# Delta Robot — Vision-Guided Pick & Place (Gazebo Harmonic)
 
-Graduation-project simulation: a Delta X robot (exact STEP CAD model)
+Graduation-project simulation: a Delta Robot (exact STEP CAD model)
 sorts coloured cubes from a moving conveyor into colour boxes, guided
 by an overhead camera and OpenCV colour detection in Python.
 Result video: `delta_pickplace.mp4` in this folder (6/6 sorted).

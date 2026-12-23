@@ -25,7 +25,7 @@ events = summary["events"]
 vision = summary["vision_log"]
 
 def status_at(t):
-    s = "Delta X pick & place"
+    s = "Delta Robot pick & place"
     for et, text in events:
         if et <= t:
             s = text
@@ -54,7 +54,7 @@ for i, (t, path) in enumerate(frames):
     W, H = img.size
     # top bar
     d.rectangle([0, 0, W, 58], fill=(12, 16, 24, 215))
-    d.text((22, 12), "Delta X — Vision-Guided Pick & Place", font=F_TITLE,
+    d.text((22, 12), "Delta Robot — Vision-Guided Pick & Place", font=F_TITLE,
            fill=(255, 255, 255))
     d.text((W - 150, 16), f"t = {t:5.1f} s", font=F_STAT, fill=(160, 200, 255))
     # status bar bottom-left

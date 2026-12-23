@@ -1,12 +1,12 @@
-# Delta X — Vision-Guided Pick & Place Sorting
+# Delta Robot — Vision-Guided Pick & Place Sorting
 
 ## Problem
 Sort randomly placed coloured cubes from a moving conveyor into
-colour-matched boxes with a Delta X parallel robot, using only a
+colour-matched boxes with a Delta Robot (parallel robot), using only a
 camera for part localisation.
 
 ## System architecture
-1. **Robot** — Delta X model built from the original STEP CAD
+1. **Robot** — Delta Robot model built from the original STEP CAD
    assembly (195 parts). Geometry measured from CAD and cross-checked
    against the open-source Delta-X-Firmware (upper arm 130 mm,
    forearm rod 315 mm, base radius 75 mm, effector radius 35 mm).
