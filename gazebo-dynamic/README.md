@@ -49,6 +49,12 @@ BELT=0.08 ./run.sh       # belt speed m/s
 Outputs: `results/delta_gazebo.mp4` (1280×720, HUD + vision inset),
 `results/run_result.json`, `results/control_log.csv`.
 
+## Visuals / HUD / assets (issue #8, Agent 5)
+White-studio scene, real-colour visual detail, pick/place close-up
+inset, and HUD with live torque vs 1.40 N·m + closure error.
+See `VISUALS.md`; regenerate presentation assets with
+`python3 scripts/make_assets.py` after a run.
+
 ## Vision module (issue #4)
 
 `scripts/vision.py` is the detection/tracking layer `main.py` uses:

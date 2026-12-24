@@ -58,7 +58,7 @@ def update_vision():
     _vision_cache.update(frame_id=id(frame), dets=dets)
     return dets
 
-frames={'main':None,'vision':None}
+frames={'main':None,'vision':None,'closeup':None}
 def img_cb(key):
     def cb(msg):
         a=np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
@@ -68,6 +68,7 @@ def img_cb(key):
 node=Node()
 node.subscribe(Image, '/main_cam', img_cb('main'))
 node.subscribe(Image, '/vision_cam', img_cb('vision'))
+node.subscribe(Image, '/closeup_cam', img_cb('closeup'))
 poses={}
 def pose_cb(msg):
     for p in msg.pose: poses[p.name]=(p.position.x,p.position.y,p.position.z)
@@ -93,6 +94,21 @@ def belt(v):
 
 # video writer (frames grabbed from main camera sensor)
 writer=None; last_frame_t=-1; hud=[]; frame_count=0
+telemetry={'tau_max':None,'closure_mm':None,'at':-1.0}
+def read_telemetry():
+    # DeltaControl flushes results/control_log.csv every 10 ms sim;
+    # tail the last complete line (throttled) for live HUD values.
+    if sim_t-telemetry['at']<0.25: return
+    telemetry['at']=sim_t
+    try:
+        with open('results/control_log.csv','rb') as fh:
+            fh.seek(0,2); fh.seek(max(0,fh.tell()-512))
+            lines=fh.read().decode(errors='ignore').strip().splitlines()
+        parts=lines[-1].split(',')
+        telemetry['tau_max']=max(abs(float(x)) for x in parts[4:7])
+        telemetry['closure_mm']=float(parts[12])
+    except Exception:
+        pass  # HUD shows n/a until the plugin log exists
 def record(status, counts):
     global writer,last_frame_t
     if frames['main'] is None or sim_t-last_frame_t<1/30: return
@@ -106,11 +122,23 @@ def record(status, counts):
                         cv2.FONT_HERSHEY_SIMPLEX,.45,(0,255,255),1)
         f[10:280,910:1270]=inset
         cv2.rectangle(f,(910,10),(1270,280),(255,255,255),2)
-    cv2.rectangle(f,(0,668),(1280,720),(20,20,20),-1)
-    cv2.putText(f,f"DELTA ROBOT - Gazebo dynamic  t={sim_t:5.1f}s  belt={args.belt*1000:.0f}mm/s  {status}",
-                (16,692),cv2.FONT_HERSHEY_SIMPLEX,.62,(255,255,255),2)
-    cv2.putText(f,f"R {counts['red']}  G {counts['green']}  B {counts['blue']}",
-                (1080,692),cv2.FONT_HERSHEY_SIMPLEX,.62,(0,255,255),2)
+        cv2.putText(f,'vision',(918,32),cv2.FONT_HERSHEY_SIMPLEX,.5,(255,255,255),1)
+    if frames['closeup'] is not None:
+        inset=cv2.resize(frames['closeup'],(320,240))
+        f[418:658,950:1270]=inset
+        cv2.rectangle(f,(950,418),(1270,658),(255,255,255),2)
+        cv2.putText(f,'pick/place close-up',(958,440),cv2.FONT_HERSHEY_SIMPLEX,.5,(255,255,255),1)
+    read_telemetry()
+    tau=telemetry['tau_max']; clo=telemetry['closure_mm']
+    tau_s=f"{tau:.2f}/1.40 N.m" if tau is not None else "n/a"
+    clo_s=f"{clo:.2f} mm" if clo is not None else "n/a"
+    cv2.rectangle(f,(0,640),(1280,720),(20,20,20),-1)
+    cv2.putText(f,f"DELTA ROBOT - Gazebo dynamic  t={sim_t:5.1f}s  belt={args.belt*1000:.0f} mm/s  {status}",
+                (16,670),cv2.FONT_HERSHEY_SIMPLEX,.62,(255,255,255),2)
+    cv2.putText(f,f"sorted R {counts['red']}  G {counts['green']}  B {counts['blue']}  (verified = final poses, in run_result.json)",
+                (16,700),cv2.FONT_HERSHEY_SIMPLEX,.55,(0,255,255),2)
+    cv2.putText(f,f"torque max {tau_s}   closure err {clo_s}",
+                (820,700),cv2.FONT_HERSHEY_SIMPLEX,.55,(255,255,255),2)
     if writer is None:
         os.makedirs(os.path.dirname(args.video),exist_ok=True)
         writer=cv2.VideoWriter(args.video,cv2.VideoWriter_fourcc(*'mp4v'),30,(1280,720))
