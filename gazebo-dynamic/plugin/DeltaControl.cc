@@ -35,6 +35,10 @@ class DeltaControl : public sim::System,
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm\n";
   }
   void OnCmd(const msgs::Vector3d &m) {
+    // Reject non-finite commands: a single NaN/inf would poison integ_
+    // permanently (NaN survives std::clamp) and freeze control.
+    if (!std::isfinite(m.x()) || !std::isfinite(m.y()) ||
+        !std::isfinite(m.z())) return;
     std::lock_guard<std::mutex> lk(mu_); qdes_ = {m.x(), m.y(), m.z()};
   }
   void OnSuction(const msgs::StringMsg &m) {

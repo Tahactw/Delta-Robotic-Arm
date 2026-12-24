@@ -22,11 +22,16 @@ def ik(p):
         du, dz = d@u, d[2]
         t = np.array([-np.sin(phi), np.cos(phi), 0.])
         dt = d@t
-        L2e = np.sqrt(max(L2**2 - dt**2, 1e-9))
+        # The forearm cannot span a tangential offset larger than itself;
+        # clamping L2e to ~0 here masked that as a planar problem.
+        if abs(dt) > L2: raise ValueError(f"unreachable {p}")
+        L2e = np.sqrt(max(L2**2 - dt**2, 0.0))
         c = (L1**2 + du**2 + dz**2 - L2e**2) / (2*L1)
         r2 = du**2 + dz**2
+        if r2 < 1e-12: raise ValueError(f"unreachable {p}")
         h2 = r2 - c**2
-        if h2 < 0: raise ValueError(f"unreachable {p}")
+        if h2 < -1e-12: raise ValueError(f"unreachable {p}")
+        h2 = max(h2, 0.0)  # tolerate fp dust on the reach boundary
         h = np.sqrt(h2)
         # e = (c*d_perp? ) solve e.d = c, |e|=1 in (u,k) plane; pick elbow out/up solution
         base = c*np.array([du,dz])/r2
@@ -36,7 +41,9 @@ def ik(p):
         a, negb = e; b=-negb
         qs.append(np.arctan2(b,a))
         elbows.append(S + L1*(a*u - b*np.array([0,0,1.])))
-    return np.array(qs), elbows
+    qs = np.array(qs)
+    if not np.all(np.isfinite(qs)): raise ValueError(f"unreachable {p}")
+    return qs, elbows
 if __name__=="__main__":
     for p in [(0,0,0.32),(0.08,0,0.28),(-0.08,0.05,0.25),(0,0,0.25)]:
         q,e=ik(p); print(p, np.rad2deg(q).round(2))

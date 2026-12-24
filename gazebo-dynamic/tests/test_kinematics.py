@@ -331,5 +331,43 @@ class TestAngleLimits(unittest.TestCase):
         self.assertTrue(np.any(q_far_side > JOINT_LIMIT_UPPER))
 
 
+class TestReachBoundary(unittest.TestCase):
+    """Agent 4 #18 remainder after Agent 17's non-finite guard landed."""
+
+    def test_tangential_offset_beyond_forearm_raises(self) -> None:
+        # |dt| > L2 for at least one arm: geometrically unreachable even
+        # though the planar (du, dz) problem alone might look solvable.
+        for point in [(0.0, 0.9, 0.34), (0.9, 0.0, 0.34), (0.0, -0.9, 0.30)]:
+            with self.subTest(point=point):
+                with self.assertRaisesRegex(ValueError, "unreachable"):
+                    ik(point)
+
+    def test_pick_place_volumes_stay_finite_with_forearm_length(self) -> None:
+        # Pick volume (belt y~0, descend z=0.262) and place volume
+        # (bins y=-0.165, x=-0.115..0.115, z=0.32..0.36) from main.py.
+        points = [
+            (x, y, z)
+            for x in np.linspace(-0.15, 0.15, 7)
+            for y in np.linspace(-0.04, 0.04, 3)
+            for z in (0.262, 0.30, 0.36)
+        ] + [
+            (x, y, z)
+            for x in np.linspace(-0.13, 0.13, 5)
+            for y in (-0.18, -0.165, -0.15)
+            for z in (0.32, 0.36)
+        ]
+        for point_tuple in points:
+            point = np.asarray(point_tuple, dtype=float)
+            q, elbows = ik(point)
+            self.assertTrue(np.all(np.isfinite(q)), point_tuple)
+            for i, phi in enumerate(PHIS):
+                attach = point + RP * radial_unit(float(phi))
+                self.assertAlmostEqual(
+                    float(np.linalg.norm(np.asarray(elbows[i]) - attach)),
+                    L2,
+                    places=9,
+                )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
