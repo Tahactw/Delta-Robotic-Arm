@@ -48,3 +48,26 @@ BELT=0.08 ./run.sh       # belt speed m/s
 
 Outputs: `results/delta_gazebo.mp4` (1280×720, HUD + vision inset),
 `results/run_result.json`, `results/control_log.csv`.
+
+## Vision module (issue #4)
+
+`scripts/vision.py` is the detection/tracking layer `main.py` uses:
+HSV colour blobs (the exact ranges verified on seeds 7/42) plus a
+shape/size gate (equivalent side, aspect, extent, solidity; merged
+same-colour blobs flagged, edge-of-frame blobs kept as `partial`),
+a persistent-ID `Tracker` (constant-velocity prediction, global
+assignment, occlusion coasting, least-squares velocity with no
+belt-direction clamp), and measured metrics (`evaluate_detections`,
+`count_id_switches`, `RunMetrics` — latency/track stats land in
+`results/run_result.json` under `vision`; precision/recall are
+`null`, not 1.0, when no ground truth was scored). The tracker
+updates on every vision frame including during pick moves, merged
+blobs are judged against the position-dependent top+side blob area
+(not the top alone), and `select_target` picks a confirmed track
+predicted into the window or falls back to the raw detection, so
+selection is never stricter than the base detector it replaced. Calibration: overhead
+camera (-0.55, 0, 1.05), 640x480, hfov 1.15, 40 mm cubes, cube-top
+z=0.22 — identical mapping to the inline detector it replaced.
+Headless synthetic tests: `python3 -m unittest discover -s
+gazebo-dynamic/tests -v` (numpy + opencv). Synthetic seeds do not
+replace Gazebo seed runs.
