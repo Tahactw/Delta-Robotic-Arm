@@ -20,7 +20,6 @@ from __future__ import annotations
 import math
 import sys
 import unittest
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -267,24 +266,33 @@ class TestWorkspaceLimits(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ik(bad)
 
-    @unittest.expectedFailure
-    def test_nan_input_should_raise_instead_of_returning_nan(self) -> None:
-        # Known defect in the current production code (outside this
-        # test file's ownership): ik((nan, 0, 0.32)) returns NaN angles
-        # instead of raising. expectedFailure documents the desired
-        # behaviour and will flag itself for removal once ik() validates
-        # finiteness.
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            with self.assertRaises(ValueError):
-                ik((float("nan"), 0.0, 0.32))
+    def test_nan_input_raises_instead_of_returning_nan(self) -> None:
+        # NaN in any coordinate, in any accepted input form.
+        bad_points = [
+            (float("nan"), 0.0, 0.32),
+            (0.0, float("nan"), 0.32),
+            (0.0, 0.0, float("nan")),
+            [0.0, float("nan"), 0.32],
+            np.array([0.0, 0.0, np.nan]),
+            None,
+        ]
+        for point in bad_points:
+            with self.subTest(point=point):
+                with self.assertRaisesRegex(ValueError, "three finite coordinates"):
+                    ik(point)
 
-    @unittest.expectedFailure
-    def test_inf_input_should_raise_instead_of_returning_nan(self) -> None:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            with self.assertRaises(ValueError):
-                ik((float("inf"), 0.0, 0.32))
+    def test_inf_input_raises_instead_of_returning_nan(self) -> None:
+        bad_points = [
+            (float("inf"), 0.0, 0.32),
+            (0.0, float("-inf"), 0.32),
+            (0.0, 0.0, float("inf")),
+            [0.0, 0.0, float("-inf")],
+            np.array([np.inf, 0.0, 0.32]),
+        ]
+        for point in bad_points:
+            with self.subTest(point=point):
+                with self.assertRaisesRegex(ValueError, "three finite coordinates"):
+                    ik(point)
 
 
 class TestAngleLimits(unittest.TestCase):
