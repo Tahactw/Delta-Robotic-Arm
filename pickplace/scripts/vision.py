@@ -394,8 +394,8 @@ def evaluate_detections(dets, ground_truth, max_dist_m=0.03):
     fn = len(ground_truth) - tp
     return {
         "tp": tp, "fp": fp, "fn": fn,
-        "precision": tp / (tp + fp) if tp + fp else 1.0,
-        "recall": tp / (tp + fn) if tp + fn else 1.0,
+        "precision": tp / (tp + fp) if tp + fp else None,
+        "recall": tp / (tp + fn) if tp + fn else None,
         "pos_error_mm_mean": sum(errors) / len(errors) if errors else None,
         "pos_error_mm_max": max(errors) if errors else None,
         "merged": len(dets) - len(usable),
@@ -472,8 +472,8 @@ class RunMetrics:
         lat = sorted(self.latency_ms)
         out = {
             "frames": self.frames,
-            "precision": self.tp / (self.tp + self.fp) if self.tp + self.fp else 1.0,
-            "recall": self.tp / (self.tp + self.fn) if self.tp + self.fn else 1.0,
+            "precision": self.tp / (self.tp + self.fp) if self.tp + self.fp else None,
+            "recall": self.tp / (self.tp + self.fn) if self.tp + self.fn else None,
             "tp": self.tp, "fp": self.fp, "fn": self.fn,
             "merged_blobs": self.merged,
             "pos_error_mm_mean": (sum(self.pos_errors_mm)

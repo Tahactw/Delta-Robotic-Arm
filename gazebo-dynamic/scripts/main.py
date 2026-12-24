@@ -29,13 +29,34 @@ args = ap.parse_args()
 # cube-top z=0.22, x = -0.55-(v-240)*SCALE, y = -(u-320)*SCALE.
 # detect() adds the shape/size gate; Tracker gives persistent IDs and
 # a least-squares velocity; RunMetrics logs measured numbers per run.
-from vision import detect as _detect, detect_timed, Tracker, RunMetrics
+from vision import detect as _detect, detect_timed, Tracker, RunMetrics, \
+    select_target
 def detect(frame):
     # Belt window only, as before: cubes on the conveyor, not the bins.
     return [d for d in _detect(frame)
             if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
 tracker = Tracker(initial_vx=args.belt)
 metrics = RunMetrics()
+# Tracker/metrics update on every new vision frame, including during
+# pick moves (record() calls this). Before, the tracker only updated
+# in the wait loop, so it was blind for the whole ~4.5 s pick cycle
+# and the next cube was first seen already at the pick window /
+# camera edge, where a merged/rejected blob starved selection and
+# the cube crossed the view unpicked (seed 7 gate failure).
+_vision_cache = {'frame_id': None, 'dets': []}
+def update_vision():
+    frame = frames['vision']
+    if frame is None:
+        return []
+    if id(frame) == _vision_cache['frame_id']:
+        return _vision_cache['dets']  # same frame: no double update
+    dets_all, latency_ms = detect_timed(frame)
+    dets = [d for d in dets_all
+            if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
+    tracker.update(dets, sim_t)
+    metrics.add_frame(dets, latency_ms=latency_ms, t=sim_t)
+    _vision_cache.update(frame_id=id(frame), dets=dets)
+    return dets
 
 frames={'main':None,'vision':None}
 def img_cb(key):
@@ -79,7 +100,7 @@ def record(status, counts):
     f=frames['main'].copy()
     if frames['vision'] is not None:
         inset=cv2.resize(frames['vision'],(360,270))
-        for d in detect(frames['vision']):
+        for d in update_vision():
             cv2.circle(inset,(int(d['u']*360/640),int(d['v']*270/480)),8,(0,255,255),2)
             cv2.putText(inset,d['color'],(int(d['u']*360/640)+10,int(d['v']*270/480)),
                         cv2.FONT_HERSHEY_SIMPLEX,.45,(0,255,255),1)
@@ -132,29 +153,20 @@ while sum(counts.values())<args.cubes and sim_t<args.max_sim:
     while sim_t<args.max_sim:
         step(); belt(args.belt); record('tracking',counts)
         if frames['vision'] is None: continue
-        dets_all, latency_ms = detect_timed(frames['vision'])
-        dets=[d for d in dets_all
-              if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
-        tracker.update(dets, sim_t)
-        metrics.add_frame(dets, latency_ms=latency_ms, t=sim_t)
-        # Confirmed track of the expected colour, largest x still left
-        # of the window end (spawn-order selection unchanged).
-        cands=[tr for tr in tracker.confirmed()
-               if tr['color']==colors[cube_idx%3] and tr['x']<0.16
-               and tr['missed']==0]
-        if not cands: continue
-        tr=max(cands,key=lambda tr:tr['x'])
-        if tr['hits']>=3 and 0.02<tr['vx']<0.3:
-            vel_est=tr['vx']
-        if tr['x']>-0.19:
-            target=dict(color=tr['color'],x=tr['x'],y=tr['y'],
-                        track_id=tr['id'])
+        dets=update_vision()
+        # Confirmed track predicted into the window (fresh within
+        # 0.6 s, not missed==0), else raw-detection fallback at
+        # base-detector strictness. See vision.select_target.
+        target=select_target(tracker, dets, colors[cube_idx%3], sim_t)
+        if target is not None:
+            if target['vx'] is not None:
+                vel_est=target['vx']
             break
     if target is None: break
     color=target['color']
     # intercept: descend takes ~0.55 s; aim ahead of cube
     ix=target['x']+vel_est*1.35; iy=target['y']
-    events.append(dict(cube=cube_idx,color=color,detect_x=target['x'],y=iy,vel=vel_est,t=sim_t,track_id=target.get('track_id')))
+    events.append(dict(cube=cube_idx,color=color,detect_x=target['x'],y=iy,vel=vel_est,t=sim_t,track_id=target.get('track_id'),source=target.get('source')))
     print(f"[{sim_t:.1f}] pick {color} #{cube_idx} at x={target['x']:.3f} y={iy:.3f} v={vel_est:.3f}",flush=True)
     pos=move(pos,[ix-vel_est*0.55,iy,0.34],f'to {color}',counts)
     pos=move(pos,[ix,iy,0.262],f'descend {color}',counts,vmax=0.25)

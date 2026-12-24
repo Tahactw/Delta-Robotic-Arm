@@ -233,6 +233,11 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(summary["latency_ms_mean"], 5.0)
         self.assertIn("tracks", summary)
 
+    def test_metrics_null_without_ground_truth(self):
+        summary = vision.RunMetrics().summary()
+        self.assertIsNone(summary["precision"])
+        self.assertIsNone(summary["recall"])
+
     def test_detect_timed_reports_latency(self):
         dets, latency_ms = vision.detect_timed(
             frame_with([("red", -0.25, 0.0)]))

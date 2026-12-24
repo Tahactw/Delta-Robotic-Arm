@@ -115,6 +115,85 @@ class TestDetect(unittest.TestCase):
         self.assertEqual(len(tracker.tracks), 2)  # no new/merged track
 
 
+def projected_cube_frame(color, cx, cy=0.0, yaw=0.2):
+    """Frame with one cube drawn as its projected top+side hull, the
+    blob the real camera sees (not a flat top square)."""
+    import cv2
+    def pix(x, y, z):
+        t = vision.CAM_POS[2] - z
+        return (vision.W / 2 - (y - vision.CAM_POS[1]) / t * vision.FX,
+                vision.H / 2 - (x - vision.CAM_POS[0]) / t * vision.FY)
+    pts = []
+    for dx in (-0.02, 0.02):
+        for dy in (-0.02, 0.02):
+            rx = dx * math.cos(yaw) - dy * math.sin(yaw)
+            ry = dx * math.sin(yaw) + dy * math.cos(yaw)
+            for z in (vision.CUBE_TOP_Z - vision.CUBE_SIZE_M,
+                      vision.CUBE_TOP_Z):
+                pts.append(pix(cx + rx, cy + ry, z))
+    frame = np.full((vision.H, vision.W, 3), (40, 40, 40), dtype=np.uint8)
+    hull = cv2.convexHull(np.array(pts, dtype=np.int32))
+    cv2.fillPoly(frame, [hull], BGR[color])
+    return frame
+
+
+class TestPickWindowStarvation(unittest.TestCase):
+    """Regression for the seed-7 Gazebo gate failure (PR #9 review):
+    cubes 1-3 crossed the pick window unpicked after a blind pick
+    move; cubes 4-5, tracked during the long wait, picked normally."""
+
+    def test_projected_cube_at_window_is_not_merged(self):
+        for cx in (-0.65, -0.40, -0.25, -0.19):
+            for yaw in (0.0, 0.2, 0.4):
+                dets = vision.detect(projected_cube_frame("green", cx,
+                                                          yaw=yaw))
+                self.assertEqual(len(dets), 1, (cx, yaw, dets))
+                self.assertFalse(dets[0]["merged"], (cx, yaw, dets[0]))
+
+    def test_select_after_blind_pick_move(self):
+        # Tracker blind during the pick: cube first seen at the
+        # window with no confirmed track. Raw fallback must select
+        # it at base-detector strictness instead of starving.
+        tracker = vision.Tracker(initial_vx=0.10)
+        dets = vision.detect(projected_cube_frame("green", -0.17))
+        target = vision.select_target(tracker, dets, "green", t=9.4)
+        self.assertIsNotNone(target)
+        self.assertEqual(target["source"], "detection")
+        self.assertGreater(target["x"], -0.19)
+
+    def test_select_coasting_confirmed_track(self):
+        # Confirmed during approach, then blob merged/rejected at the
+        # window (missed > 0): predicted position still selects.
+        tracker = vision.Tracker(initial_vx=0.10)
+        for i in range(6):
+            t = i * 0.05
+            tracker.update([det("green", -0.22 + 0.10 * t, 0.01)], t)
+        tracker.update([], 0.30)   # window frames lost
+        tracker.update([], 0.35)
+        self.assertGreater(tracker.tracks[0]["missed"], 0)
+        target = vision.select_target(tracker, [], "green", t=0.35)
+        self.assertIsNotNone(target)
+        self.assertEqual(target["source"], "track")
+        self.assertGreater(target["x"], -0.19)
+
+    def test_select_waits_when_nothing_in_window(self):
+        tracker = vision.Tracker(initial_vx=0.10)
+        tracker.update([det("green", -0.40, 0.0)], 0.0)
+        tracker.update([det("green", -0.395, 0.0)], 0.05)
+        self.assertIsNone(vision.select_target(tracker, [], "green", 0.05))
+        # Wrong colour in window does not select either.
+        dets = vision.detect(projected_cube_frame("blue", -0.17))
+        self.assertIsNone(vision.select_target(tracker, dets, "green", 0.05))
+
+    def test_metrics_null_without_ground_truth(self):
+        summary = vision.RunMetrics().summary()
+        self.assertIsNone(summary["precision"])
+        self.assertIsNone(summary["recall"])
+        ev = vision.evaluate_detections([], [])
+        self.assertIsNone(ev["precision"])
+        self.assertIsNone(ev["recall"])
+
+
 class TestCalibration(unittest.TestCase):
     def test_build_ranges_from_samples_including_red_wrap(self):
         samples = {"red": [(178, 200, 180), (2, 190, 170), (0, 210, 190)],

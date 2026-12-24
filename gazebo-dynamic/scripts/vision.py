@@ -71,9 +71,31 @@ MAX_SIDE_M = 0.058        # ~35 px equiv. side; allows the side face
                           # projected at the pick window (aspect gate
                           # still rejects non-cubes)
 MAX_ASPECT = 1.7          # rotated-rect long/short side
-MIN_EXTENT = 0.86         # contour area / rotated-rect area (disc~=0.84 measured, rotated square>=0.93)
+MIN_EXTENT = 0.86         # contour area / rotated-rect area (disc~=0.835 measured, top+side cube>=0.90 projected)
 MIN_SOLIDITY = 0.80       # contour area / convex-hull area
-MERGED_AREA_FACTOR = 1.55  # blob area vs one cube -> probably two cubes
+# A real blob is cube top PLUS the side face facing the camera, and
+# the side grows as the cube moves away from the camera axis toward
+# the pick window (projected area ~600 px at x=-0.65, ~830 px at the
+# window entry x=-0.19, vs 567 px for the top alone). A merged
+# threshold fixed at 1.55x the top area (879 px) therefore sits
+# within render variation of a single cube at the window and flagged
+# real cubes merged there; Tracker then skipped them and selection
+# starved after a pick move (seed 7 gate failure, PR #9 review).
+# Merged is judged against the position-dependent single-cube area
+# from expected_blob_area() instead.
+MERGED_AREA_FACTOR = 1.30  # blob area vs expected single cube at that x
+
+
+def expected_blob_area(x):
+    """Projected pixel area of one cube (top + camera-facing side)
+    whose centroid is at world x. Side-face image length is the
+    vertical 40 mm edge projected at the top/bottom planes."""
+    side_px = (CUBE_SIZE_M / M_PER_PX)
+    dx = abs(x - CAM_POS[0])
+    side_face_px = FX * dx * (1.0 / (CAM_POS[2] - CUBE_TOP_Z)
+                              - 1.0 / (CAM_POS[2] - CUBE_TOP_Z
+                                       + CUBE_SIZE_M))
+    return side_px * (side_px + side_face_px)
 
 
 def pixel_to_world(u, v, z=CUBE_TOP_Z):
@@ -181,7 +203,6 @@ def detect(frame_bgr, hsv_ranges=None):
     """
     hsv = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2HSV)
     frame_h, frame_w = frame_bgr.shape[:2]
-    one_cube_area = (CUBE_SIZE_M / M_PER_PX) ** 2
     out = []
     for color, ranges in (hsv_ranges or HSV_RANGES).items():
         mask = None
@@ -199,7 +220,13 @@ def detect(frame_bgr, hsv_ranges=None):
             partial = (bx <= 0 or by <= 0 or bx + bw >= frame_w
                        or by + bh >= frame_h)
             shape = _shape_metrics(c, area)
-            merged = area > MERGED_AREA_FACTOR * one_cube_area
+            moments = cv2.moments(c)
+            if moments["m00"] == 0:
+                continue
+            u = moments["m10"] / moments["m00"]
+            v = moments["m01"] / moments["m00"]
+            x, y = pixel_to_world(u, v)
+            merged = area > MERGED_AREA_FACTOR * expected_blob_area(x)
             if merged:
                 # Keep for logging; tracker coasts instead of assigning.
                 pass
@@ -209,12 +236,6 @@ def detect(frame_bgr, hsv_ranges=None):
                                   or shape["extent"] < MIN_EXTENT
                                   or shape["solidity"] < MIN_SOLIDITY):
                 continue  # non-cube shape (disc, bar, L, ...)
-            moments = cv2.moments(c)
-            if moments["m00"] == 0:
-                continue
-            u = moments["m10"] / moments["m00"]
-            v = moments["m01"] / moments["m00"]
-            x, y = pixel_to_world(u, v)
             # Confidence: shape closeness to an ideal square top,
             # discounted for partial/merged blobs. Diagnostic only.
             conf = max(0.0, 1.0 - abs(shape["extent"] - 1.0)) \
@@ -365,6 +386,47 @@ class Tracker:
         return [tr for tr in self.tracks if tr["hits"] >= 2]
 
 
+def select_target(tracker, dets, color, t, window=(-0.19, 0.16),
+                  max_age_s=0.6):
+    """Pick target for the expected colour, or None to keep waiting.
+
+    Primary path: a confirmed track whose *predicted* position at
+    ``t`` is in the pick window and which was seen within
+    ``max_age_s``. Prediction + age replace the old ``missed == 0``
+    requirement: a cube first seen at the window after a blind pick
+    move, or whose blob is briefly merged/rejected at the window,
+    must not starve selection while it crosses the camera edge
+    (the view ends at x~-0.15, so the usable window is ~0.4 s of
+    belt travel). Fallback, only when no confirmed track qualifies:
+    the largest-x raw detection of the colour in the window -- the
+    pre-tracker base behaviour that sorted 6/6 -- so selection is
+    never stricter than the proven detector. Same-colour cubes are
+    spaced far wider than the view, so largest-x is unambiguous.
+    Returns {color, x, y, vx, track_id, source} with source
+    'track' or 'detection'; vx is None when unmeasured.
+    """
+    lo, hi = window
+    cands = []
+    for tr in tracker.confirmed():
+        if tr["color"] != color or t - tr["last_t"] > max_age_s:
+            continue
+        px, py = tracker.predict(tr, t)
+        if lo < px < hi:
+            cands.append((px, py, tr))
+    if cands:
+        px, py, tr = max(cands, key=lambda c: c[0])
+        vx = tr["vx"] if tr["hits"] >= 3 and 0.02 < tr["vx"] < 0.3 \
+            else None
+        return {"color": color, "x": px, "y": py, "vx": vx,
+                "track_id": tr["id"], "source": "track"}
+    raw = [d for d in dets if d["color"] == color and lo < d["x"] < hi]
+    if raw:
+        d = max(raw, key=lambda d: d["x"])
+        return {"color": color, "x": d["x"], "y": d["y"], "vx": None,
+                "track_id": None, "source": "detection"}
+    return None
+
+
 # ----------------------------------------------------------------------
 # Measured quality metrics
 # ----------------------------------------------------------------------
@@ -399,8 +461,8 @@ def evaluate_detections(dets, ground_truth, max_dist_m=0.03):
     fn = len(ground_truth) - tp
     return {
         "tp": tp, "fp": fp, "fn": fn,
-        "precision": tp / (tp + fp) if tp + fp else 1.0,
-        "recall": tp / (tp + fn) if tp + fn else 1.0,
+        "precision": tp / (tp + fp) if tp + fp else None,
+        "recall": tp / (tp + fn) if tp + fn else None,
         "pos_error_mm_mean": sum(errors) / len(errors) if errors else None,
         "pos_error_mm_max": max(errors) if errors else None,
         "merged": len(dets) - len(usable),
@@ -477,8 +539,8 @@ class RunMetrics:
         lat = sorted(self.latency_ms)
         out = {
             "frames": self.frames,
-            "precision": self.tp / (self.tp + self.fp) if self.tp + self.fp else 1.0,
-            "recall": self.tp / (self.tp + self.fn) if self.tp + self.fn else 1.0,
+            "precision": self.tp / (self.tp + self.fp) if self.tp + self.fp else None,
+            "recall": self.tp / (self.tp + self.fn) if self.tp + self.fn else None,
             "tp": self.tp, "fp": self.fp, "fn": self.fn,
             "merged_blobs": self.merged,
             "pos_error_mm_mean": (sum(self.pos_errors_mm)
