@@ -5,8 +5,13 @@ PHIS = np.deg2rad([90., 210., 330.])
 def ik(p):
     """p platform centre (world). Returns joint angles q (rad, rotation about
     tangential axis, 0 = upper arm horizontal pointing radially out,
-    positive = elbow moves down) and elbow points."""
-    p = np.asarray(p, float); qs=[]; elbows=[]
+    positive = elbow moves down) and elbow points.
+    Raises ValueError for a point that is not three finite coordinates,
+    or for a finite point outside the reachable workspace."""
+    p = np.asarray(p, float)
+    if p.shape != (3,) or not np.all(np.isfinite(p)):
+        raise ValueError(f"invalid point {p}: expected three finite coordinates")
+    qs=[]; elbows=[]
     for phi in PHIS:
         u = np.array([np.cos(phi), np.sin(phi), 0.])
         S = Rb*u + np.array([0,0,ZB])
