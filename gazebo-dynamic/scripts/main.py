@@ -6,6 +6,7 @@ import os, sys, time, json, argparse
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from kinematics import ik
+from control import PathSegment, move_duration
 import cv2
 from gz.transport13 import Node
 from gz.msgs10.vector3d_pb2 import Vector3d
@@ -76,6 +77,12 @@ node.subscribe(Pose_V, '/world/delta_world/pose/info', pose_cb)
 pub_q=node.advertise('/delta/joint_cmd', Vector3d)
 pub_s=node.advertise('/delta/suction', StringMsg)
 pub_belt=node.advertise('/model/conveyor/link/belt/track_cmd_vel', Double)
+pub_phase=node.advertise('/delta/phase', StringMsg)
+_last_phase=[None]
+def set_phase(status):
+    # per-phase control logging in the plugin (issue #5)
+    if status!=_last_phase[0]:
+        _last_phase[0]=status; m=StringMsg(); m.data=status; pub_phase.publish(m)
 
 cfg=ServerConfig(); cfg.set_sdf_file('worlds/pickplace.sdf')
 server=Server(cfg)
@@ -111,6 +118,7 @@ def read_telemetry():
         pass  # HUD shows n/a until the plugin log exists
 def record(status, counts):
     global writer,last_frame_t
+    set_phase(status)
     if frames['main'] is None or sim_t-last_frame_t<1/30: return
     last_frame_t=sim_t
     f=frames['main'].copy()
@@ -149,15 +157,27 @@ def record(status, counts):
 HOME=np.array([0.,0.,0.34])
 BOX={'red':np.array([-0.115,-0.165,0.36]),'green':np.array([0.,-0.165,0.36]),
      'blue':np.array([0.115,-0.165,0.36])}
+# Drop slots: baseline proven offsets. The DropPlanner 2x2 grid
+# (centres 51 mm apart, 4 mm wall clearance) was part of the seed
+# 7+42 gate failure at f2056e0 (3/6 sorted, 1/6 verified, placed
+# cubes missing pose verification), so placement returns to the
+# baseline slots until the grid is re-tuned against the gate.
 SLOTS=[np.array([-0.018,-0.005,0.]),np.array([0.016,0.012,0.])]
 def move(p0,p1,status,counts,vmax=0.45):
-    p0,p1=np.asarray(p0,float),np.asarray(p1,float)
-    dist=np.linalg.norm(p1-p0); T=max(0.35,1.875*dist/vmax)
-    t0=sim_t
+    # Jerk-limited S-curve shape (issue #5), time-scaled to the exact
+    # baseline quintic duration. At f2056e0 the caps-solved duration
+    # changed intercept/cycle timing and the seed 7+42 gate failed
+    # (3/6 sorted, 1/6 verified vs baseline 6/6 in 33.6 s): long moves
+    # ran faster with higher peak acceleration, short moves slower.
+    # Scaling the profile to move_duration() restores baseline cycle
+    # timing while keeping the bounded-jerk shape.
+    seg=PathSegment(p0,p1,vmax=vmax,amax=4.0*vmax,jmax=40.0*vmax)
+    T=move_duration(seg.length,vmax); t0=sim_t
     while sim_t-t0<T:
-        s=min((sim_t-t0)/T,1.0); k=10*s**3-15*s**4+6*s**5  # minimum jerk
-        send_q(p0+(p1-p0)*k); step(); record(status,counts)
-    send_q(p1); return p1
+        frac=min((sim_t-t0)/T,1.0)
+        pos,_vel,_acc=seg.at(frac*seg.duration)
+        send_q(np.asarray(pos,float)); step(); record(status,counts)
+    send_q(np.asarray(p1,float)); return np.asarray(p1,float)
 def dwell(T,status,counts,p=None,drift=0.0):
     t0=sim_t; p=np.asarray(p,float) if p is not None else None
     while sim_t-t0<T:
