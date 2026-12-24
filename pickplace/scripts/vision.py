@@ -1,10 +1,39 @@
-"""Overhead-camera vision: HSV colour detection + pixel->world homography.
+"""Overhead-camera vision: robust colour detection, multi-object tracking,
+and measured detection quality.
 
-Camera: pose (-0.40, 0, 0.66), pitch 90 deg (looking straight down),
-640x480, hfov 0.75 rad. Calibration is analytic (intrinsics from FOV,
+Camera: pose (-0.15, 0, 0.66), pitch 90 deg (looking straight down),
+480x360, hfov 0.75 rad. Calibration is analytic (intrinsics from FOV,
 extrinsics from pose); verified against ground truth only for scoring.
+
+Pipeline (issue #4 upgrade):
+  1. ``detect`` -- HSV colour blobs with lighting-tolerant floors (or
+     ranges built from labelled samples by ``build_hsv_ranges``), plus a
+     shape/size gate per blob: equivalent side in mm, rotated-rectangle
+     aspect and extent, solidity. Non-cube / wrong-size blobs are
+     rejected; two same-colour cubes merged into one blob are reported
+     once with ``merged=True`` instead of being silently dropped or
+     assigned to a single track. Edge-of-frame blobs are kept with
+     ``partial=True`` and lower confidence.
+  2. ``Tracker`` -- persistent IDs with constant-velocity prediction and
+     *global* nearest-neighbour assignment (all track/detection pairs
+     sorted by predicted distance, so detection order cannot steal a
+     track). Tracks coast through brief occlusion (``max_coast_s``),
+     then expire and are counted as dropped; velocity comes from a
+     least-squares fit over the recent history with no hard-coded belt
+     direction clamp, so higher belt speeds and lateral motion work.
+  3. Metrics -- ``evaluate_detections`` (precision/recall, position
+     error in mm vs ground truth), ``count_id_switches``, and
+     ``RunMetrics`` (latency, dropped tracks, per-run summary dict) so a
+     run logs measured numbers, never invented ones.
+
+The public API used by ``main.py`` is unchanged: ``detect(frame_bgr)``
+returns dicts with color/u/v/x/y/area/bbox (plus the new fields),
+``Tracker.update(dets, t)`` returns track dicts with
+id/color/x/y/vx/vy/hits, and ``Tracker.predict(track, t)`` extrapolates.
 """
 import math
+import time
+
 import cv2
 import numpy as np
 
@@ -13,87 +42,449 @@ W, H, HFOV = 480, 360, 0.75
 FX = (W / 2) / math.tan(HFOV / 2)
 FY = FX
 CUBE_TOP_Z = 0.028
+CUBE_SIZE_M = 0.032
 
-# HSV ranges (OpenCV H 0-179), tuned for saturated sim colours
+# Metres per pixel on the cube-top plane (analytic, from the geometry
+# above): (0.66 - 0.028) / FX ~= 1.04 mm/px, so a 32 mm cube top is
+# ~31 px across. Used only for the size gate / size estimate.
+M_PER_PX = (CAM_POS[2] - CUBE_TOP_Z) / FX
+
+# HSV ranges (OpenCV H 0-179). Saturation/value floors are deliberately
+# low so exposure/lighting shifts (which mostly scale V, and S to a
+# lesser degree) keep the hue blob intact; hue bands stay separated.
+# ``build_hsv_ranges`` replaces these with ranges measured from labelled
+# samples when a calibration capture is available.
 HSV_RANGES = {
-    "red":   [((0, 120, 60), (6, 255, 255)), ((174, 120, 60), (179, 255, 255))],
-    "green": [((38, 70, 40), (85, 255, 255))],
-    "blue":  [((95, 90, 50), (130, 255, 255))],
+    "red":   [((0, 70, 35), (8, 255, 255)), ((170, 70, 35), (179, 255, 255))],
+    "green": [((35, 50, 30), (90, 255, 255))],
+    "blue":  [((90, 60, 30), (135, 255, 255))],
 }
 
+# Shape/size gate for a single cube top (see M_PER_PX). Generous bounds:
+# the gate exists to reject non-cubes and wrong-size objects, not to
+# shave real cubes under rotation or partial occlusion.
+MIN_SIDE_M = 0.018        # ~17 px; below this it is not a 32 mm cube
+MAX_SIDE_M = 0.048        # ~46 px; above this it is merged or not a cube
+MAX_ASPECT = 1.7          # rotated-rect long/short side
+MIN_EXTENT = 0.86         # contour area / rotated-rect area (disc~=0.84 measured, rotated square>=0.93)
+MIN_SOLIDITY = 0.80       # contour area / convex-hull area
+MERGED_AREA_FACTOR = 1.55  # blob area vs one cube -> probably two cubes
+
+
 def pixel_to_world(u, v, z=CUBE_TOP_Z):
-    """Ray through pixel (u,v) intersected with plane z. Camera looks -Z,
-    image right = +Y? Determined by gz camera convention; signs verified
-    in calibration check (see README) and fixed here if needed."""
-    # normalised ray in camera frame: x right, y down, z forward(-world Z)
+    """Ray through pixel (u, v) intersected with plane z. Camera looks
+    -Z; signs verified in the calibration check (see README)."""
     xn = (u - W / 2) / FX
     yn = (v - H / 2) / FY
-    # world ray: forward=(0,0,-1); right=(0,-1,0)? up=( -1,0,0) guess A
     d = np.array([-yn, -xn, -1.0])
     d = d / np.linalg.norm(d)
     t = (z - CAM_POS[2]) / d[2]
     p = CAM_POS + t * d
     return float(p[0]), float(p[1])
 
-def detect(frame_bgr):
-    """Return [{color, u, v, x, y, area, bbox}] from a BGR frame."""
+
+def world_to_pixel(x, y, z=CUBE_TOP_Z):
+    """Inverse of pixel_to_world (for synthetic frames / overlays)."""
+    # d proportional to (-yn, -xn, -1); p = CAM_POS + t*d, t = CAM_POS[2]-z
+    t = CAM_POS[2] - z
+    yn = -(x - CAM_POS[0]) / t
+    xn = -(y - CAM_POS[1]) / t
+    return W / 2 + xn * FX, H / 2 + yn * FY
+
+
+# ----------------------------------------------------------------------
+# Colour calibration
+# ----------------------------------------------------------------------
+
+def _circular_hue_stats(hues):
+    """Median hue and spread on the OpenCV 0-179 hue circle."""
+    ang = np.asarray(hues, dtype=float) * (2.0 * math.pi / 180.0)
+    mean = math.atan2(float(np.sin(ang).mean()), float(np.cos(ang).mean()))
+    centre = (mean * 180.0 / (2.0 * math.pi)) % 180.0
+    diffs = np.abs((np.asarray(hues, dtype=float) - centre + 90.0) % 180.0 - 90.0)
+    return centre, float(np.percentile(diffs, 90)) if len(diffs) else 0.0
+
+
+def build_hsv_ranges(samples, hue_margin=10, sat_margin=60, val_margin=60):
+    """Build HSV ranges from labelled samples.
+
+    ``samples``: {color: [(h, s, v), ...]} measured on known cubes (see
+    the calibration procedure in pickplace/README.md). Hue band is the
+    circular centre +/- (90th-percentile spread + margin); saturation
+    and value floors sit below the dimmest sample so lighting falloff
+    does not lose the blob. Red-style wrap across 0/179 is handled.
+    Colors with no samples keep the built-in default ranges.
+    """
+    ranges = {c: list(r) for c, r in HSV_RANGES.items()}
+    for color, pts in (samples or {}).items():
+        if not pts:
+            continue
+        arr = np.asarray(pts, dtype=float)
+        centre, spread = _circular_hue_stats(arr[:, 0])
+        half = min(spread + hue_margin, 40.0)
+        s_floor = max(30, int(arr[:, 1].min()) - sat_margin)
+        v_floor = max(20, int(arr[:, 2].min()) - val_margin)
+        lo, hi = centre - half, centre + half
+        if lo < 0:
+            ranges[color] = [((0, s_floor, v_floor), (int(hi), 255, 255)),
+                             ((int(lo) % 180, s_floor, v_floor), (179, 255, 255))]
+        elif hi > 179:
+            ranges[color] = [((int(lo), s_floor, v_floor), (179, 255, 255)),
+                             ((0, s_floor, v_floor), (int(hi) % 180, 255, 255))]
+        else:
+            ranges[color] = [((int(lo), s_floor, v_floor),
+                              (int(hi), 255, 255))]
+    return ranges
+
+
+def sample_hsv(frame_bgr, points):
+    """Read HSV triples at [(u, v), ...] pixel points of a BGR frame."""
     hsv = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2HSV)
     out = []
-    for color, ranges in HSV_RANGES.items():
+    for u, v in points:
+        u = min(max(int(round(u)), 0), hsv.shape[1] - 1)
+        v = min(max(int(round(v)), 0), hsv.shape[0] - 1)
+        out.append(tuple(int(c) for c in hsv[v, u]))
+    return out
+
+
+# ----------------------------------------------------------------------
+# Detection
+# ----------------------------------------------------------------------
+
+def _shape_metrics(contour, area):
+    """Size/shape estimates for one contour (cube-top plane)."""
+    (_, _), (rw, rh), _ = cv2.minAreaRect(contour)
+    long_side, short_side = max(rw, rh), min(rw, rh)
+    aspect = long_side / short_side if short_side > 0 else float("inf")
+    extent = area / (rw * rh) if rw * rh > 0 else 0.0
+    hull_area = cv2.contourArea(cv2.convexHull(contour))
+    solidity = area / hull_area if hull_area > 0 else 0.0
+    side_m = math.sqrt(area) * M_PER_PX
+    return {"side_m": side_m, "aspect": aspect, "extent": extent,
+            "solidity": solidity}
+
+
+def detect(frame_bgr, hsv_ranges=None):
+    """Return cube detections from a BGR frame.
+
+    Each detection: {color, u, v, x, y, area, bbox, side_m, aspect,
+    extent, solidity, confidence, partial, merged}. ``merged`` blobs
+    (two same-colour cubes touching) are returned for logging/metrics
+    but must not be assigned to a single track -- ``Tracker`` skips
+    them and coasts the existing tracks instead.
+    """
+    hsv = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2HSV)
+    frame_h, frame_w = frame_bgr.shape[:2]
+    one_cube_area = (CUBE_SIZE_M / M_PER_PX) ** 2
+    out = []
+    for color, ranges in (hsv_ranges or HSV_RANGES).items():
         mask = None
         for lo, hi in ranges:
             m = cv2.inRange(hsv, np.array(lo), np.array(hi))
             mask = m if mask is None else cv2.bitwise_or(mask, m)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-        cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL,
+                                   cv2.CHAIN_APPROX_SIMPLE)
         for c in cnts:
             area = cv2.contourArea(c)
-            if area < 140 or area > 1500:
+            if area < 80:
                 continue
-            M = cv2.moments(c)
-            if M["m00"] == 0:
+            bx, by, bw, bh = cv2.boundingRect(c)
+            partial = (bx <= 0 or by <= 0 or bx + bw >= frame_w
+                       or by + bh >= frame_h)
+            shape = _shape_metrics(c, area)
+            merged = area > MERGED_AREA_FACTOR * one_cube_area
+            if merged:
+                # Keep for logging; tracker coasts instead of assigning.
+                pass
+            elif shape["side_m"] < MIN_SIDE_M or shape["side_m"] > MAX_SIDE_M:
+                continue  # wrong-size object
+            elif not partial and (shape["aspect"] > MAX_ASPECT
+                                  or shape["extent"] < MIN_EXTENT
+                                  or shape["solidity"] < MIN_SOLIDITY):
+                continue  # non-cube shape (disc, bar, L, ...)
+            moments = cv2.moments(c)
+            if moments["m00"] == 0:
                 continue
-            u, v = M["m10"] / M["m00"], M["m01"] / M["m00"]
+            u = moments["m10"] / moments["m00"]
+            v = moments["m01"] / moments["m00"]
             x, y = pixel_to_world(u, v)
+            # Confidence: shape closeness to an ideal square top,
+            # discounted for partial/merged blobs. Diagnostic only.
+            conf = max(0.0, 1.0 - abs(shape["extent"] - 1.0)) \
+                * max(0.0, 1.0 - (shape["aspect"] - 1.0) / MAX_ASPECT)
+            if partial:
+                conf *= 0.6
+            if merged:
+                conf *= 0.4
             out.append({"color": color, "u": u, "v": v, "x": x, "y": y,
-                        "area": area, "bbox": cv2.boundingRect(c)})
+                        "area": area, "bbox": (bx, by, bw, bh),
+                        "partial": bool(partial), "merged": bool(merged),
+                        "confidence": round(float(conf), 3), **shape})
     return out
 
+
+def detect_timed(frame_bgr, hsv_ranges=None):
+    """detect() plus measured latency in milliseconds."""
+    t0 = time.perf_counter()
+    dets = detect(frame_bgr, hsv_ranges=hsv_ranges)
+    return dets, (time.perf_counter() - t0) * 1000.0
+
+
+# ----------------------------------------------------------------------
+# Tracking
+# ----------------------------------------------------------------------
+
 class Tracker:
-    """Nearest-neighbour multi-cube tracker with velocity estimate."""
-    def __init__(self):
-        self.tracks = []   # {id,color,x,y,vx,vy,last_t,hits}
+    """Persistent-ID multi-cube tracker.
+
+    Constant-velocity prediction, global assignment by predicted
+    distance (same colour only), occlusion coasting up to
+    ``max_coast_s``, then expiry counted in ``stats['dropped']``.
+    IDs are never reused. ``initial_vx`` is the known belt-direction
+    prior used until the velocity fit has enough history; the fit
+    itself is unclamped by direction (only a sanity speed cap), so
+    faster belts and lateral drift are tracked as measured.
+    """
+
+    def __init__(self, max_coast_s=0.8, gate_m=0.045, max_speed=0.40,
+                 initial_vx=0.05, history_s=0.9):
+        self.tracks = []   # {id,color,x,y,vx,vy,last_t,hits,missed,hist,...}
         self.next_id = 0
+        self.max_coast_s = max_coast_s
+        self.gate_m = gate_m
+        self.max_speed = max_speed
+        self.initial_vx = initial_vx
+        self.history_s = history_s
+        self.stats = {"created": 0, "confirmed": 0, "dropped": 0,
+                      "dropped_tentative": 0, "merged_skipped": 0,
+                      "assignments": 0}
+
+    def _gate(self, track, t):
+        # Gate grows while a track coasts unseen (occlusion), capped so
+        # a long-lost track cannot swallow a different cube.
+        unseen = max(0.0, t - track["last_t"])
+        return min(self.gate_m + self.max_speed * unseen * 0.5, 0.14)
+
+    def _expire(self, t):
+        alive = []
+        for tr in self.tracks:
+            if t - tr["last_t"] > self.max_coast_s:
+                if tr["hits"] >= 2:
+                    self.stats["dropped"] += 1
+                else:
+                    self.stats["dropped_tentative"] += 1
+            else:
+                alive.append(tr)
+        self.tracks = alive
+
+    def _fit_velocity(self, tr):
+        hist = tr["hist"]
+        if len(hist) < 3:
+            return
+        mt = sum(h[0] for h in hist) / len(hist)
+        den = sum((h[0] - mt) ** 2 for h in hist)
+        if den <= 1e-9:
+            return
+        vx = sum((h[0] - mt) * h[1] for h in hist) / den
+        vy = sum((h[0] - mt) * h[2] for h in hist) / den
+        speed = math.hypot(vx, vy)
+        if speed > self.max_speed:  # sanity cap, direction preserved
+            vx *= self.max_speed / speed
+            vy *= self.max_speed / speed
+        tr["vx"], tr["vy"] = vx, vy
+
     def update(self, dets, t):
-        used = set()
-        for d in dets:
-            best, bd = None, 0.06
-            for tr in self.tracks:
-                if tr["id"] in used or tr["color"] != d["color"]:
+        self._expire(t)
+        usable = [d for d in dets if not d.get("merged")]
+        self.stats["merged_skipped"] += len(dets) - len(usable)
+
+        # Global assignment: every (track, detection) pair inside its
+        # gate, cheapest predicted distance first. Detection order can
+        # no longer steal a track from a closer cube.
+        pairs = []
+        for ti, tr in enumerate(self.tracks):
+            px, py = self.predict(tr, t)
+            gate = self._gate(tr, t)
+            for di, d in enumerate(usable):
+                if d["color"] != tr["color"]:
                     continue
-                dist = math.hypot(tr["x"] + tr["vx"] * (t - tr["last_t"]) - d["x"],
-                                  tr["y"] + tr["vy"] * (t - tr["last_t"]) - d["y"])
-                if dist < bd:
-                    best, bd = tr, dist
-            if best is None:
-                best = {"id": self.next_id, "color": d["color"], "x": d["x"],
-                        "y": d["y"], "vx": 0.05, "hist": [], "vy": 0.0, "last_t": t, "hits": 0}
-                self.next_id += 1
-                self.tracks.append(best)
-            best.setdefault("hist", []).append((t, d["x"], d["y"]))
-            best["hist"] = [h for h in best["hist"] if t - h[0] <= 0.9]
-            if len(best["hist"]) >= 5:
-                hs = best["hist"]
-                mt = sum(h[0] for h in hs) / len(hs)
-                den = sum((h[0] - mt) ** 2 for h in hs) or 1e-9
-                vx = sum((h[0] - mt) * h[1] for h in hs) / den
-                vy = sum((h[0] - mt) * h[2] for h in hs) / den
-                best["vx"] = min(max(vx, 0.045), 0.06)
-                best["vy"] = min(max(vy, -0.01), 0.01)
-            best.update(x=d["x"], y=d["y"], last_t=t, hits=best["hits"] + 1,
-                        u=d["u"], v=d["v"], bbox=d["bbox"])
-            used.add(best["id"])
+                dist = math.hypot(px - d["x"], py - d["y"])
+                if dist <= gate:
+                    pairs.append((dist, ti, di))
+        pairs.sort()
+        matched_tracks, matched_dets = {}, set()
+        for dist, ti, di in pairs:
+            if ti in matched_tracks or di in matched_dets:
+                continue
+            matched_tracks[ti] = di
+            matched_dets.add(di)
+
+        for ti, tr in enumerate(self.tracks):
+            if ti in matched_tracks:
+                d = usable[matched_tracks[ti]]
+                tr["hist"].append((t, d["x"], d["y"]))
+                tr["hist"] = [h for h in tr["hist"]
+                              if t - h[0] <= self.history_s]
+                self._fit_velocity(tr)
+                was_confirmed = tr["hits"] >= 2
+                tr.update(x=d["x"], y=d["y"], last_t=t,
+                          hits=tr["hits"] + 1, missed=0,
+                          u=d.get("u"), v=d.get("v"), bbox=d.get("bbox"))
+                if not was_confirmed and tr["hits"] >= 2:
+                    self.stats["confirmed"] += 1
+                self.stats["assignments"] += 1
+            else:
+                tr["missed"] = tr.get("missed", 0) + 1
+
+        for di, d in enumerate(usable):
+            if di in matched_dets:
+                continue
+            self.tracks.append({
+                "id": self.next_id, "color": d["color"],
+                "x": d["x"], "y": d["y"],
+                "vx": self.initial_vx, "vy": 0.0,
+                "hist": [(t, d["x"], d["y"])],
+                "last_t": t, "hits": 1, "missed": 0,
+                "u": d.get("u"), "v": d.get("v"), "bbox": d.get("bbox")})
+            self.next_id += 1
+            self.stats["created"] += 1
         return self.tracks
+
     def predict(self, tr, t):
         dt = t - tr["last_t"]
         return tr["x"] + tr["vx"] * dt, tr["y"] + tr["vy"] * dt
+
+    def confirmed(self):
+        return [tr for tr in self.tracks if tr["hits"] >= 2]
+
+
+# ----------------------------------------------------------------------
+# Measured quality metrics
+# ----------------------------------------------------------------------
+
+def evaluate_detections(dets, ground_truth, max_dist_m=0.03):
+    """Precision/recall and position error vs ground-truth cube poses.
+
+    ``ground_truth``: [{color, x, y}, ...]. A detection matches the
+    nearest unmatched same-colour truth within ``max_dist_m``; merged
+    blobs count as neither true nor false positives (they are logged
+    separately) so overlap cannot inflate or hide errors.
+    """
+    usable = [d for d in dets if not d.get("merged")]
+    pairs = []
+    for di, d in enumerate(usable):
+        for gi, g in enumerate(ground_truth):
+            if d["color"] != g["color"]:
+                continue
+            dist = math.hypot(d["x"] - g["x"], d["y"] - g["y"])
+            if dist <= max_dist_m:
+                pairs.append((dist, di, gi))
+    pairs.sort()
+    used_d, used_g, errors = set(), set(), []
+    for dist, di, gi in pairs:
+        if di in used_d or gi in used_g:
+            continue
+        used_d.add(di)
+        used_g.add(gi)
+        errors.append(dist * 1000.0)  # mm
+    tp = len(errors)
+    fp = len(usable) - tp
+    fn = len(ground_truth) - tp
+    return {
+        "tp": tp, "fp": fp, "fn": fn,
+        "precision": tp / (tp + fp) if tp + fp else 1.0,
+        "recall": tp / (tp + fn) if tp + fn else 1.0,
+        "pos_error_mm_mean": sum(errors) / len(errors) if errors else None,
+        "pos_error_mm_max": max(errors) if errors else None,
+        "merged": len(dets) - len(usable),
+        "missed": [ground_truth[gi] for gi in range(len(ground_truth))
+                   if gi not in used_g],
+    }
+
+
+def count_id_switches(frames, max_dist_m=0.03):
+    """Count ID switches over a sequence of matched frames.
+
+    ``frames``: list of (ground_truth, tracks) where ground_truth items
+    carry {id, color, x, y} and tracks are Tracker track dicts (or
+    {id, color, x, y}). A switch is a ground-truth cube whose matched
+    track ID changes between consecutive frames where it was matched.
+    """
+    last_track_for = {}
+    switches = 0
+    for ground_truth, tracks in frames:
+        pairs = []
+        for g in ground_truth:
+            for tr in tracks:
+                if g["color"] != tr["color"]:
+                    continue
+                dist = math.hypot(g["x"] - tr["x"], g["y"] - tr["y"])
+                if dist <= max_dist_m:
+                    pairs.append((dist, g["id"], tr["id"]))
+        pairs.sort()
+        used_g, used_t = set(), set()
+        for dist, gid, tid in pairs:
+            if gid in used_g or tid in used_t:
+                continue
+            used_g.add(gid)
+            used_t.add(tid)
+            if gid in last_track_for and last_track_for[gid] != tid:
+                switches += 1
+            last_track_for[gid] = tid
+    return switches
+
+
+class RunMetrics:
+    """Per-run measured summary: latency, detection quality, tracking.
+
+    Feed every frame's detections (+ ground truth when scoring) and the
+    tracker; ``summary()`` returns plain numbers for the run log. Misses
+    are counted with their ground-truth identity, never hidden.
+    """
+
+    def __init__(self):
+        self.frames = 0
+        self.latency_ms = []
+        self.tp = self.fp = self.fn = self.merged = 0
+        self.pos_errors_mm = []
+        self.miss_log = []
+
+    def add_frame(self, dets, latency_ms=None, ground_truth=None, t=None):
+        self.frames += 1
+        if latency_ms is not None:
+            self.latency_ms.append(float(latency_ms))
+        if ground_truth is not None:
+            ev = evaluate_detections(dets, ground_truth)
+            self.tp += ev["tp"]
+            self.fp += ev["fp"]
+            self.fn += ev["fn"]
+            self.merged += ev["merged"]
+            if ev["pos_error_mm_mean"] is not None:
+                self.pos_errors_mm.append(ev["pos_error_mm_mean"])
+            for g in ev["missed"]:
+                self.miss_log.append({"t": t, "color": g["color"],
+                                      "x": g["x"], "y": g["y"],
+                                      "cause": "no_detection_within_gate"})
+
+    def summary(self, tracker=None):
+        lat = sorted(self.latency_ms)
+        out = {
+            "frames": self.frames,
+            "precision": self.tp / (self.tp + self.fp) if self.tp + self.fp else 1.0,
+            "recall": self.tp / (self.tp + self.fn) if self.tp + self.fn else 1.0,
+            "tp": self.tp, "fp": self.fp, "fn": self.fn,
+            "merged_blobs": self.merged,
+            "pos_error_mm_mean": (sum(self.pos_errors_mm)
+                                  / len(self.pos_errors_mm)
+                                  if self.pos_errors_mm else None),
+            "latency_ms_mean": sum(lat) / len(lat) if lat else None,
+            "latency_ms_p95": (lat[min(len(lat) - 1,
+                                       int(0.95 * len(lat)))]
+                               if lat else None),
+            "misses_logged": len(self.miss_log),
+        }
+        if tracker is not None:
+            out["tracks"] = dict(tracker.stats)
+        return out

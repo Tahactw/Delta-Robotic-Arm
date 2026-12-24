@@ -184,3 +184,34 @@ per-colour counters composited into the presentation video.
   OBJ link meshes (see Mesh quality)
 - `scripts/analyze_wobble.py` — carry-wobble measurement from
   `wobble_log.json` (written by `main.py` each run)
+
+## Vision calibration (issue #4)
+
+The detector (`scripts/vision.py`) ships with HSV ranges tuned for the
+saturated sim colours and low saturation/value floors, so exposure or
+lighting shifts that mostly scale brightness do not lose a cube. If
+colours change (new cube material, different lighting), recalibrate
+from labelled samples instead of hand-tuning thresholds:
+
+1. Put one cube of each colour on the belt under the vision camera and
+   capture a frame (the vision inset frames `main.py` saves work).
+2. Read HSV samples from the middle of each cube top with
+   `vision.sample_hsv(frame_bgr, [(u, v), ...])` -- a few points per
+   colour, including the dimmest/brightest lighting you expect.
+3. Build ranges with `vision.build_hsv_ranges({"red": [...], ...})`.
+   It centres each hue band on the circular mean of the samples
+   (red wrap across 0/179 handled) and puts the saturation/value
+   floors below your dimmest sample. Colours you do not sample keep
+   the built-in defaults.
+4. Pass the result to `vision.detect(frame, hsv_ranges=ranges)` and
+   check it on a fresh frame: every cube detected once, correct
+   colour, `side_m` near 0.032. The synthetic tests in
+   `pickplace/tests/test_vision.py` show the expected behaviour
+   (lighting shifts, overlap, edge-of-frame, wrong-size rejection).
+
+Per-run quality is measured, not assumed: `vision.RunMetrics` logs
+precision/recall and position error (mm) against ground-truth poses,
+detection latency (ms), merged-blob and dropped-track counts, and a
+miss log with cause. `vision.count_id_switches` counts track-ID
+changes per ground-truth cube. Report those numbers from the actual
+run; a synthetic-frame result is not a simulator result.

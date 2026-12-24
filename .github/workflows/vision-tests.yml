@@ -1,0 +1,16 @@
+name: vision-tests
+on:
+  push:
+    paths: ["pickplace/scripts/vision.py", "pickplace/tests/**", ".github/workflows/vision-tests.yml"]
+  pull_request:
+    paths: ["pickplace/scripts/vision.py", "pickplace/tests/**", ".github/workflows/vision-tests.yml"]
+jobs:
+  vision:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy opencv-python-headless
+      - run: python -m unittest discover -s pickplace/tests -v
