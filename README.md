@@ -1,5 +1,15 @@
 # Delta Robotic Arm — Gazebo simulation
 
+> **Canonical simulation: [`gazebo-dynamic/`](gazebo-dynamic/)** — the
+> dynamic version (torque-limited PD motor joints, backlash deadband,
+> spring-damper loop closure, pose-verified scoring), merged 2026-12-24
+> as the official base for the fleet round (issue #3). Run it with
+> `gazebo-dynamic/run.sh` after building the plugin
+> (`gazebo-dynamic/plugin/build.sh`); see `gazebo-dynamic/README.md`
+> for setup and honest limits. The earlier kinematic version in
+> `pickplace/` is kept for reference and is superseded by
+> `gazebo-dynamic/`.
+
 ## Ground truth: the STEP assembly
 
 `Delta X 1.STEP` (SolidWorks 2020, AP214, Y-up, mm; 195 components /
