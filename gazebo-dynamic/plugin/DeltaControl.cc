@@ -34,6 +34,15 @@ class DeltaControl : public sim::System,
     if (sdf->HasElement("q0")) {
       auto v = sdf->Get<math::Vector3d>("q0"); qdes_ = {v.X(), v.Y(), v.Z()};
     }
+    // Payload scenario (#6): gen_world emits these only for
+    // non-default cube mass/size; defaults are the validated
+    // 50 g / 8 N cap / 20 mm half-size.
+    if (sdf->HasElement("suction_mass"))
+      suctionMass_ = sdf->Get<double>("suction_mass");
+    if (sdf->HasElement("suction_cap"))
+      suctionCap_ = sdf->Get<double>("suction_cap");
+    if (sdf->HasElement("suction_half_size"))
+      suctionHalf_ = sdf->Get<double>("suction_half_size");
     node_.Subscribe("/delta/joint_cmd", &DeltaControl::OnCmd, this);
     node_.Subscribe("/delta/suction", &DeltaControl::OnSuction, this);
     node_.Subscribe("/delta/phase", &DeltaControl::OnPhase, this);
@@ -198,16 +207,17 @@ class DeltaControl : public sim::System,
       if (cube != sim::kNullEntity) {
         auto cpose = sim::worldPose(cube, ecm);
         math::Vector3d cup = ppose.Pos() + math::Vector3d(0, 0, -0.038);
-        math::Vector3d target = cup - math::Vector3d(0, 0, 0.020);
+        math::Vector3d target = cup - math::Vector3d(0, 0, suctionHalf_);
         math::Vector3d err = target - cpose.Pos();
         serr = err.Length();
         if (!engaged_ && serr < 0.028) engaged_ = true;
         if (engaged_) {
           math::Vector3d vel = prevCube_.has_value() && dt > 0
               ? (cpose.Pos() - *prevCube_) / dt : math::Vector3d::Zero;
-          // 50 g cube: gravity comp + spring-damper, force capped at 18 N
-          math::Vector3d F = math::Vector3d(0, 0, 0.05 * 9.81) + 180.0 * err - 10.0 * vel;
-          if (F.Length() > 8.0) F = F.Normalized() * 8.0;
+          // gravity comp for the scenario cube mass + spring-damper,
+          // force capped (8 N at the validated 50 g default)
+          math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81) + 180.0 * err - 10.0 * vel;
+          if (F.Length() > suctionCap_) F = F.Normalized() * suctionCap_;
           // tilt alignment torque (keep top face on cup), capped
           auto q = cpose.Rot();
           math::Vector3d up = q.RotateVector(math::Vector3d::UnitZ);
@@ -252,6 +262,7 @@ class DeltaControl : public sim::System,
   double closureErr_{0}; math::Vector3d dbgErr_;
   std::string suctionCube_;
   bool init_{false}, engaged_{false};
+  double suctionMass_{0.05}, suctionCap_{8.0}, suctionHalf_{0.020};
   std::optional<math::Vector3d> prevCube_;
   double lastLog_{-1};
   std::ofstream log_;

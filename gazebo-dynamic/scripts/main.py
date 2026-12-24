@@ -7,6 +7,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from kinematics import ik
 from control import PathSegment, move_duration
+import scenario as sc_mod
 import cv2
 from gz.transport13 import Node
 from gz.msgs10.vector3d_pb2 import Vector3d
@@ -17,12 +18,23 @@ from gz.msgs10.image_pb2 import Image
 from gz.sim8 import Server, ServerConfig
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--seed', type=int, default=7)
-ap.add_argument('--cubes', type=int, default=6)
-ap.add_argument('--belt', type=float, default=0.10)
-ap.add_argument('--max-sim', type=float, default=70)
+ap.add_argument('--seed', type=int, default=None)
+ap.add_argument('--cubes', type=int, default=None)
+ap.add_argument('--belt', type=float, default=None)
+ap.add_argument('--max-sim', type=float, default=None)
 ap.add_argument('--video', default='results/delta_gazebo.mp4')
+ap.add_argument('--no-video', action='store_true',
+                help='skip video recording (sweep runs)')
 args = ap.parse_args()
+# Scenario (#6): env-driven, defaults = validated seed-7 scene
+# (6 cubes, 100 mm/s, 50 g, 40 mm, 3 colours, 70 s budget).
+_env = dict(os.environ)
+if args.seed is not None: _env['SEED'] = str(args.seed)
+if args.cubes is not None: _env['CUBES'] = str(args.cubes)
+if args.belt is not None: _env['BELT_SPEED'] = str(args.belt)
+SC = sc_mod.Scenario(_env)
+args.seed, args.cubes, args.belt = SC.seed, SC.cubes, SC.belt_speed
+if args.max_sim is None: args.max_sim = SC.max_sim_time()
 
 # ---- vision: gazebo-dynamic/scripts/vision.py (issue #4 port).
 # Same calibration the inline detector was verified with on seeds
@@ -31,10 +43,16 @@ args = ap.parse_args()
 # detect() adds the shape/size gate; Tracker gives persistent IDs and
 # a least-squares velocity; RunMetrics logs measured numbers per run.
 from vision import detect as _detect, detect_timed, Tracker, RunMetrics, \
-    select_target
+    select_target, HSV_RANGES
+# 4-colour scenarios (#6) add yellow; default 3-colour detection
+# ranges are untouched so validated seed 7/42 runs cannot change.
+_HSV = None
+if SC.n_colors == 4:
+    _HSV = {c: list(r) for c, r in HSV_RANGES.items()}
+    _HSV['yellow'] = [((18, 90, 60), (35, 255, 255))]
 def detect(frame):
     # Belt window only, as before: cubes on the conveyor, not the bins.
-    return [d for d in _detect(frame)
+    return [d for d in _detect(frame, _HSV)
             if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
 tracker = Tracker(initial_vx=args.belt)
 metrics = RunMetrics()
@@ -51,7 +69,7 @@ def update_vision():
         return []
     if id(frame) == _vision_cache['frame_id']:
         return _vision_cache['dets']  # same frame: no double update
-    dets_all, latency_ms = detect_timed(frame)
+    dets_all, latency_ms = detect_timed(frame, _HSV)
     dets = [d for d in dets_all
             if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
     tracker.update(dets, sim_t)
@@ -119,7 +137,7 @@ def read_telemetry():
 def record(status, counts):
     global writer,last_frame_t
     set_phase(status)
-    if frames['main'] is None or sim_t-last_frame_t<1/30: return
+    if args.no_video or frames['main'] is None or sim_t-last_frame_t<1/30: return
     last_frame_t=sim_t
     f=frames['main'].copy()
     if frames['vision'] is not None:
@@ -143,7 +161,8 @@ def record(status, counts):
     cv2.rectangle(f,(0,640),(1280,720),(20,20,20),-1)
     cv2.putText(f,f"DELTA ROBOT - Gazebo dynamic  t={sim_t:5.1f}s  belt={args.belt*1000:.0f} mm/s  {status}",
                 (16,670),cv2.FONT_HERSHEY_SIMPLEX,.62,(255,255,255),2)
-    cv2.putText(f,f"sorted R {counts['red']}  G {counts['green']}  B {counts['blue']}  (verified = final poses, in run_result.json)",
+    hud_counts = "  ".join(f"{c[0].upper()} {counts[c]}" for c in SC.colors)
+    cv2.putText(f,f"sorted {hud_counts}  (verified = final poses, in run_result.json)",
                 (16,700),cv2.FONT_HERSHEY_SIMPLEX,.55,(0,255,255),2)
     cv2.putText(f,f"torque max {tau_s}   closure err {clo_s}",
                 (820,700),cv2.FONT_HERSHEY_SIMPLEX,.55,(255,255,255),2)
@@ -155,14 +174,15 @@ def record(status, counts):
         writer.write(f); frame_count+=1
 
 HOME=np.array([0.,0.,0.34])
-BOX={'red':np.array([-0.115,-0.165,0.36]),'green':np.array([0.,-0.165,0.36]),
-     'blue':np.array([0.115,-0.165,0.36])}
-# Drop slots: baseline proven offsets. The DropPlanner 2x2 grid
-# (centres 51 mm apart, 4 mm wall clearance) was part of the seed
-# 7+42 gate failure at f2056e0 (3/6 sorted, 1/6 verified, placed
-# cubes missing pose verification), so placement returns to the
-# baseline slots until the grid is re-tuned against the gate.
-SLOTS=[np.array([-0.018,-0.005,0.]),np.array([0.016,0.012,0.])]
+BOX={c:np.array([x,y,sc_mod.PLACE_Z])
+     for c,(x,y) in SC.box_centers().items()}
+# Drop slots: baseline proven offsets (scenario.SLOT_XY). The
+# DropPlanner 2x2 grid (centres 51 mm apart, 4 mm wall clearance)
+# was part of the seed 7+42 gate failure at f2056e0 (3/6 sorted,
+# 1/6 verified), so placement stays on the baseline slots; longer
+# streams stack layers there with capped carry/place heights
+# (scenario.slot_points -- uncapped layer-3 carry z=0.48 is
+# IK-unreachable and crashed Dash's 2026-12-25 re-gate).
 def move(p0,p1,status,counts,vmax=0.45):
     # Jerk-limited S-curve shape (issue #5), time-scaled to the exact
     # baseline quintic duration. At f2056e0 the caps-solved duration
@@ -170,7 +190,9 @@ def move(p0,p1,status,counts,vmax=0.45):
     # (3/6 sorted, 1/6 verified vs baseline 6/6 in 33.6 s): long moves
     # ran faster with higher peak acceleration, short moves slower.
     # Scaling the profile to move_duration() restores baseline cycle
-    # timing while keeping the bounded-jerk shape.
+    # timing while keeping the bounded-jerk shape. SPEED_SCALE (#6)
+    # scales the effective vmax; 1.0 = validated timing exactly.
+    vmax=vmax*SC.speed_scale
     seg=PathSegment(p0,p1,vmax=vmax,amax=4.0*vmax,jmax=40.0*vmax)
     T=move_duration(seg.length,vmax); t0=sim_t
     while sim_t-t0<T:
@@ -186,60 +208,89 @@ def dwell(T,status,counts,p=None,drift=0.0):
         step(); record(status,counts)
     return p+np.array([drift*T,0,0]) if p is not None else None
 
-counts={'red':0,'green':0,'blue':0}
+counts={c:0 for c in SC.colors}
 events=[]; picked=set()
 # warm up, start belt
 send_q(HOME); belt(args.belt)
 for _ in range(20): step(); belt(args.belt); record('starting',counts)
 pos=HOME.copy(); cube_idx=0
-colors=['red','green','blue']
+colors=SC.colors
 # cube model names follow spawn order in gen_world (scoring/suction addressing)
-name_of=lambda i: f"cube_{i}_{colors[i%3]}"
-while sum(counts.values())<args.cubes and sim_t<args.max_sim:
-    # wait for next cube (in spawn order) to enter pick window, vision only
-    target=None; vel_est=args.belt
-    while sim_t<args.max_sim:
-        step(); belt(args.belt); record('tracking',counts)
-        if frames['vision'] is None: continue
-        dets=update_vision()
-        # Confirmed track predicted into the window (fresh within
-        # 0.6 s, not missed==0), else raw-detection fallback at
-        # base-detector strictness. See vision.select_target.
-        target=select_target(tracker, dets, colors[cube_idx%3], sim_t)
-        if target is not None:
-            if target['vx'] is not None:
-                vel_est=target['vx']
-            break
-    if target is None: break
-    color=target['color']
-    # intercept: descend takes ~0.55 s; aim ahead of cube
-    ix=target['x']+vel_est*1.35; iy=target['y']
-    events.append(dict(cube=cube_idx,color=color,detect_x=target['x'],y=iy,vel=vel_est,t=sim_t,track_id=target.get('track_id'),source=target.get('source')))
-    print(f"[{sim_t:.1f}] pick {color} #{cube_idx} at x={target['x']:.3f} y={iy:.3f} v={vel_est:.3f}",flush=True)
-    pos=move(pos,[ix-vel_est*0.55,iy,0.34],f'to {color}',counts)
-    pos=move(pos,[ix,iy,0.262],f'descend {color}',counts,vmax=0.25)
-    suction(name_of(cube_idx))
-    pos=dwell(0.15,f'grip {color}',counts,p=pos,drift=vel_est)
-    pos=move(pos,[pos[0],pos[1],0.36],f'lift {color}',counts,vmax=0.35)
-    slot=BOX[color]+SLOTS[counts[color]%2]
-    pos=move(pos,slot,f'carry {color}',counts,vmax=0.40)
-    pos=move(pos,slot+[0,0,-0.040],f'place {color}',counts,vmax=0.18)
-    suction('')
-    dwell(0.35,f'release {color}',counts,p=pos)
-    counts[color]+=1; cube_idx+=1
-    pos=move(pos,HOME,'home',counts,vmax=0.45)
-dwell(1.0,'done',counts,p=pos)
+name_of=lambda i: f"cube_{i}_{colors[i%len(colors)]}"
+def write_result(error=None):
+    # Always leave results/run_result.json, even on a mid-run
+    # failure: Dash's 2026-12-25 re-gate crash (uncaught IK
+    # ValueError -> interpreter exit -> gz Server destructor
+    # SIGABRT) produced no result file at all.
+    final={}
+    for i in range(args.cubes):
+        nm=name_of(i); c=colors[i%len(colors)]
+        if nm in poses:
+            x,y,z=poses[nm]; bx,by,_=BOX[c]
+            final[nm]=dict(pos=[x,y,z],in_correct_box=bool(abs(x-bx)<0.047 and abs(y-by)<0.047 and 0.21<z<SC.verified_z_max()))
+    res=dict(counts=counts,sorted=sum(counts.values()),cubes=args.cubes,belt=args.belt,
+             seed=args.seed,sim_time=sim_t,events=events,final=final,
+             vision=metrics.summary(tracker),
+             n_colors=SC.n_colors,cube_mass_kg=SC.mass_kg,
+             cube_size_m=SC.size_m,speed_scale=SC.speed_scale,
+             verified=sum(1 for v in final.values() if v['in_correct_box']),
+             error=error)
+    os.makedirs('results',exist_ok=True)
+    with open('results/run_result.json','w') as fh:
+        json.dump(res,fh,indent=1)
+    print(json.dumps(res,indent=1),flush=True)
+    return res
+run_error=None
+try:
+    while sum(counts.values())<args.cubes and sim_t<args.max_sim:
+        # wait for next cube (in spawn order) to enter pick window, vision only
+        target=None; vel_est=args.belt
+        while sim_t<args.max_sim:
+            step(); belt(args.belt); record('tracking',counts)
+            if frames['vision'] is None: continue
+            dets=update_vision()
+            # Confirmed track predicted into the window (fresh within
+            # 0.6 s, not missed==0), else raw-detection fallback at
+            # base-detector strictness. See vision.select_target.
+            target=select_target(tracker, dets, colors[cube_idx%len(colors)], sim_t)
+            if target is not None:
+                if target['vx'] is not None:
+                    vel_est=target['vx']
+                break
+        if target is None: break
+        color=target['color']
+        # intercept: descend takes ~0.55 s; aim ahead of cube
+        # Clamp intercept to the IK-reachable descend range
+        # (x<=0.20 at descend height); a late selection near the
+        # window end at high belt speed must miss, not crash.
+        ix=min(target['x']+vel_est*1.35,0.20); iy=target['y']
+        events.append(dict(cube=cube_idx,color=color,detect_x=target['x'],y=iy,vel=vel_est,t=sim_t,track_id=target.get('track_id'),source=target.get('source')))
+        print(f"[{sim_t:.1f}] pick {color} #{cube_idx} at x={target['x']:.3f} y={iy:.3f} v={vel_est:.3f}",flush=True)
+        pos=move(pos,[ix-vel_est*0.55,iy,0.34],f'to {color}',counts)
+        # descend height scales with cube edge; 0.262 at the 40 mm default
+        pos=move(pos,[ix,iy,round(0.222+SC.size_m,6)],f'descend {color}',counts,vmax=0.25)
+        suction(name_of(cube_idx))
+        pos=dwell(0.15,f'grip {color}',counts,p=pos,drift=vel_est)
+        pos=move(pos,[pos[0],pos[1],0.36],f'lift {color}',counts,vmax=0.35)
+        carry_pt,place_pt=SC.slot_points(color,counts[color])
+        # Stacked places (layer >= 1) run slower: Dash re-gate
+        # 2026-12-25 showed saturation 10.41% / closure 2.84 mm at
+        # stacking heights vs ~1.4% / 0.35 mm on the seed gates.
+        # Counts 0/1 keep validated speeds exactly.
+        stacked=counts[color]>=len(sc_mod.SLOT_XY)
+        pos=move(pos,carry_pt,f'carry {color}',counts,
+                 vmax=0.30 if stacked else 0.40)
+        pos=move(pos,place_pt,f'place {color}',counts,
+                 vmax=0.12 if stacked else 0.18)
+        suction('')
+        dwell(0.35,f'release {color}',counts,p=pos)
+        counts[color]+=1; cube_idx+=1
+        pos=move(pos,HOME,'home',counts,vmax=0.45)
+except Exception as exc:  # write partial result, exit nonzero, no abort
+    run_error=f"{type(exc).__name__}: {exc}"
+    print(f"RUN ERROR at t={sim_t:.3f}: {run_error}",flush=True)
+if run_error is None:
+    dwell(1.0,'done',counts,p=pos)
 if writer: writer.release()
-final={}
-for i in range(args.cubes):
-    nm=name_of(i); c=colors[i%3]
-    if nm in poses:
-        x,y,z=poses[nm]; bx,by,_=BOX[c]
-        final[nm]=dict(pos=[x,y,z],in_correct_box=bool(abs(x-bx)<0.047 and abs(y-by)<0.047 and 0.21<z<0.34))
-res=dict(counts=counts,sorted=sum(counts.values()),cubes=args.cubes,belt=args.belt,
-         seed=args.seed,sim_time=sim_t,events=events,final=final,
-         vision=metrics.summary(tracker),
-         verified=sum(1 for v in final.values() if v['in_correct_box']))
-json.dump(res,open('results/run_result.json','w'),indent=1)
-print(json.dumps(res,indent=1))
-sys.stdout.flush(); os._exit(0)  # gz Server destructor aborts on this VM
+write_result(run_error)
+sys.stdout.flush(); os._exit(1 if run_error else 0)  # gz Server destructor aborts on this VM
