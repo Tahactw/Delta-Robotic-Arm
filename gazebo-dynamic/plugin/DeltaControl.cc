@@ -2,6 +2,11 @@
 // Motor joints are real revolute joints driven by torque-limited PD
 // (1.40 N.m output-shaft limit = 0.52 holding x 3:1 x eta 0.90).
 // Suction is a capped spring-damper wrench on the dynamic cube, never a weld.
+// Issue #5 (Agent 2): model gravity/inertia feedforward (mirrors
+// scripts/control.py constants), conditional-integration anti-windup,
+// backlash approach bias (deadband itself unchanged), filtered desired
+// velocity/acceleration (joint commands arrive as 50 ms steps; the raw
+// finite difference spikes kd into saturation), per-phase logging.
 #include <gz/sim/System.hh>
 #include <gz/sim/Model.hh>
 #include <gz/sim/Util.hh>
@@ -31,8 +36,10 @@ class DeltaControl : public sim::System,
     }
     node_.Subscribe("/delta/joint_cmd", &DeltaControl::OnCmd, this);
     node_.Subscribe("/delta/suction", &DeltaControl::OnSuction, this);
+    node_.Subscribe("/delta/phase", &DeltaControl::OnPhase, this);
     log_.open("results/control_log.csv");
-    log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm\n";
+    log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
+            "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2\n";
   }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
@@ -43,6 +50,11 @@ class DeltaControl : public sim::System,
   }
   void OnSuction(const msgs::StringMsg &m) {
     std::lock_guard<std::mutex> lk(mu_); suctionCube_ = m.data(); engaged_ = false;
+  }
+  void OnPhase(const msgs::StringMsg &m) {
+    std::lock_guard<std::mutex> lk(mu_);
+    phase_ = m.data();
+    for (auto &c : phase_) if (c == ',' || c == '\n') c = ' ';
   }
   void PreUpdate(const sim::UpdateInfo &info, sim::EntityComponentManager &ecm) override {
     if (info.paused) return;
@@ -65,21 +77,55 @@ class DeltaControl : public sim::System,
               "rod" + std::to_string(i) + "_" + std::to_string(j));
       qdesPrev_ = qdes_; init_ = true;
     }
-    std::array<double,3> qdes; std::string cubeName;
-    { std::lock_guard<std::mutex> lk(mu_); qdes = qdes_; cubeName = suctionCube_; }
-    std::array<double,3> q{}, qd{}, tau{};
+    std::array<double,3> qdes; std::string cubeName, phase;
+    { std::lock_guard<std::mutex> lk(mu_);
+      qdes = qdes_; cubeName = suctionCube_; phase = phase_; }
+    std::array<double,3> q{}, qd{}, tau{}, ff{};
+    double trackErr = 0; bool saturated = false;
+    // Feedforward from the dynamic model masses (gen_world.py):
+    // upper 0.112 kg COM at L1/2, 2 rods 0.019 kg, platform 0.055 kg,
+    // cube 0.05 kg when suction is addressed. Gravity model gives
+    // 0.143 N.m (no cube) / 0.164 N.m (cube) at q=0; the 0.136 residual
+    // keeps the carrying total at the baseline-identified 0.30 N.m
+    // (closure-spring/friction bias the rigid model does not capture),
+    // instead of silently dropping it. Cap stays exactly 1.40 N.m.
+    const double payload = cubeName.empty() ? 0.0 : 0.05;
+    const double tipMass = 2*0.019 + (0.055 + payload) / 3.0;
+    const double gravCoeff = 9.81 * (0.112*0.06495 + tipMass*0.1299) + 0.136;
+    const double inertia = 0.0008 + 0.112*0.06495*0.06495
+                         + tipMass*0.1299*0.1299;
     for (int i = 0; i < 3; i++) {
       auto jp = ecm.Component<sim::components::JointPosition>(joints_[i]);
       auto jv = ecm.Component<sim::components::JointVelocity>(joints_[i]);
       q[i] = (jp && !jp->Data().empty()) ? jp->Data()[0] : qdes[i];
       qd[i] = (jv && !jv->Data().empty()) ? jv->Data()[0] : 0.0;
-      double err = qdes[i] - q[i];
+      trackErr = std::max(trackErr, std::abs(qdes[i] - q[i]));
+      // Desired velocity/acceleration, low-pass filtered: commands are
+      // published in 50 ms steps, so the raw difference is a 1 ms spike
+      // that saturates the kd term without moving the arm faster.
+      double alpha = dt > 0 ? dt / (dt + 0.03) : 0.0;
+      double qdRaw = dt > 0 ? (qdes[i] - qdesPrev_[i]) / dt : 0.0;
+      double qdPrev = qdDesFilt_[i];
+      qdDesFilt_[i] += alpha * (qdRaw - qdDesFilt_[i]);
+      double qddRaw = dt > 0 ? std::clamp((qdDesFilt_[i] - qdPrev) / dt,
+                                          -40.0, 40.0) : 0.0;
+      qddDesFilt_[i] += alpha * (qddRaw - qddDesFilt_[i]);
+      // Backlash: bias the command half the deadband in the approach
+      // direction; the physical deadband width is unchanged.
+      if (qdDesFilt_[i] > 0.02) backlashDir_[i] = 1.0;
+      else if (qdDesFilt_[i] < -0.02) backlashDir_[i] = -1.0;
       const double dead = 0.004;  // belt backlash deadband, rad at output shaft
+      double err = (qdes[i] + backlashDir_[i] * dead / 2.0) - q[i];
       if (std::abs(err) < dead) err = 0; else err -= std::copysign(dead, err);
-      integ_[i] = std::clamp(integ_[i] + err * dt, -0.03, 0.03);
-      double qdDes = dt > 0 ? (qdes[i] - qdesPrev_[i]) / dt : 0.0;
-      double u = 8.0 * err + 0.55 * (qdDes - qd[i]) + 1.2 * integ_[i] - 0.30 * std::cos(q[i]);
+      ff[i] = -gravCoeff * std::cos(q[i]) + inertia * qddDesFilt_[i];
+      double u = 8.0 * err + 0.55 * (qdDesFilt_[i] - qd[i])
+               + 1.2 * integ_[i] + ff[i];
       tau[i] = std::clamp(u, -1.40, 1.40);   // hard output-torque limit
+      if (tau[i] != u) saturated = true;
+      // Conditional integration: freeze the integrator while saturated
+      // in the direction of the error (anti-windup).
+      if (!(tau[i] != u && err * u > 0))
+        integ_[i] = std::clamp(integ_[i] + err * dt, -0.03, 0.03);
       if (auto *fc = ecm.Component<sim::components::JointForceCmd>(joints_[i]))
         fc->Data() = {tau[i]};
     }
@@ -185,7 +231,11 @@ class DeltaControl : public sim::System,
            << tau[0] << "," << tau[1] << "," << tau[2] << ","
            << ppose.Pos().X() << "," << ppose.Pos().Y() << "," << ppose.Pos().Z()
            << "," << (cubeName.empty() ? 0 : 1) << "," << serr
-           << "," << closureErr_*1000.0 << "\n"; log_.flush();
+           << "," << closureErr_*1000.0 << "," << phase
+           << "," << qdes[0] << "," << qdes[1] << "," << qdes[2]
+           << "," << trackErr << "," << (saturated ? 1 : 0)
+           << "," << ff[0] << "," << ff[1] << "," << ff[2]
+           << "\n"; log_.flush();
     }
   }
  private:
@@ -193,6 +243,8 @@ class DeltaControl : public sim::System,
   transport::Node node_;
   std::mutex mu_;
   std::array<double,3> qdes_{0.24,0.24,0.24}, qdesPrev_{0.24,0.24,0.24}, integ_{0,0,0};
+  std::array<double,3> qdDesFilt_{0,0,0}, qddDesFilt_{0,0,0}, backlashDir_{0,0,0};
+  std::string phase_{"init"};
   std::array<sim::Entity,3> joints_{};
   sim::Entity platform_{sim::kNullEntity};
   std::array<sim::Entity,6> rods_{};
