@@ -46,8 +46,13 @@ def sph(r): return f'<sphere><radius>{r}</radius></sphere>'
 def robot():
     s='<model name="delta_robot"><pose>0 0 0 0 0 0</pose>'
     # static base + frame (black profile, yellow top plate)
-    vis=[("plate",f"0 0 {ZB+0.02} 0 0 0",cyl(0.105,0.022),mat(.95,.75,.05)),
-         ("hub",f"0 0 {ZB+0.055} 0 0 0",cyl(0.052,0.042),mat(.08,.08,.08))]
+    # real colours (issue #8): yellow printed parts on top, black underneath,
+    # black brackets/profile, white aluminium arms, static shaft-support plate.
+    # Visuals only: collisions/inertias below are the validated dynamics.
+    vis=[("plate_top",f"0 0 {ZB+0.026} 0 0 0",cyl(0.105,0.010),mat(.95,.75,.05)),
+         ("plate_under",f"0 0 {ZB+0.014} 0 0 0",cyl(0.105,0.014),mat(.08,.08,.08)),
+         ("shaft_support",f"0 0 {ZB+0.038} 0 0 0",box(.16,.16,.008),mat(.12,.12,.12)),
+         ("hub",f"0 0 {ZB+0.062} 0 0 0",cyl(0.052,0.042),mat(.08,.08,.08))]
     for i,(x,y) in enumerate([(-.34,-.34),(.34,-.34),(-.34,.34),(.34,.34)]):
         vis.append((f"post{i}",f"{x} {y} {ZB/2} 0 0 0",box(.020,.020,ZB),mat(.08,.08,.08)))
         vis.append((f"foot{i}",f"{x} {y} 0.012 0 0 0",box(.10,.10,.024),mat(.08,.08,.08)))
@@ -95,7 +100,8 @@ def robot():
             # drop loop joints, so DeltaControl enforces it as a stiff
             # spring-damper constraint wrench (closure error is logged).
     # platform 35 g + suction cup
-    vis=[("disc","0 0 0 0 0 0",cyl(0.045,0.012),mat(.95,.75,.05)),
+    vis=[("disc_top","0 0 0.003 0 0 0",cyl(0.045,0.006),mat(.95,.75,.05)),
+         ("disc_under","0 0 -0.003 0 0 0",cyl(0.045,0.006),mat(.08,.08,.08)),
          ("stem","0 0 -0.018 0 0 0",cyl(0.006,0.026),mat(.1,.1,.1)),
          ("cup","0 0 -0.034 0 0 0",cyl(0.021,0.008),mat(.05,.05,.05))]
     col=[("disc_c","0 0 0 0 0 0",cyl(0.045,0.012)),("cup_c","0 0 -0.034 0 0 0",cyl(0.021,0.008))]
@@ -130,12 +136,17 @@ def world(seed=7, n=6, belt=0.10):
 <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
 <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
 <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
-<scene><ambient>0.9 0.9 0.9 1</ambient><background>0.96 0.96 0.97 1</background><grid>false</grid></scene>
-<light name="sun" type="directional"><pose>0.5 -0.5 2 0 0.6 0.8</pose><diffuse>1 1 1 1</diffuse><specular>0.2 0.2 0.2 1</specular><cast_shadows>true</cast_shadows></light>
-<light name="fill" type="directional"><pose>-0.5 0.5 2 0 -0.5 -2.2</pose><diffuse>0.45 0.45 0.45 1</diffuse><cast_shadows>false</cast_shadows></light>
+<scene><ambient>0.72 0.72 0.72 1</ambient><background>0.97 0.97 0.98 1</background><grid>false</grid></scene>
+<light name="sun" type="directional"><pose>0.5 -0.5 2 0 0.6 0.8</pose><diffuse>0.78 0.78 0.78 1</diffuse><specular>0.08 0.08 0.08 1</specular><cast_shadows>true</cast_shadows></light>
+<light name="fill" type="directional"><pose>-0.5 0.5 2 0 -0.5 -2.2</pose><diffuse>0.38 0.38 0.38 1</diffuse><cast_shadows>false</cast_shadows></light>
+<light name="rim" type="directional"><pose>-0.8 -0.8 1.6 0 -0.9 -0.8</pose><diffuse>0.25 0.25 0.25 1</diffuse><cast_shadows>false</cast_shadows></light>
 <model name="ground"><static>true</static><link name="link"><collision name="c"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry></collision>
-<visual name="v"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry>'''+mat(.93,.93,.94)+'''</visual></link></model>
+<visual name="v"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry>'''+mat(.90,.90,.91)+'''</visual></link></model>
 '''
+    # white-studio backdrop (visual only, no collision, clear of workspace)
+    s+='<model name="studio"><static>true</static><pose>0 0 0 0 0 0</pose>'+link("link",[0,0,0],1,(.01,)*3,
+        [("back_wall","0 1.15 0.75 0 0 0",box(3.2,.02,1.5),mat(.96,.96,.97)),
+         ("side_wall","-1.55 0 0.75 0 0 0",box(.02,2.3,1.5),mat(.94,.94,.95))])+'</model>'
     # conveyor along +x at y=0, top z=0.18, belt link driven by TrackController
     s+=f'''<model name="conveyor"><static>true</static><pose>0 0 0 0 0 0</pose>
 <link name="belt"><pose>-1.25 0 0.165 0 0 0</pose><inertial><mass>10</mass><inertia><ixx>1</ixx><iyy>1</iyy><izz>1</izz></inertia></inertial>
@@ -176,6 +187,10 @@ def world(seed=7, n=6, belt=0.10):
 <sensor name="cam" type="camera"><camera><horizontal_fov>1.15</horizontal_fov><image><width>640</width><height>480</height></image>
 <clip><near>0.05</near><far>5</far></clip></camera><always_on>true</always_on><update_rate>20</update_rate>
 <topic>/vision_cam</topic></sensor></link></model>
+<model name="closeup_cam"><static>true</static><pose>0.42 -0.52 0.52 0 0.62 2.32</pose><link name="link">
+<sensor name="cam" type="camera"><camera><horizontal_fov>0.85</horizontal_fov><image><width>640</width><height>480</height></image>
+<clip><near>0.03</near><far>5</far></clip></camera><always_on>true</always_on><update_rate>30</update_rate>
+<topic>/closeup_cam</topic></sensor></link></model>
 '''
     return s+'</world></sdf>'
 
