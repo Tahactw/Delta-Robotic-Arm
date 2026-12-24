@@ -23,35 +23,19 @@ ap.add_argument('--max-sim', type=float, default=70)
 ap.add_argument('--video', default='results/delta_gazebo.mp4')
 args = ap.parse_args()
 
-# ---- vision calibration: overhead cam at (-0.05,0,0.95), cube-top z=0.22
-# fov 1.15 rad, 640x480 -> focal px, metres/px at cube-top plane
-F = 320/np.tan(1.15/2); SCALE = (1.05-0.22)/F
-CAMX = -0.55
-def px_to_world(u, v):
-    # verified against rendered frame: image +u -> world +x, +v -> world +y
-    return CAMX - (v-240)*SCALE, -(u-320)*SCALE
-HSV = {'red':[((0,90,60),(8,255,255)),((168,90,60),(180,255,255))],
-       'green':[((38,70,50),(88,255,255))],
-       'blue':[((95,90,50),(130,255,255))]}
+# ---- vision: gazebo-dynamic/scripts/vision.py (issue #4 port).
+# Same calibration the inline detector was verified with on seeds
+# 7/42: overhead cam (-0.55,0,1.05), 640x480, hfov 1.15, 40 mm cubes,
+# cube-top z=0.22, x = -0.55-(v-240)*SCALE, y = -(u-320)*SCALE.
+# detect() adds the shape/size gate; Tracker gives persistent IDs and
+# a least-squares velocity; RunMetrics logs measured numbers per run.
+from vision import detect as _detect, detect_timed, Tracker, RunMetrics
 def detect(frame):
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV); out=[]
-    for color, ranges in HSV.items():
-        mask=None
-        for lo,hi in ranges:
-            m=cv2.inRange(hsv, np.array(lo), np.array(hi))
-            mask=m if mask is None else mask|m
-        mask=cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3,3),np.uint8))
-        cnts,_=cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        for c in cnts:
-            a=cv2.contourArea(c)
-            if a<180 or a>6000: continue
-            M=cv2.moments(c)
-            if M['m00']==0: continue
-            u,v=M['m10']/M['m00'], M['m01']/M['m00']
-            x,y=px_to_world(u,v)
-            if -0.58<x<0.58 and abs(y)<0.11:
-                out.append(dict(color=color,x=x,y=y,u=u,v=v,area=a))
-    return out
+    # Belt window only, as before: cubes on the conveyor, not the bins.
+    return [d for d in _detect(frame)
+            if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
+tracker = Tracker(initial_vx=args.belt)
+metrics = RunMetrics()
 
 frames={'main':None,'vision':None}
 def img_cb(key):
@@ -144,26 +128,33 @@ colors=['red','green','blue']
 name_of=lambda i: f"cube_{i}_{colors[i%3]}"
 while sum(counts.values())<args.cubes and sim_t<args.max_sim:
     # wait for next cube (in spawn order) to enter pick window, vision only
-    target=None; vel_est=args.belt; last=None; last_t=None
+    target=None; vel_est=args.belt
     while sim_t<args.max_sim:
         step(); belt(args.belt); record('tracking',counts)
         if frames['vision'] is None: continue
-        dets=[d for d in detect(frames['vision']) if d['color']==colors[cube_idx%3]]
-        # nearest to expected approach: largest x still left of window end
-        dets=[d for d in dets if d['x']<0.16]
-        if not dets: continue
-        d=max(dets,key=lambda d:d['x'])
-        if last is not None and sim_t>last_t:
-            v=(d['x']-last)/(sim_t-last_t)
-            if 0.02<v<0.3: vel_est=0.6*vel_est+0.4*v
-        last,last_t=d['x'],sim_t
-        if d['x']>-0.19:
-            target=d; break
+        dets_all, latency_ms = detect_timed(frames['vision'])
+        dets=[d for d in dets_all
+              if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
+        tracker.update(dets, sim_t)
+        metrics.add_frame(dets, latency_ms=latency_ms, t=sim_t)
+        # Confirmed track of the expected colour, largest x still left
+        # of the window end (spawn-order selection unchanged).
+        cands=[tr for tr in tracker.confirmed()
+               if tr['color']==colors[cube_idx%3] and tr['x']<0.16
+               and tr['missed']==0]
+        if not cands: continue
+        tr=max(cands,key=lambda tr:tr['x'])
+        if tr['hits']>=3 and 0.02<tr['vx']<0.3:
+            vel_est=tr['vx']
+        if tr['x']>-0.19:
+            target=dict(color=tr['color'],x=tr['x'],y=tr['y'],
+                        track_id=tr['id'])
+            break
     if target is None: break
     color=target['color']
     # intercept: descend takes ~0.55 s; aim ahead of cube
     ix=target['x']+vel_est*1.35; iy=target['y']
-    events.append(dict(cube=cube_idx,color=color,detect_x=target['x'],y=iy,vel=vel_est,t=sim_t))
+    events.append(dict(cube=cube_idx,color=color,detect_x=target['x'],y=iy,vel=vel_est,t=sim_t,track_id=target.get('track_id')))
     print(f"[{sim_t:.1f}] pick {color} #{cube_idx} at x={target['x']:.3f} y={iy:.3f} v={vel_est:.3f}",flush=True)
     pos=move(pos,[ix-vel_est*0.55,iy,0.34],f'to {color}',counts)
     pos=move(pos,[ix,iy,0.262],f'descend {color}',counts,vmax=0.25)
@@ -187,6 +178,7 @@ for i in range(args.cubes):
         final[nm]=dict(pos=[x,y,z],in_correct_box=bool(abs(x-bx)<0.047 and abs(y-by)<0.047 and 0.21<z<0.34))
 res=dict(counts=counts,sorted=sum(counts.values()),cubes=args.cubes,belt=args.belt,
          seed=args.seed,sim_time=sim_t,events=events,final=final,
+         vision=metrics.summary(tracker),
          verified=sum(1 for v in final.values() if v['in_correct_box']))
 json.dump(res,open('results/run_result.json','w'),indent=1)
 print(json.dumps(res,indent=1))
