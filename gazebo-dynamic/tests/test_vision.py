@@ -319,6 +319,40 @@ class TestMetrics(unittest.TestCase):
         self.assertGreaterEqual(latency_ms, 0.0)
 
 
+
+class TestCameraRealism(unittest.TestCase):
+    """Issue #55: deterministic camera degradation, detector survives it."""
+
+    def test_deterministic_per_seed(self):
+        frame = frame_with([("red", -0.55, 0.0)])
+        a = vision.apply_camera_realism(frame, seed=7)
+        b = vision.apply_camera_realism(frame, seed=7)
+        c = vision.apply_camera_realism(frame, seed=8)
+        self.assertTrue(np.array_equal(a, b))
+        self.assertFalse(np.array_equal(a, c))
+        self.assertEqual(a.shape, frame.shape)
+        self.assertEqual(a.dtype, np.uint8)
+
+    def test_vignette_darkens_corners_not_centre(self):
+        frame = np.full((vision.H, vision.W, 3), 200, dtype=np.uint8)
+        out = vision.apply_camera_realism(
+            frame, seed=1, noise_sigma=0, blur_ksize=0,
+            exposure=1.0, gamma=1.0)
+        self.assertLess(int(out[0, 0, 0]), int(out[vision.H // 2, vision.W // 2, 0]))
+        self.assertEqual(int(out[vision.H // 2, vision.W // 2, 0]), 200)
+
+    def test_detector_survives_mild_realism(self):
+        cubes = [("red", -0.75, -0.05), ("green", -0.60, 0.04),
+                 ("blue", -0.45, -0.02)]
+        frame = vision.apply_camera_realism(frame_with(cubes), seed=42)
+        dets = vision.detect(frame)
+        self.assertEqual(sorted(d["color"] for d in dets),
+                         ["blue", "green", "red"])
+        ev = vision.evaluate_detections(
+            dets, [{"color": c, "x": x, "y": y} for c, x, y in cubes])
+        self.assertEqual((ev["tp"], ev["fp"], ev["fn"]), (3, 0, 0))
+        self.assertLess(ev["pos_error_mm_max"], 6.0)
+
 if __name__ == "__main__":
     unittest.main()
 
