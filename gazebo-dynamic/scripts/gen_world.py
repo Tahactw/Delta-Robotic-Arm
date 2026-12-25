@@ -30,7 +30,21 @@ def R_z_to(d):
     ax=np.cross(z,d); s=np.linalg.norm(ax)
     if s<1e-9: return np.eye(3)
     return R_axis(ax/s,np.arctan2(s,z@d))
-def mat(r,g,b,a=1): return f"<material><ambient>{r} {g} {b} {a}</ambient><diffuse>{r} {g} {b} {a}</diffuse><specular>0.2 0.2 0.2 1</specular></material>"
+def mat(r,g,b,a=1,metal=None,rough=None):
+    # PBR realism (#59): infer surface from colour when not given --
+    # bright grey = brushed metal, yellow = painted metal, near-black
+    # = matte polymer, saturated cube colours = glossy plastic.
+    if metal is None:
+        if r>0.8 and abs(r-g)<0.05 and abs(g-b)<0.05: metal,rough=0.85,0.35
+        elif r>0.8 and g>0.6 and b<0.2: metal,rough=0.55,0.42
+        elif max(r,g,b)<0.25: metal,rough=0.10,0.72
+        elif max(r,g,b)-min(r,g,b)>0.35: metal,rough=0.0,0.38
+        else: metal,rough=0.25,0.60
+    return (f"<material><ambient>{r} {g} {b} {a}</ambient>"
+            f"<diffuse>{r} {g} {b} {a}</diffuse>"
+            f"<specular>0.2 0.2 0.2 1</specular>"
+            f"<pbr><metal><metalness>{metal}</metalness>"
+            f"<roughness>{rough}</roughness></metal></pbr></material>")
 def link(name, pose, mass, inertia, visuals, collisions=None, gravity=True, ipose=None):
     s=f'<link name="{name}"><pose>{v(pose)} 0 0 0</pose>'
     s+=f'<inertial>'+(f'<pose>{ipose}</pose>' if ipose else '')+f'<mass>{mass}</mass><inertia><ixx>{inertia[0]}</ixx><iyy>{inertia[1]}</iyy><izz>{inertia[2]}</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>'
@@ -150,8 +164,8 @@ def world(seed=7, n=6, belt=0.10, sc=None):
 <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
 <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
 <scene><ambient>0.72 0.72 0.72 1</ambient><background>0.97 0.97 0.98 1</background><grid>false</grid></scene>
-<light name="sun" type="directional"><pose>0.5 -0.5 2 0 0.6 0.8</pose><diffuse>0.78 0.78 0.78 1</diffuse><specular>0.08 0.08 0.08 1</specular><cast_shadows>true</cast_shadows></light>
-<light name="fill" type="directional"><pose>-0.5 0.5 2 0 -0.5 -2.2</pose><diffuse>0.38 0.38 0.38 1</diffuse><cast_shadows>false</cast_shadows></light>
+<light name="sun" type="directional"><pose>0.5 -0.5 2 0 0.6 0.8</pose><diffuse>0.80 0.78 0.74 1</diffuse><specular>0.08 0.08 0.08 1</specular><cast_shadows>true</cast_shadows></light>
+<light name="fill" type="directional"><pose>-0.5 0.5 2 0 -0.5 -2.2</pose><diffuse>0.34 0.36 0.40 1</diffuse><cast_shadows>true</cast_shadows></light>
 <light name="rim" type="directional"><pose>-0.8 -0.8 1.6 0 -0.9 -0.8</pose><diffuse>0.25 0.25 0.25 1</diffuse><cast_shadows>false</cast_shadows></light>
 <model name="ground"><static>true</static><link name="link"><collision name="c"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry></collision>
 <visual name="v"><geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry>'''+mat(.90,.90,.91)+'''</visual></link></model>
