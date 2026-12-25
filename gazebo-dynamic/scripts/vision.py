@@ -29,6 +29,14 @@ Pipeline (issue #4 upgrade):
      ``RunMetrics`` (latency, dropped tracks, per-run summary dict) so a
      run logs measured numbers, never invented ones.
 
+Camera realism (issue #55): ``apply_camera_realism`` models the
+degradations a real overhead camera adds -- exposure/gamma shift,
+vignetting, optical blur and sensor noise -- deterministically from
+a seed, so robustness runs are repeatable in CI and seed gates can
+be re-run under realistic imaging without touching the detector.
+It is opt-in (``--vision-realism`` / ``VISION_REALISM=1`` in main.py);
+the validated seed 7/42 path is byte-identical when off.
+
 The public API used by ``main.py`` is unchanged: ``detect(frame_bgr)``
 returns dicts with color/u/v/x/y/area/bbox (plus the new fields),
 ``Tracker.update(dets, t)`` returns track dicts with
@@ -172,6 +180,49 @@ def sample_hsv(frame_bgr, points):
         u = min(max(int(round(u)), 0), hsv.shape[1] - 1)
         v = min(max(int(round(v)), 0), hsv.shape[0] - 1)
         out.append(tuple(int(c) for c in hsv[v, u]))
+    return out
+
+
+# ----------------------------------------------------------------------
+# Camera realism (issue #55)
+# ----------------------------------------------------------------------
+
+def apply_camera_realism(frame_bgr, seed=0, noise_sigma=6.0, blur_ksize=3,
+                         vignette=0.35, exposure=0.92, gamma=1.08):
+    """Return a deterministically degraded copy of a BGR frame.
+
+    Models, in optical order: exposure/gamma (lighting + sensor
+    response), vignetting (lens falloff toward the corners), blur
+    (optics / motion), and additive Gaussian sensor noise. Same seed
+    + same frame -> identical output, so a realism run is exactly
+    repeatable; different seeds give independent noise realisations
+    for robustness sweeps. Defaults are mild: a real cube must still
+    be detectable (covered by tests), the point is measuring how
+    detection quality degrades, not breaking it.
+    """
+    if frame_bgr is None:
+        raise ValueError("frame_bgr is None")
+    img = frame_bgr.astype(np.float64) / 255.0
+    # Exposure + gamma.
+    img = np.clip(img * float(exposure), 0.0, 1.0) ** float(gamma)
+    # Vignetting: radial falloff, 1 at centre to (1-vignette) at corners.
+    if vignette:
+        h, w = img.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        r2 = ((xx - w / 2.0) / (w / 2.0)) ** 2 + ((yy - h / 2.0) / (h / 2.0)) ** 2
+        img *= (1.0 - float(vignette) * np.clip(r2 / 2.0, 0.0, 1.0))[..., None]
+    out = np.clip(img * 255.0, 0, 255).astype(np.uint8)
+    # Optical blur (odd kernel; 0/1 disables).
+    k = int(blur_ksize)
+    if k > 1:
+        if k % 2 == 0:
+            k += 1
+        out = cv2.GaussianBlur(out, (k, k), 0)
+    # Sensor noise, seeded for repeatability.
+    if noise_sigma:
+        rng = np.random.default_rng(int(seed))
+        noise = rng.normal(0.0, float(noise_sigma), out.shape)
+        out = np.clip(out.astype(np.float64) + noise, 0, 255).astype(np.uint8)
     return out
 
 

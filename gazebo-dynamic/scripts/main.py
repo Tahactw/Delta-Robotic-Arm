@@ -25,6 +25,10 @@ ap.add_argument('--max-sim', type=float, default=None)
 ap.add_argument('--video', default='results/delta_gazebo.mp4')
 ap.add_argument('--no-video', action='store_true',
                 help='skip video recording (sweep runs)')
+ap.add_argument('--vision-realism', action='store_true',
+                help='apply deterministic camera realism (noise/blur/'
+                     'vignette/exposure) to vision frames; '
+                     'or VISION_REALISM=1')
 args = ap.parse_args()
 # Scenario (#6): env-driven, defaults = validated seed-7 scene
 # (6 cubes, 100 mm/s, 50 g, 40 mm, 3 colours, 70 s budget).
@@ -43,7 +47,9 @@ if args.max_sim is None: args.max_sim = SC.max_sim_time()
 # detect() adds the shape/size gate; Tracker gives persistent IDs and
 # a least-squares velocity; RunMetrics logs measured numbers per run.
 from vision import detect as _detect, detect_timed, Tracker, RunMetrics, \
-    select_target, HSV_RANGES
+    select_target, HSV_RANGES, apply_camera_realism
+VISION_REALISM = args.vision_realism or os.environ.get('VISION_REALISM') == '1'
+_realism_frame = [0]
 # 4-colour scenarios (#6) add yellow; default 3-colour detection
 # ranges are untouched so validated seed 7/42 runs cannot change.
 _HSV = None
@@ -69,6 +75,9 @@ def update_vision():
         return []
     if id(frame) == _vision_cache['frame_id']:
         return _vision_cache['dets']  # same frame: no double update
+    if VISION_REALISM:
+        _realism_frame[0] += 1
+        frame = apply_camera_realism(frame, seed=args.seed * 100000 + _realism_frame[0])
     dets_all, latency_ms = detect_timed(frame, _HSV)
     dets = [d for d in dets_all
             if -0.58 < d['x'] < 0.58 and abs(d['y']) < 0.11]
@@ -230,7 +239,7 @@ def write_result(error=None):
             final[nm]=dict(pos=[x,y,z],in_correct_box=bool(abs(x-bx)<0.047 and abs(y-by)<0.047 and 0.21<z<SC.verified_z_max()))
     res=dict(counts=counts,sorted=sum(counts.values()),cubes=args.cubes,belt=args.belt,
              seed=args.seed,sim_time=sim_t,events=events,final=final,
-             vision=metrics.summary(tracker),
+             vision=metrics.summary(tracker), vision_realism=VISION_REALISM,
              n_colors=SC.n_colors,cube_mass_kg=SC.mass_kg,
              cube_size_m=SC.size_m,speed_scale=SC.speed_scale,
              verified=sum(1 for v in final.values() if v['in_correct_box']),

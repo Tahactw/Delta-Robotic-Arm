@@ -104,3 +104,13 @@ IK-unreachable; heights now capped/validated), then completed at
 limits.  Carry height no longer rises with the stack and stacked
 moves run slower; the lowered 12-cube point above remains
 unmeasured until Dash re-gates it (see THROUGHPUT.md).
+
+## Vision realism (#55)
+
+`--vision-realism` (or `VISION_REALISM=1`) applies deterministic
+camera degradation to vision frames before detection: exposure/gamma,
+vignetting, optical blur and seeded sensor noise
+(`vision.apply_camera_realism`). Off by default, so validated seed
+7/42 runs are unchanged; enable it to measure detection robustness
+under realistic imaging, and check `vision_realism` in
+`results/run_result.json` to see which mode a run used.
