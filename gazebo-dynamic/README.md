@@ -88,9 +88,9 @@ measured-sweep commands (`scripts/sweep.py --analytic` /
 `--gazebo`).  Note: the former analytic point (150 mm/s, 200 g,
 gap 4.6 s, 4 colours) FAILED Dash's measured gate 2026-12-24
 (verified 1/20, measured cycle 7.57 s/cube vs the 4.28 s
-move-phase estimate) and is withdrawn.  Conservative re-gate
-point (unmeasured): 100 mm/s, 50 g, gap 11.0 s, 12 cubes,
-3 colours (the 20-cube / gap 9.0 s point verified only 16/20
+move-phase estimate) and is withdrawn.  Verified operating
+point (measured 12/12, Dash gate 2026-12-25): 100 mm/s, 50 g,
+gap 11.0 s, 12 cubes, 3 colours (the 20-cube / gap 9.0 s point verified only 16/20
 measured, cycle 8.73 s/cube, and is withdrawn):
 
 ```bash
@@ -102,5 +102,6 @@ crashed at the last cube (uncapped layer-3 carry z=0.48 is
 IK-unreachable; heights now capped/validated), then completed at
 16/20 verified — stacking past layer 1 exceeds motor joint
 limits.  Carry height no longer rises with the stack and stacked
-moves run slower; the lowered 12-cube point above remains
-unmeasured until Dash re-gates it (see THROUGHPUT.md).
+moves run slower; the lowered 12-cube point above then
+measured 12/12 verified at Dash's 2026-12-25 gate (cycle
+10.36 s/cube, saturation 0.79%; see THROUGHPUT.md).
