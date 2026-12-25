@@ -26,9 +26,17 @@ mistaken for measurements:
       move-phase estimate), so it is withdrawn.  The 20-cube /
       gap 9.0 s point then verified only 16/20 measured (cycle
       8.73 s/cube, stacking past joint limits) and is also
-      withdrawn.  --quick runs only the conservative re-gate
+      withdrawn.  --quick runs only the verified operating
       point (100 mm/s, 50 g, gap 11.0 s, 12 cubes, 3 colours;
-      ANALYTIC/CONSERVATIVE, UNMEASURED).
+      measured-verified 12/12 by Dash's gate 2026-12-25,
+      cycle 10.36 s/cube, saturation 0.79%).
+      Preflight (#57): every gazebo point is checked against
+      scenario.analytic_point and the stacking bound before
+      Gazebo launches; analytically infeasible or over-stacked
+      points are recorded as skipped_infeasible_preflight
+      instead of burning a measured run on a point already
+      known to fail (the repair 1-3 failure mode).  --force
+      overrides, for deliberately probing a boundary.
       Seed checks first:
       SEED=7 ./run.sh and SEED=42 ./run.sh must stay 6/6 verified.
 """
@@ -73,7 +81,38 @@ def analytic(out):
     return 0
 
 
-def run_point(belt, mass_g, gap, seed, cubes, timeout_s, n_colors=4):
+def preflight_point(belt, mass_g, gap, cubes, n_colors):
+    """Reasons a point must not launch Gazebo, [] if it may.
+
+    Analytic feasibility (jittered gap vs measured cycle, pick
+    window, suction, torque) plus the stacking bound: more than
+    MAX_CLAIMED_PER_COLOR cubes/colour stacks to layer >= 2,
+    whose place points command q past Q_MIN (measured 16/20,
+    Dash 2026-12-25).  Scenario construction also validates
+    every commanded slot point.  Pure python, no Gazebo, so the
+    seed 7/42 default scene is untouched.
+    """
+    reasons = []
+    row = sc_mod.analytic_point(belt, mass_g, gap)
+    if not row["feasible_analytic"]:
+        reasons.append(row["binding_constraints"])
+    per_color = -(-cubes // n_colors)
+    if per_color > sc_mod.MAX_CLAIMED_PER_COLOR:
+        reasons.append(
+            f"stacking_{per_color}_per_color_over_"
+            f"{sc_mod.MAX_CLAIMED_PER_COLOR}_layer1_max")
+    try:
+        sc_mod.Scenario({"CUBES": str(cubes), "BELT_SPEED": str(belt),
+                         "N_COLORS": str(n_colors),
+                         "CUBE_MASS_G": str(mass_g),
+                         "ARRIVAL_GAP_S": str(gap)})
+    except ValueError as exc:
+        reasons.append(f"scenario_invalid: {exc}")
+    return reasons
+
+
+def run_point(belt, mass_g, gap, seed, cubes, timeout_s, n_colors=4,
+              force=False):
     sc = sc_mod.Scenario({"SEED": str(seed), "CUBES": str(cubes),
                           "BELT_SPEED": str(belt),
                         "N_COLORS": str(n_colors),
@@ -90,6 +129,14 @@ def run_point(belt, mass_g, gap, seed, cubes, timeout_s, n_colors=4):
            "torque_saturation_pct": "", "closure_error_mm": "",
            "wall_s": ""}
     start = time.time()
+    if not force:
+        reasons = preflight_point(belt, mass_g, gap, cubes, n_colors)
+        if reasons:
+            row.update(status="skipped_infeasible_preflight",
+                       failures=";".join(reasons)[:300],
+                       wall_s=round(time.time() - start, 1))
+            print(row, flush=True)
+            return row
     try:
         manifest = sc.manifest()
         os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
@@ -140,7 +187,8 @@ def gazebo(args):
     rows = []
     for belt, mass, gap, colors, cubes in points:
         rows.append(run_point(belt, mass, gap, args.seed, cubes,
-                              args.timeout, n_colors=colors))
+                              args.timeout, n_colors=colors,
+                              force=args.force))
         write_csv(args.out, rows)  # checkpoint after every point
     ok = [r for r in rows if r["status"] == "ok"]
     if ok:
@@ -156,9 +204,13 @@ def main(argv=None):
     ap.add_argument("--analytic", action="store_true")
     ap.add_argument("--gazebo", action="store_true")
     ap.add_argument("--quick", action="store_true",
-                    help="gazebo mode: only the conservative re-gate "
+                    help="gazebo mode: only the verified operating "
                          "point (100 mm/s, 50 g, gap 11.0 s, "
-                         "12 cubes, 3 colours)")
+                         "12 cubes, 3 colours, 12/12 measured "
+                         "Dash 2026-12-25)")
+    ap.add_argument("--force", action="store_true",
+                    help="gazebo mode: run points even when "
+                         "preflight calls them infeasible")
     ap.add_argument("--gap", type=float, default=11.0)
     ap.add_argument("--colors", type=int, default=4, choices=(3, 4))
     ap.add_argument("--seed", type=int, default=7)

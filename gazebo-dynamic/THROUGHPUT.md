@@ -71,7 +71,7 @@ unpicked (dropped 19), and vision tracking itself degraded to
 speed, mass and colours were all raised at once, so no single
 factor is isolated by that run.
 
-## Corrected model + conservative re-gate point (UNMEASURED)
+## Corrected model + verified operating point
 
 `scenario.py` anchors feasibility to the **measured effective
 cycle 8.73 s** (`MEASURED_CYCLE_S`, Dash re-gate 2026-12-25 in the
@@ -85,8 +85,9 @@ feasible (only gap 11.0 s); both measured-failed gaps are
 infeasible at every belt speed/mass.  Analytic throughput ceiling
 is 60/8.73 = 6.9 cubes/min before any margin.
 
-Conservative re-gate point (**ANALYTIC/CONSERVATIVE, UNMEASURED**
-— no claim it holds until Dash runs it): **100 mm/s belt, 50 g,
+Verified operating point (**MEASURED-VERIFIED 12/12 by Dash's
+gate 2026-12-25**, PR #10 merged 2691c363, cycle 10.36 s/cube,
+saturation 0.79%, seeds 7+42 6/6): **100 mm/s belt, 50 g,
 arrival gap 11.0 s, 12 cubes, 3 colours**
 (`sweep.py --gazebo --quick`).  Rationale: validated
 belt/mass/colour set; 12 cubes = 4/colour = layer 1 max (layer
@@ -103,11 +104,16 @@ numbers are claimed here**.  On a Gazebo machine, after
 
 ```bash
 SEED=7 ./run.sh && SEED=42 ./run.sh        # must stay 6/6 verified
-python3 scripts/sweep.py --gazebo --quick  # conservative re-gate point
+python3 scripts/sweep.py --gazebo --quick  # verified operating point
 python3 scripts/sweep.py --gazebo          # 100/150/200 x 50..500 g, gap 11.0
 ```
 
-Each point scores verified success from final cube poses
+Preflight (#57): gazebo points that `scenario.analytic_point`
+calls infeasible, or that stack past 4 cubes/colour (layer >= 2,
+joint-limit bound), are recorded as
+`skipped_infeasible_preflight` without launching Gazebo;
+`--force` overrides for deliberate boundary probes.  Each point
+scores verified success from final cube poses
 (`scripts/score_run.py`, never controller counters) plus torque
 saturation % and closure error from `results/control_log.csv`, and
 checkpoints its CSV row immediately.
@@ -193,3 +199,17 @@ behaviour cannot change); claimed point lowered to 12 cubes
 jitter-aware; `sweep.py --quick` now actually uses the REGATE
 cube count (it previously fell back to the `--cubes` default).
 The new point is UNMEASURED until Dash re-gates it.
+
+## Close-out 2026-12-25 + sweep preflight (#57)
+
+Dash re-gated Repair 3 head `e3aa7c8`: tests 122/122, seeds
+7+42 6/6, measured `--quick` at the lowered point (100 mm/s,
+50 g, gap 11.0 s, 12 cubes, 3 colours) = **12/12 verified**,
+cycle 10.36 s/cube, saturation 0.79%. PR #10 merged
+(`2691c363`). The "UNMEASURED" notes in the repair sections
+above are historical and superseded by this result.
+
+#57 adds sweep preflight: analytically infeasible or
+over-stacked (>4/colour) gazebo points are skipped and recorded
+before Gazebo launches (`--force` overrides), so a withdrawn
+point cannot silently burn a measured run again.

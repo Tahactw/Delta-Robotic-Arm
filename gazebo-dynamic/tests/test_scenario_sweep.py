@@ -276,3 +276,44 @@ class AnalyticMatrix(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SweepPreflight(unittest.TestCase):
+    """#57: infeasible points must not launch Gazebo."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+        import sweep
+        self.sweep = sweep
+
+    def test_verified_point_passes_preflight(self):
+        r = sc.REGATE
+        self.assertEqual(self.sweep.preflight_point(
+            r["belt_speed"], r["mass_g"], r["arrival_gap_s"],
+            r["cubes"], r["n_colors"]), [])
+
+    def test_withdrawn_points_blocked(self):
+        # 150 mm/s / 200 g / gap 4.6 (measured 1/20) and
+        # gap 9.0 / 20 cubes (measured 16/20, layer >= 2).
+        reasons = self.sweep.preflight_point(0.150, 200, 4.6, 20, 4)
+        self.assertTrue(any("arrival_gap_below_cycle" in x
+                            for x in reasons), reasons)
+        reasons = self.sweep.preflight_point(0.100, 50, 9.0, 20, 3)
+        self.assertTrue(any("arrival_gap_below_cycle" in x
+                            for x in reasons), reasons)
+        self.assertTrue(any("stacking_7_per_color" in x
+                            for x in reasons), reasons)
+
+    def test_overstacked_at_feasible_gap_blocked(self):
+        # Gap is feasible; 6/colour still stacks to layer 2.
+        reasons = self.sweep.preflight_point(0.100, 50, 11.0, 18, 3)
+        self.assertEqual(len(reasons), 1, reasons)
+        self.assertIn("stacking_6_per_color", reasons[0])
+
+    def test_run_point_skips_without_gazebo(self):
+        row = self.sweep.run_point(0.150, 200, 4.6, 7, 20, 10,
+                                   n_colors=4)
+        self.assertEqual(row["status"],
+                         "skipped_infeasible_preflight")
+        self.assertIn("arrival_gap_below_cycle", row["failures"])
