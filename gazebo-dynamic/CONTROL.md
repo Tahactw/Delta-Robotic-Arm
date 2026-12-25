@@ -90,3 +90,13 @@ duration (`control.move_duration`), and drop placement returns to
 the baseline proven slots; the DropPlanner 51 mm grid is not wired
 until re-tuned against the gate. Vision port, plugin feedforward /
 anti-windup / backlash bias and per-phase logging unchanged.
+
+## Control realism (#56)
+
+`--control-realism` (or `CONTROL_REALISM=1`) inserts
+`control.ActuatorModel` between commanded and applied joint angles:
+command delay, deadband, rate limit, first-order actuator lag and
+encoder quantization. Off by default, so validated seed 7/42 runs
+are unchanged; enable it to measure tracking degradation against a
+non-ideal actuator, and check `control_realism` in
+`results/run_result.json` to see which mode a run used.
