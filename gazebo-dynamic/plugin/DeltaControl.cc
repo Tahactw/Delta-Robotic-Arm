@@ -22,6 +22,7 @@
 #include <gz/msgs/stringmsg.pb.h>
 #include <gz/plugin/Register.hh>
 #include <fstream>
+#include <iostream>
 #include <cmath>
 #include <mutex>
 using namespace gz;
@@ -32,21 +33,37 @@ class DeltaControl : public sim::System,
                  sim::EntityComponentManager &ecm, sim::EventManager &) override {
     model_ = sim::Model(e);
     if (sdf->HasElement("q0")) {
-      auto v = sdf->Get<math::Vector3d>("q0"); qdes_ = {v.X(), v.Y(), v.Z()};
+      auto v = sdf->Get<math::Vector3d>("q0");
+      // A non-finite q0 would poison integ_ exactly like a NaN command.
+      if (std::isfinite(v.X()) && std::isfinite(v.Y()) &&
+          std::isfinite(v.Z()))
+        qdes_ = {v.X(), v.Y(), v.Z()};
+      else
+        std::cerr << "[DeltaControl] ignoring non-finite q0\n";
     }
     // Payload scenario (#6): gen_world emits these only for
     // non-default cube mass/size; defaults are the validated
     // 50 g / 8 N cap / 20 mm half-size.
-    if (sdf->HasElement("suction_mass"))
-      suctionMass_ = sdf->Get<double>("suction_mass");
-    if (sdf->HasElement("suction_cap"))
-      suctionCap_ = sdf->Get<double>("suction_cap");
-    if (sdf->HasElement("suction_half_size"))
-      suctionHalf_ = sdf->Get<double>("suction_half_size");
+    // Validate scenario params: NaN slips past comparisons and a
+    // negative cap would flip the suction force direction. Invalid
+    // values keep the validated defaults instead of breaking physics.
+    auto positiveParam = [&](const char *name, double &dst) {
+      if (!sdf->HasElement(name)) return;
+      double v = sdf->Get<double>(name);
+      if (std::isfinite(v) && v > 0) dst = v;
+      else std::cerr << "[DeltaControl] ignoring invalid " << name
+                     << "=" << v << ", keeping " << dst << "\n";
+    };
+    positiveParam("suction_mass", suctionMass_);
+    positiveParam("suction_cap", suctionCap_);
+    positiveParam("suction_half_size", suctionHalf_);
     node_.Subscribe("/delta/joint_cmd", &DeltaControl::OnCmd, this);
     node_.Subscribe("/delta/suction", &DeltaControl::OnSuction, this);
     node_.Subscribe("/delta/phase", &DeltaControl::OnPhase, this);
     log_.open("results/control_log.csv");
+    if (!log_)
+      std::cerr << "[DeltaControl] cannot open results/control_log.csv; "
+                   "continuing without control log\n";
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
             "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2\n";
   }
@@ -68,10 +85,36 @@ class DeltaControl : public sim::System,
   void PreUpdate(const sim::UpdateInfo &info, sim::EntityComponentManager &ecm) override {
     if (info.paused) return;
     double dt = std::chrono::duration<double>(info.dt).count();
+    // Nominal physics step is 1 ms (world max_step_size). Clamp the dt
+    // used for integrators/filters/finite differences so a pause, step
+    // or reset spike cannot jump the integrator or velocity estimates;
+    // normal seed runs (dt=0.001) are bit-identical.
+    if (!std::isfinite(dt) || dt < 0) dt = 0;
+    dt = std::min(dt, 0.01);
     double t = std::chrono::duration<double>(info.simTime).count();
     if (!init_) {
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < 3; i++)
         joints_[i] = model_.JointByName(ecm, "motor" + std::to_string(i));
+      platform_ = model_.LinkByName(ecm, "platform");
+      for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 2; j++)
+          rods_[i*2+j] = model_.LinkByName(ecm,
+              "rod" + std::to_string(i) + "_" + std::to_string(j));
+      // Fail safe until every entity exists (spawn delay or an SDF
+      // rename): applying torque/wrenches through kNullEntity is
+      // undefined, silently. Retry next step, warn once, apply nothing.
+      bool missing = platform_ == sim::kNullEntity;
+      for (auto e : joints_) missing |= e == sim::kNullEntity;
+      for (auto e : rods_) missing |= e == sim::kNullEntity;
+      if (missing) {
+        if (!warnedMissing_) {
+          warnedMissing_ = true;
+          std::cerr << "[DeltaControl] motor/platform/rod entity not "
+                       "found yet; holding zero torque until present\n";
+        }
+        return;
+      }
+      for (int i = 0; i < 3; i++) {
         if (!ecm.Component<sim::components::JointPosition>(joints_[i]))
           ecm.CreateComponent(joints_[i], sim::components::JointPosition());
         if (!ecm.Component<sim::components::JointVelocity>(joints_[i]))
@@ -79,11 +122,6 @@ class DeltaControl : public sim::System,
         if (!ecm.Component<sim::components::JointForceCmd>(joints_[i]))
           ecm.CreateComponent(joints_[i], sim::components::JointForceCmd());
       }
-      platform_ = model_.LinkByName(ecm, "platform");
-      for (int i = 0; i < 3; i++)
-        for (int j = 0; j < 2; j++)
-          rods_[i*2+j] = model_.LinkByName(ecm,
-              "rod" + std::to_string(i) + "_" + std::to_string(j));
       qdesPrev_ = qdes_; init_ = true;
     }
     std::array<double,3> qdes; std::string cubeName, phase;
@@ -108,6 +146,16 @@ class DeltaControl : public sim::System,
       auto jv = ecm.Component<sim::components::JointVelocity>(joints_[i]);
       q[i] = (jp && !jp->Data().empty()) ? jp->Data()[0] : qdes[i];
       qd[i] = (jv && !jv->Data().empty()) ? jv->Data()[0] : 0.0;
+      // Non-finite feedback (physics blow-up) must fail safe: NaN
+      // survives std::clamp, so an unguarded tau would write NaN force
+      // into the joint and poison the integrator permanently. Zero
+      // torque this step, freeze filter/integrator state.
+      if (!std::isfinite(q[i]) || !std::isfinite(qd[i])) {
+        tau[i] = 0.0;
+        if (auto *fc = ecm.Component<sim::components::JointForceCmd>(joints_[i]))
+          fc->Data() = {0.0};
+        continue;
+      }
       trackErr = std::max(trackErr, std::abs(qdes[i] - q[i]));
       // Desired velocity/acceleration, low-pass filtered: commands are
       // published in 50 ms steps, so the raw difference is a 1 ms spike
@@ -168,7 +216,8 @@ class DeltaControl : public sim::System,
           math::Vector3d vAtt = dt>0 ? (attach - *prevAttach_[i*2+j])/dt : math::Vector3d::Zero;
           prevRodEnd_[i*2+j] = rodEnd; prevAttach_[i*2+j] = attach;
           math::Vector3d F = 5000.0*err + 4.0*(vAtt - vRod);
-          if (F.Length() > 60.0) F = F.Normalized()*60.0;
+          if (!FiniteVec(F)) F = math::Vector3d::Zero;
+          else if (F.Length() > 60.0) F = F.Normalized()*60.0;
           // wrench on rod at its end, equal/opposite on platform
           msgs::Wrench w;
           w.mutable_force()->set_x(F.X()); w.mutable_force()->set_y(F.Y());
@@ -183,6 +232,8 @@ class DeltaControl : public sim::System,
           Fp -= F; Tp -= (attach - ppose.Pos()).Cross(F);
         }
       }
+      if (!FiniteVec(Fp)) Fp = math::Vector3d::Zero;
+      if (!FiniteVec(Tp)) Tp = math::Vector3d::Zero;
       msgs::Wrench w;
       w.mutable_force()->set_x(Fp.X()); w.mutable_force()->set_y(Fp.Y());
       w.mutable_force()->set_z(Fp.Z());
@@ -217,12 +268,14 @@ class DeltaControl : public sim::System,
           // gravity comp for the scenario cube mass + spring-damper,
           // force capped (8 N at the validated 50 g default)
           math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81) + 180.0 * err - 10.0 * vel;
-          if (F.Length() > suctionCap_) F = F.Normalized() * suctionCap_;
+          if (!FiniteVec(F)) F = math::Vector3d::Zero;
+          else if (F.Length() > suctionCap_) F = F.Normalized() * suctionCap_;
           // tilt alignment torque (keep top face on cup), capped
           auto q = cpose.Rot();
           math::Vector3d up = q.RotateVector(math::Vector3d::UnitZ);
           math::Vector3d T = 0.35 * up.Cross(math::Vector3d::UnitZ);
-          if (T.Length() > 0.06) T = T.Normalized() * 0.06;
+          if (!FiniteVec(T)) T = math::Vector3d::Zero;
+          else if (T.Length() > 0.06) T = T.Normalized() * 0.06;
           msgs::Wrench w;
           w.mutable_force()->set_x(F.X()); w.mutable_force()->set_y(F.Y());
           w.mutable_force()->set_z(F.Z());
@@ -249,6 +302,10 @@ class DeltaControl : public sim::System,
     }
   }
  private:
+  static bool FiniteVec(const math::Vector3d &v) {
+    return std::isfinite(v.X()) && std::isfinite(v.Y()) &&
+           std::isfinite(v.Z());
+  }
   sim::Model model_{sim::kNullEntity};
   transport::Node node_;
   std::mutex mu_;
@@ -261,7 +318,7 @@ class DeltaControl : public sim::System,
   std::array<std::optional<math::Vector3d>,6> rodEndLocal_, prevRodEnd_, prevAttach_;
   double closureErr_{0}; math::Vector3d dbgErr_;
   std::string suctionCube_;
-  bool init_{false}, engaged_{false};
+  bool init_{false}, engaged_{false}, warnedMissing_{false};
   double suctionMass_{0.05}, suctionCap_{8.0}, suctionHalf_{0.020};
   std::optional<math::Vector3d> prevCube_;
   double lastLog_{-1};
