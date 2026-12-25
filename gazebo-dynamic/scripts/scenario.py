@@ -113,11 +113,13 @@ MOVE_CYCLE_S = MOVE_S + DWELL_S     # 4.28 s move phases only
 # 7.65 s, below the cycle.  That 20-cube claim is withdrawn.
 MEASURED_CYCLE_S = 8.73             # Dash measured, 2026-12-25
 CYCLE_S = MEASURED_CYCLE_S          # effective cycle, SPEED_SCALE=1
-# Conservative re-gate point (ANALYTIC/CONSERVATIVE, UNMEASURED):
-# validated belt/mass/colours; 12 cubes = 4/colour = layer 1 max
+# Verified operating point: 12 cubes = 4/colour = layer 1 max
 # (joint-limit bound above); gap 11.0 s, jittered minimum 9.35 s,
 # exceeds the measured 8.73 s cycle even after slower stacked
 # moves in main.py.  Ceiling 60/11.0 = 5.5 cubes/min.
+# MEASURED-VERIFIED by Dash's gate 2026-12-25 (PR #10 merged
+# 2691c363): 12/12 verified, cycle 10.36 s/cube (arrival-bound),
+# saturation 0.79%, seeds 7+42 6/6.
 REGATE = {"belt_speed": 0.100, "mass_g": 50, "arrival_gap_s": 11.0,
           "cubes": 12, "n_colors": 3}
 TORQUE_CAP_NM = 1.40                # plugin output-shaft hard limit
