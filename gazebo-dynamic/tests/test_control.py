@@ -218,5 +218,52 @@ class TestMoveDuration(unittest.TestCase):
         with self.assertRaises(ValueError):
             control.move_duration(0.1, 0.0)
 
+
+class TestNonFiniteGuards(unittest.TestCase):
+    """Issue #58: one NaN must not saturate torque / poison the integral."""
+
+    def test_nan_error_rejected_and_integral_survives(self):
+        c = control.TorqueController(8.0, 0.55, 1.2)
+        with self.assertRaisesRegex(ValueError, "finite"):
+            c.step(float("nan"), 0.0, 0.0, 0.001)
+        self.assertEqual(c.integral, 0.0)
+        # The next good step behaves normally instead of staying saturated.
+        self.assertAlmostEqual(c.step(0.1, 0.0, 0.0, 0.001), 0.8)
+
+    def test_nonfinite_step_inputs_rejected(self):
+        c = control.TorqueController(8.0, 0.55, 1.2)
+        for args in [(0.1, float("inf"), 0.0, 0.001),
+                     (0.1, 0.0, float("nan"), 0.001),
+                     (0.1, 0.0, 0.0, float("nan")),
+                     (0.1, 0.0, 0.0, float("inf"))]:
+            with self.subTest(args=args):
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    c.step(*args)
+        self.assertEqual((c.integral, c.total_time), (0.0, 0.0))
+
+    def test_nonfinite_gains_and_cap_rejected(self):
+        for kwargs in [dict(kp=float("nan"), kd=0.55),
+                       dict(kp=8.0, kd=float("inf")),
+                       dict(kp=8.0, kd=0.55, ki=float("nan")),
+                       dict(kp=8.0, kd=0.55, cap=float("nan")),
+                       dict(kp=8.0, kd=0.55, cap=float("inf"))]:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    control.TorqueController(**kwargs)
+
+    def test_feedforward_and_backlash_reject_nonfinite(self):
+        with self.assertRaisesRegex(ValueError, "finite"):
+            control.gravity_inertia_feedforward([float("nan")], [0.0])
+        with self.assertRaisesRegex(ValueError, "finite"):
+            control.gravity_inertia_feedforward([0.0], [float("inf")])
+        with self.assertRaisesRegex(ValueError, "finite"):
+            control.BacklashCompensator(float("nan"))
+        comp = control.BacklashCompensator(0.004)
+        with self.assertRaisesRegex(ValueError, "finite"):
+            comp.compensate(float("nan"), 0.0)
+        with self.assertRaisesRegex(ValueError, "finite"):
+            comp.compensate(1.0, float("inf"))
+
+
 if __name__ == "__main__":
     unittest.main()

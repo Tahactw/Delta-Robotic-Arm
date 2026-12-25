@@ -36,6 +36,20 @@ from dataclasses import dataclass, field
 TORQUE_CAP_NM = 1.40  # issue #5: cap stays exactly; never raise to "fix" saturation
 
 
+def _require_finite(name, value):
+    """Reject NaN/inf before it can poison controller state (#58).
+
+    A single NaN error used to saturate the torque output and leave
+    ``TorqueController.integral`` NaN forever, so every later good step
+    stayed saturated; NaN also slips past ``<= 0`` validation checks.
+    The plugin mirror (DeltaControl.cc) fails safe with zero torque
+    instead of raising, because it runs inside the physics step.
+    """
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return float(value)
+
+
 # --------------------------------------------------------------------------
 # 1. Jerk-limited S-curve profile (rest to rest, symmetric)
 # --------------------------------------------------------------------------
@@ -193,6 +207,8 @@ def gravity_inertia_feedforward(thetas, theta_ddots, params=FeedforwardParams())
                + tip_mass * p.l_upper ** 2)
     torques = []
     for theta, theta_ddot in zip(thetas, theta_ddots):
+        theta = _require_finite("theta", theta)
+        theta_ddot = _require_finite("theta_ddot", theta_ddot)
         gravity_torque = -p.gravity * math.cos(theta) * (
             p.upper_arm_mass * p.upper_arm_com + tip_mass * p.l_upper)
         torques.append(gravity_torque + inertia * theta_ddot)
@@ -212,14 +228,21 @@ class TorqueController:
     """
 
     def __init__(self, kp, kd, ki=0.0, cap=TORQUE_CAP_NM):
-        if cap <= 0:
+        self.kp = _require_finite("kp", kp)
+        self.kd = _require_finite("kd", kd)
+        self.ki = _require_finite("ki", ki)
+        self.cap = _require_finite("cap", cap)
+        if self.cap <= 0:
             raise ValueError("cap must be positive")
-        self.kp, self.kd, self.ki, self.cap = kp, kd, ki, float(cap)
         self.integral = 0.0
         self.saturated_time = 0.0
         self.total_time = 0.0
 
     def step(self, error, error_dot, feedforward, dt):
+        error = _require_finite("error", error)
+        error_dot = _require_finite("error_dot", error_dot)
+        feedforward = _require_finite("feedforward", feedforward)
+        dt = _require_finite("dt", dt)
         if dt <= 0:
             raise ValueError("dt must be positive")
         raw = (self.kp * error + self.kd * error_dot
@@ -253,12 +276,14 @@ class BacklashCompensator:
     """
 
     def __init__(self, deadband):
-        if deadband < 0:
+        self.deadband = _require_finite("deadband", deadband)
+        if self.deadband < 0:
             raise ValueError("deadband must be >= 0")
-        self.deadband = float(deadband)
         self._direction = 0  # last approach direction: -1, 0, +1
 
     def compensate(self, target, current):
+        target = _require_finite("target", target)
+        current = _require_finite("current", current)
         delta = target - current
         if delta > 0:
             self._direction = 1
