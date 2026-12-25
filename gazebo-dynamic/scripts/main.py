@@ -6,7 +6,7 @@ import os, sys, time, json, argparse
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from kinematics import ik
-from control import PathSegment, move_duration
+from control import PathSegment, move_duration, ActuatorModel
 import scenario as sc_mod
 import cv2
 from gz.transport13 import Node
@@ -29,6 +29,10 @@ ap.add_argument('--vision-realism', action='store_true',
                 help='apply deterministic camera realism (noise/blur/'
                      'vignette/exposure) to vision frames; '
                      'or VISION_REALISM=1')
+ap.add_argument('--control-realism', action='store_true',
+                help='apply actuator realism (delay/deadband/rate/'
+                     'lag/quantization) to joint commands; '
+                     'or CONTROL_REALISM=1')
 args = ap.parse_args()
 # Scenario (#6): env-driven, defaults = validated seed-7 scene
 # (6 cubes, 100 mm/s, 50 g, 40 mm, 3 colours, 70 s budget).
@@ -119,8 +123,16 @@ def step(n=CHUNK):
     global sim_t
     server.run(True, n, False); sim_t += n*DT
 
+CONTROL_REALISM = args.control_realism or os.environ.get('CONTROL_REALISM') == '1'
+_actuator = ActuatorModel() if CONTROL_REALISM else None
+_last_q_t = [None]
 def send_q(p):
-    q,_=ik(np.asarray(p,float)); m=Vector3d(); m.x,m.y,m.z=q; pub_q.publish(m)
+    q,_=ik(np.asarray(p,float))
+    if _actuator is not None:
+        dt = 0.0 if _last_q_t[0] is None else max(0.0, sim_t - _last_q_t[0])
+        _last_q_t[0] = sim_t
+        q = _actuator.step(q, dt)
+    m=Vector3d(); m.x,m.y,m.z=q; pub_q.publish(m)
 def suction(name):
     m=StringMsg(); m.data=name; pub_s.publish(m)
 def belt(v):
@@ -240,6 +252,7 @@ def write_result(error=None):
     res=dict(counts=counts,sorted=sum(counts.values()),cubes=args.cubes,belt=args.belt,
              seed=args.seed,sim_time=sim_t,events=events,final=final,
              vision=metrics.summary(tracker), vision_realism=VISION_REALISM,
+             control_realism=CONTROL_REALISM,
              n_colors=SC.n_colors,cube_mass_kg=SC.mass_kg,
              cube_size_m=SC.size_m,speed_scale=SC.speed_scale,
              verified=sum(1 for v in final.values() if v['in_correct_box']),

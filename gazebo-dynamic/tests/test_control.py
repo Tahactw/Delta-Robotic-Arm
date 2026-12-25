@@ -218,5 +218,51 @@ class TestMoveDuration(unittest.TestCase):
         with self.assertRaises(ValueError):
             control.move_duration(0.1, 0.0)
 
+
+class TestActuatorModel(unittest.TestCase):
+    """Issue #56: non-ideal actuator between command and applied q."""
+
+    def test_first_command_defines_pose(self):
+        m = control.ActuatorModel()
+        self.assertEqual(m.step([0.1, -0.2, 0.3], 0.0), [0.1, -0.2, 0.3])
+
+    def test_lag_converges_without_overshoot(self):
+        m = control.ActuatorModel(tau_s=0.05, delay_s=0, deadband_rad=0,
+                                  quantization_rad=0, rate_limit_rad_s=100)
+        m.step([0.0, 0.0, 0.0], 0.0)
+        prev = 0.0
+        for _ in range(200):
+            q = m.step([1.0, 1.0, 1.0], 0.01)[0]
+            self.assertGreaterEqual(q, prev)
+            self.assertLessEqual(q, 1.0)
+            prev = q
+        self.assertAlmostEqual(prev, 1.0, places=3)
+
+    def test_rate_limit_and_delay(self):
+        m = control.ActuatorModel(tau_s=0, delay_s=0.05, deadband_rad=0,
+                                  quantization_rad=0, rate_limit_rad_s=1.0)
+        m.step([0.0, 0.0, 0.0], 0.0)
+        # Inside the delay window nothing moves.
+        self.assertEqual(m.step([1.0, 0.0, 0.0], 0.01)[0], 0.0)
+        q = 0.0
+        for _ in range(20):
+            q = m.step([1.0, 0.0, 0.0], 0.01)[0]
+        self.assertLessEqual(q, 0.20)  # <= rate * elapsed after delay
+
+    def test_deadband_and_quantization(self):
+        m = control.ActuatorModel(tau_s=0, delay_s=0, deadband_rad=0.01,
+                                  quantization_rad=0.005,
+                                  rate_limit_rad_s=100)
+        m.step([0.0, 0.0, 0.0], 0.0)
+        self.assertEqual(m.step([0.004, 0.0, 0.0], 0.01)[0], 0.0)
+        q = m.step([0.103, 0.0, 0.0], 0.01)[0]
+        self.assertAlmostEqual(q / 0.005, round(q / 0.005), places=9)
+
+    def test_rejects_bad_parameters(self):
+        with self.assertRaises(ValueError):
+            control.ActuatorModel(rate_limit_rad_s=0)
+        with self.assertRaises(ValueError):
+            control.ActuatorModel(tau_s=-1)
+
 if __name__ == "__main__":
     unittest.main()

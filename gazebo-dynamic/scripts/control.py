@@ -20,7 +20,12 @@ logs per-phase torque, saturation, closure and tracking error.
    The deadband itself is *not* removed or shrunk (no cheating physics).
 5. ``DropPlanner`` -- per-colour drop-point spread inside the box interior
    plus a lower release height, so cubes do not stack at one offset point.
-6. ``PhaseLogger`` -- per-phase torque / saturation / closure-error /
+6. ``ActuatorModel`` -- opt-in control realism (issue #56): command
+   delay, deadband, rate limit, first-order actuator lag and encoder
+   quantization between the commanded and applied joint angles, so
+   sim-to-real tuning is measured against a non-ideal actuator.
+   Off by default in main.py; validated seed path unchanged.
+7. ``PhaseLogger`` -- per-phase torque / saturation / closure-error /
    tracking-error records and summary, for before/after comparison on
    identical seeds. It only records numbers it is given; verified-sort
    counts must still come from final cube poses in the simulator.
@@ -349,3 +354,79 @@ class PhaseLogger:
             entry["saturation_fraction"] = (
                 entry["saturated"] / entry["samples"])
         return phases
+
+
+# --------------------------------------------------------------------------
+# 7. Actuator realism (issue #56)
+# --------------------------------------------------------------------------
+class ActuatorModel:
+    """Non-ideal actuator between commanded and applied joint angles.
+
+    Models, in signal order: transport/command delay (buffered),
+    deadband (small command changes ignored, as with gear play /
+    driver dead zone), rate limit (max joint speed the drive can
+    follow), first-order lag (motor + current-loop bandwidth, time
+    constant ``tau_s``), and encoder quantization of the applied
+    angle. Deterministic and pure-stdlib, so the same model can run
+    in unit tests, in the Gazebo loop, and later against real
+    hardware logs. Defaults are mild (a healthy servo drive); the
+    point is measuring tracking degradation, not breaking control.
+    """
+
+    def __init__(self, tau_s=0.03, rate_limit_rad_s=8.0, deadband_rad=0.001,
+                 quantization_rad=0.0005, delay_s=0.01):
+        if tau_s < 0 or rate_limit_rad_s <= 0 or deadband_rad < 0 \
+                or quantization_rad < 0 or delay_s < 0:
+            raise ValueError("actuator parameters must be non-negative "
+                             "(rate limit positive)")
+        self.tau_s = float(tau_s)
+        self.rate_limit = float(rate_limit_rad_s)
+        self.deadband = float(deadband_rad)
+        self.quantization = float(quantization_rad)
+        self.delay_s = float(delay_s)
+        self._applied = None      # list[float], set on first command
+        self._buffer = []         # [(release_time, command list)]
+        self._t = 0.0
+        self._held = None         # last command past the deadband
+
+    def reset(self, q=None):
+        self._applied = list(q) if q is not None else None
+        self._buffer = []
+        self._t = 0.0
+        self._held = list(q) if q is not None else None
+
+    def step(self, q_cmd, dt):
+        """Advance by ``dt`` seconds toward ``q_cmd``; return applied q."""
+        cmd = [float(v) for v in q_cmd]
+        if dt < 0:
+            raise ValueError("dt must be non-negative")
+        if self._applied is None:
+            # First command defines the starting pose: no artificial
+            # jump from an invented zero pose.
+            self._applied = list(cmd)
+            self._held = list(cmd)
+            return list(self._applied)
+        self._t += float(dt)
+        self._buffer.append((self._t + self.delay_s, cmd))
+        target = self._held
+        while self._buffer and self._buffer[0][0] <= self._t + 1e-12:
+            target = self._buffer.pop(0)[1]
+        # Deadband: ignore command changes smaller than the dead zone.
+        held = []
+        for new, old in zip(target, self._held):
+            held.append(new if abs(new - old) >= self.deadband else old)
+        self._held = held
+        if dt == 0:
+            return list(self._applied)
+        alpha = 1.0 if self.tau_s == 0 else 1.0 - math.exp(-dt / self.tau_s)
+        max_step = self.rate_limit * dt
+        applied = []
+        for cur, goal in zip(self._applied, self._held):
+            nxt = cur + alpha * (goal - cur)
+            step = max(-max_step, min(max_step, nxt - cur))
+            val = cur + step
+            if self.quantization:
+                val = round(val / self.quantization) * self.quantization
+            applied.append(val)
+        self._applied = applied
+        return list(applied)
