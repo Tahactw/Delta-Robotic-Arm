@@ -70,6 +70,27 @@ class TestDetect(unittest.TestCase):
             self.assertAlmostEqual(d["side_m"], vision.CUBE_SIZE_M, delta=0.006)
             self.assertFalse(d["merged"])
 
+    def test_white_balance_shift_guard(self):
+        # A1 measured (#55 follow-up): BGR gains (1.3,1.0,0.7) tint grey
+        # background into the blue band; guard must recover all cubes,
+        # flag blue adapted, and yield nothing on tinted background alone.
+        cubes = [("red", -0.75, -0.05), ("green", -0.60, 0.04),
+                 ("blue", -0.45, -0.02)]
+        frame = frame_with(cubes, background=(140, 140, 140))
+        clean = vision.detect(frame)
+        self.assertEqual(sorted(d["color"] for d in clean),
+                         ["blue", "green", "red"])
+        self.assertFalse(any(d["adapted"] for d in clean))
+        gains = np.array([1.3, 1.0, 0.7])
+        shifted = np.clip(frame.astype(float) * gains, 0, 255).astype(np.uint8)
+        dets = vision.detect(shifted)
+        self.assertEqual(sorted(d["color"] for d in dets),
+                         ["blue", "green", "red"])
+        self.assertTrue([d for d in dets if d["color"] == "blue"][0]["adapted"])
+        bg = np.clip(np.full((vision.H, vision.W, 3), (140, 140, 140),
+                             dtype=float) * gains, 0, 255).astype(np.uint8)
+        self.assertEqual(vision.detect(bg), [])
+
     def test_rotated_cube(self):
         dets = vision.detect(frame_with([("red", -0.55, 0.0, SIDE_PX, 30.0)]))
         self.assertEqual(len(dets), 1)
