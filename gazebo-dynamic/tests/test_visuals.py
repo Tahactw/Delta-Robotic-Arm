@@ -33,4 +33,9 @@ main_src = open(os.path.join(os.path.dirname(__file__), "..", "scripts", "main.p
 for needle in ("torque max", "closure err", "1.40 N.m", "closeup_cam",
                "verified = final poses", "DELTA ROBOT"):
     assert needle in main_src, needle
+# PBR realism (#59): every material carries metalness+roughness in [0,1],
+# metals are metal, cubes stay glossy plastic (vision colours unchanged)
+mets=[float(e.text) for e in findall("metalness")]; rgh=[float(e.text) for e in findall("roughness")]
+assert mets and len(mets)==len(rgh) and all(0<=x<=1 for x in mets+rgh)
+assert max(mets)>=0.8 and min(mets)==0.0, mets
 print("test_visuals: all checks passed")
