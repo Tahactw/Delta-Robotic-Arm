@@ -256,10 +256,25 @@ def detect(frame_bgr, hsv_ranges=None):
     frame_h, frame_w = frame_bgr.shape[:2]
     out = []
     for color, ranges in (hsv_ranges or HSV_RANGES).items():
-        mask = None
-        for lo, hi in ranges:
-            m = cv2.inRange(hsv, np.array(lo), np.array(hi))
-            mask = m if mask is None else cv2.bitwise_or(mask, m)
+        # White-balance guard (#55 follow-up, A1 measured): a channel-gain
+        # shift can tint the grey background into a colour band, giving a
+        # frame-filling mask that swallows the real cube. A genuine cube
+        # covers ~0.3% of the frame, so if a mask covers >15% escalate
+        # its saturation/value floors in steps of 25 until plausible.
+        # No-op on clean frames.
+        adapted = False
+        esc = 0
+        while True:
+            mask = None
+            for lo, hi in ranges:
+                lo_e = (lo[0], min(255, lo[1] + esc), min(255, lo[2] + esc))
+                m = cv2.inRange(hsv, np.array(lo_e), np.array(hi))
+                mask = m if mask is None else cv2.bitwise_or(mask, m)
+            cover = cv2.countNonZero(mask) / float(frame_h * frame_w)
+            if cover <= 0.15 or esc >= 200:
+                break
+            esc += 25
+            adapted = True
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL,
                                    cv2.CHAIN_APPROX_SIMPLE)
@@ -277,6 +292,8 @@ def detect(frame_bgr, hsv_ranges=None):
             u = moments["m10"] / moments["m00"]
             v = moments["m01"] / moments["m00"]
             x, y = pixel_to_world(u, v)
+            if area > 6.0 * expected_blob_area(x):
+                continue  # background flood, not cubes (white-balance guard)
             merged = area > MERGED_AREA_FACTOR * expected_blob_area(x)
             if merged:
                 # Keep for logging; tracker coasts instead of assigning.
@@ -298,6 +315,7 @@ def detect(frame_bgr, hsv_ranges=None):
             out.append({"color": color, "u": u, "v": v, "x": x, "y": y,
                         "area": area, "bbox": (bx, by, bw, bh),
                         "partial": bool(partial), "merged": bool(merged),
+                        "adapted": bool(adapted),
                         "confidence": round(float(conf), 3), **shape})
     return out
 
