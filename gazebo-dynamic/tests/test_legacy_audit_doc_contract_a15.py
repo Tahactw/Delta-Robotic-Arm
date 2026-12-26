@@ -43,10 +43,9 @@ def errors(text):
     # vision row must stay legacy:active, not silently archived
     if "| Vision module + tests | `scripts/vision.py`, `tests/test_vision.py` | `legacy:archive` |" in text:
         errs.append("vision row archived")
-    if re.search(r"vision[^\n]{0,80}reclassified[^\n]{0,40}silently", low):
-        errs.append("vision reclassified silently")
-    if re.search(r"silently[^\n]{0,40}reclassif", low):
-        errs.append("silent reclassification claim")
+    for line in low.splitlines():
+        if "vision" in line and "silent" in line and "reclassif" in line:
+            errs.append(f"vision silent reclassification: {line.strip()}")
     return errs
 
 
@@ -68,8 +67,11 @@ class LegacyAuditContract(unittest.TestCase):
         self.assertTrue(errors(self.text.replace(
             "`tests/test_vision.py` | `legacy:active` |",
             "`tests/test_vision.py` | `legacy:archive` |")))
-        self.assertTrue(errors(self.text +
-            "\nVision tests reclassified to legacy:archive silently.\n"))
+        for mut in ["Vision tests reclassified to legacy:archive silently.",
+                    "Silent reclassification of vision tests to legacy:archive.",
+                    "Reclassified silently: vision tests to legacy:archive.",
+                    "Vision reclassification was silent."]:
+            self.assertTrue(errors(self.text + "\n" + mut + "\n"), mut)
 
 
 if __name__ == "__main__":
