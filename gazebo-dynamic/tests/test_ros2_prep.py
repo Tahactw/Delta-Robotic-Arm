@@ -8,6 +8,10 @@ for name in ("motor_0", "motor_1", "motor_2", "suction"):
     assert f'name="{name}"' in src, name
 limits = [j.find("limit") for j in urdf.iter("joint") if j.find("limit") is not None]
 assert limits and all(l.get("effort") == "1.40" for l in limits), limits
+# #151 consistency with SDF motor joints (gen_world.py): limits + tangential axes
+assert all((l.get("lower"), l.get("upper"), l.get("velocity")) == ("-0.35", "1.45", "10.47") for l in limits), limits
+for axis in ("-1 0 0", "0.5 -0.866025 0", "0.5 0.866025 0"):
+    assert f'axis="{axis}"' in src, axis
 rc = urdf.find("ros2_control"); assert rc is not None
 cmds = {c.get("name") for c in rc.iter("command_interface")}
 assert {"position", "effort", "enable"} <= cmds, cmds
