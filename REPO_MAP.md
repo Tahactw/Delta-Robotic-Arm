@@ -2,26 +2,41 @@
 
 Read with SPEC.md and PLAYBOOK.md before starting. Update after merges that change structure or exports.
 
+Refreshed by Agent 2 (A2) 2026-12-26 against main cd37d04 (#167).
+
 ## Top-level areas
-- `.github/` — 3 tracked paths
+- `(root)` — 6 tracked paths
+- `.github/` — 5 tracked paths
 - `cad/` — 1 tracked paths
-- `gazebo-dynamic/` — 63 tracked paths
-- `models/` — 26 tracked paths
-- `pickplace/` — 40 tracked paths
-- `scripts/` — 6 tracked paths
+- `gazebo-dynamic/` — 86 tracked paths
+- `models/` — 22 tracked paths
+- `octave-pid-a/` — 10 tracked paths
+- `octave-pid-b/` — 4 tracked paths
+- `pickplace/` — 33 tracked paths
+- `ros2/` — 14 tracked paths
+- `scripts/` — 7 tracked paths
 - `worlds/` — 1 tracked paths
 
 ## Key files
 - `.github/workflows/ci.yml`
+- `.github/workflows/lease-watch.yml`
+- `.github/workflows/merge-bot.yml`
+- `.github/workflows/queue.yml`
 - `.github/workflows/vision-tests.yml`
+- `.gitignore`
+- `LICENSE`
+- `PLAYBOOK.md`
 - `README.md`
+- `REPO_MAP.md`
 - `SPEC.md`
+- `cad/Delta_X_1_-_v2.STEP`
 - `gazebo-dynamic/CONTROL.md`
 - `gazebo-dynamic/DOCS_AUDIT.md`
 - `gazebo-dynamic/FILE_MAP.md`
 - `gazebo-dynamic/FOREARM_SPIN_AUDIT.md`
 - `gazebo-dynamic/HARDWARE_INTERFACE.md`
 - `gazebo-dynamic/KINEMATICS_NOTES.md`
+- `gazebo-dynamic/PID.md`
 - `gazebo-dynamic/README.md`
 - `gazebo-dynamic/ROS2.md`
 - `gazebo-dynamic/ROS2_VERIFY.md`
@@ -30,9 +45,15 @@ Read with SPEC.md and PLAYBOOK.md before starting. Update after merges that chan
 - `gazebo-dynamic/THROUGHPUT.md`
 - `gazebo-dynamic/VISUALS.md`
 - `gazebo-dynamic/hardware_interface.json`
-- `gazebo-dynamic/results/run_result.json`
-- `gazebo-dynamic/results/run_result_seed42.json`
-- `gazebo-dynamic/results/run_result_seed7.json`
+- `gazebo-dynamic/ros2/README.md`
+- `gazebo-dynamic/ros2/config/controllers.yaml`
+- `gazebo-dynamic/ros2/config/ros2_controllers.yaml`
+- `gazebo-dynamic/ros2/config/ros_gz_bridge.yaml`
+- `gazebo-dynamic/ros2/gen_urdf.py`
+- `gazebo-dynamic/ros2/launch/delta_control.launch.py`
+- `gazebo-dynamic/ros2/urdf/delta.urdf.xacro`
+- `gazebo-dynamic/ros2/urdf/delta_robot.urdf`
+- `gazebo-dynamic/run.sh`
 - `gazebo-dynamic/scripts/analyze_results.py`
 - `gazebo-dynamic/scripts/closure_report.py`
 - `gazebo-dynamic/scripts/config_check.py`
@@ -45,6 +66,8 @@ Read with SPEC.md and PLAYBOOK.md before starting. Update after merges that chan
 - `gazebo-dynamic/scripts/main.py`
 - `gazebo-dynamic/scripts/make_assets.py`
 - `gazebo-dynamic/scripts/metrics_report.py`
+- `gazebo-dynamic/scripts/pid_compare.py`
+- `gazebo-dynamic/scripts/pid_pd_metrics.py`
 - `gazebo-dynamic/scripts/preflight.py`
 - `gazebo-dynamic/scripts/ros2_verify.py`
 - `gazebo-dynamic/scripts/run_manifest.py`
@@ -52,31 +75,68 @@ Read with SPEC.md and PLAYBOOK.md before starting. Update after merges that chan
 - `gazebo-dynamic/scripts/score_run.py`
 - `gazebo-dynamic/scripts/seed_gate.py`
 - `gazebo-dynamic/scripts/smoothness_report.py`
+- `gazebo-dynamic/scripts/spin_check.py`
+- `gazebo-dynamic/scripts/spin_decay.py`
 - `gazebo-dynamic/scripts/suction_audit.py`
+- `gazebo-dynamic/scripts/suction_seal.py`
 - `gazebo-dynamic/scripts/suction_tightness.py`
 - `gazebo-dynamic/scripts/sweep.py`
 - `gazebo-dynamic/scripts/torque_report.py`
 - `gazebo-dynamic/scripts/validate_world.py`
 - `gazebo-dynamic/scripts/vision.py`
 - `gazebo-dynamic/tests/test_control.py`
+- `gazebo-dynamic/tests/test_gen_urdf.py`
 - `gazebo-dynamic/tests/test_kinematics.py`
+- `gazebo-dynamic/tests/test_pid_pd_metrics.py`
+- `gazebo-dynamic/tests/test_ros2_prep.py`
 - `gazebo-dynamic/tests/test_scenario_sweep.py`
+- `gazebo-dynamic/tests/test_spin_check.py`
+- `gazebo-dynamic/tests/test_spin_decay.py`
+- `gazebo-dynamic/tests/test_suction_seal.py`
 - `gazebo-dynamic/tests/test_vision.py`
 - `gazebo-dynamic/tests/test_vision_metrics.py`
 - `gazebo-dynamic/tests/test_visuals.py`
+- `octave-pid-a/graphs-A3/error.png`
+- `octave-pid-a/graphs-A3/pid_pd_metrics.csv`
+- `octave-pid-a/graphs-A3/pid_pd_preview.mp4`
+- `octave-pid-a/graphs-A3/response.png`
+- `octave-pid-a/graphs-A3/torque.png`
+- `octave-pid-a/graphs-A4/README-A4.md`
+- `octave-pid-a/graphs-A4/check_png_export.py`
+- `octave-pid-a/graphs-A4/delta_export_png.m`
+- `octave-pid-a/metrics_table.md`
+- `octave-pid-a/pid_pd_response.m`
+- `octave-pid-b/01-data-inventory-A15.md`
+- `octave-pid-b/04-metrics-A19.md`
+- `octave-pid-b/06-octave-runtime-A15.md`
+- `octave-pid-b/octave_response_A16.m`
 - `pickplace/ENV.md`
 - `pickplace/PRESENTATION.md`
 - `pickplace/README.md`
-- `pickplace/scripts/analyze_wobble.py`
-- `pickplace/scripts/compose_video.py`
-- `pickplace/scripts/extract_smooth_meshes.py`
-- `pickplace/scripts/gen_world.py`
-- `pickplace/scripts/main.py`
-- `pickplace/scripts/robot.py`
-- `pickplace/scripts/vision.py`
-- `pickplace/tests/test_vision.py`
+- `pickplace/delta_pickplace.mp4`
+- `pickplace/delta_pickplace_still_1.png`
+- `pickplace/delta_pickplace_still_2.png`
+- `pickplace/delta_pickplace_still_3.png`
+- `pickplace/run.sh`
+- `ros2/README.md`
+- `ros2/check_constants.py`
+- `ros2/delta_bridge/delta_bridge/__init__.py`
+- `ros2/delta_bridge/delta_bridge/bridge_node.py`
+- `ros2/delta_bridge/delta_bridge/conversions.py`
+- `ros2/delta_bridge/package.xml`
+- `ros2/delta_bridge/resource/delta_bridge`
+- `ros2/delta_bridge/setup.py`
+- `ros2/delta_description/config/controllers.yaml`
+- `ros2/delta_description/urdf/delta.urdf.xacro`
+- `ros2/tests/test_constants_checker.py`
+- `ros2/tests/test_delta_bridge_package.py`
+- `ros2/tests/test_q_limits_provenance.py`
+- `ros2/tests/test_ros2_bridge.py`
 - `scripts/delta_kinematics.py`
 - `scripts/drive.py`
 - `scripts/extract_step_meshes.py`
+- `scripts/fleet_metrics.py`
 - `scripts/generate_model.py`
 - `scripts/run_inprocess.py`
+- `scripts/run_simulation.sh`
+- `worlds/delta_world.sdf`
