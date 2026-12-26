@@ -86,3 +86,58 @@ def sanitize_label(text, *, allow_empty=True):
     if any(ord(c) < 32 or ord(c) == 127 or c in ",\n\r" for c in text):
         raise ValueError(f"label contains control/CSV characters: {text!r}")
     return text
+
+
+def joint_cmd_vector3d(values):
+    """Map a joint command to gz Vector3d fields {'x': q0, 'y': q1, 'z': q2}.
+
+    The plugin reads /delta/joint_cmd Vector3d as (q0, q1, q2) in x/y/z
+    order (SPEC contract); validation runs first, so an invalid command
+    raises instead of producing a partial message.
+    """
+    q0, q1, q2 = validate_joint_cmd(values)
+    return {"x": q0, "y": q1, "z": q2}
+
+
+def clamp_torque(tau):
+    """Clamp one joint torque to the +-1.40 N*m output-shaft cap.
+
+    Finite values saturate at the cap (matching the plugin hard cap and
+    URDF effort limit); bool/str/NaN/inf raise ValueError -- a non-finite
+    torque must never be silently clamped into a plausible command.
+    """
+    if isinstance(tau, bool) or not isinstance(tau, (int, float)):
+        raise ValueError(f"torque must be a number, got {tau!r}")
+    tau = float(tau)
+    if not math.isfinite(tau):
+        raise ValueError(f"torque must be finite, got {tau!r}")
+    return max(-TORQUE_CAP_NM, min(TORQUE_CAP_NM, tau))
+
+
+def suction_cmd(text):
+    """ROS2 /delta/suction_cmd -> gz /delta/suction StringMsg data.
+
+    Cube model name, or '' for release (empty allowed).
+    """
+    return sanitize_label(text, allow_empty=True)
+
+
+def phase_cmd(text):
+    """ROS2 /delta/phase_cmd -> gz /delta/phase StringMsg data.
+
+    Phase labels are logged to CSV; empty is meaningless, so rejected.
+    """
+    return sanitize_label(text, allow_empty=False)
+BELT_MIN, BELT_MAX = -1.0, 1.0  # TrackController min/max_velocity (gen_world.py)
+BELT_GZ_TOPIC = "/model/conveyor/link/belt/track_cmd_vel"
+
+def validate_belt_cmd(value):
+    """Return belt velocity m/s in [-1, 1], or raise ValueError (#146)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"belt command must be a number, got {value!r}")
+    v = float(value)
+    if not math.isfinite(v):
+        raise ValueError(f"belt command must be finite, got {value!r}")
+    if not BELT_MIN <= v <= BELT_MAX:
+        raise ValueError(f"belt command {v} m/s outside [{BELT_MIN}, {BELT_MAX}]")
+    return v
