@@ -65,7 +65,8 @@ class DeltaControl : public sim::System,
       std::cerr << "[DeltaControl] cannot open results/control_log.csv; "
                    "continuing without control log\n";
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
-            "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2\n";
+            "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2,"
+            "engaged,suction_force_n\n";
   }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
@@ -265,9 +266,16 @@ class DeltaControl : public sim::System,
         if (engaged_) {
           math::Vector3d vel = prevCube_.has_value() && dt > 0
               ? (cpose.Pos() - *prevCube_) / dt : math::Vector3d::Zero;
-          // gravity comp for the scenario cube mass + spring-damper,
-          // force capped (8 N at the validated 50 g default)
-          math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81) + 180.0 * err - 10.0 * vel;
+          math::Vector3d velCup = prevTarget_.has_value() && dt > 0
+              ? (target - *prevTarget_) / dt : math::Vector3d::Zero;
+          // Sealed suction (#83): damp motion relative to the cup, not
+          // absolute cube velocity. Absolute damping forced the spring
+          // to stretch by ~c*v/k during every carry (seed mean serr
+          // 8-10 mm, p95 18-20 mm); relative damping seals the cube
+          // to the cup with the same k=180, c=10 and 8 N cap.
+          // Gravity comp for the scenario cube mass included.
+          math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81)
+              + 180.0 * err + 10.0 * (velCup - vel);
           if (!FiniteVec(F)) F = math::Vector3d::Zero;
           else if (F.Length() > suctionCap_) F = F.Normalized() * suctionCap_;
           // tilt alignment torque (keep top face on cup), capped
@@ -284,10 +292,12 @@ class DeltaControl : public sim::System,
           auto *cmd = ecm.Component<sim::components::ExternalWorldWrenchCmd>(cube);
           if (!cmd) ecm.CreateComponent(cube, sim::components::ExternalWorldWrenchCmd(w));
           else cmd->Data() = w;
-        }
-        prevCube_ = cpose.Pos();
-      }
-    } else { engaged_ = false; prevCube_.reset(); }
+          suctionForce_ = F.Length();
+        } else suctionForce_ = 0;
+        prevCube_ = cpose.Pos(); prevTarget_ = target;
+      } else { suctionForce_ = 0; prevTarget_.reset(); }
+    } else { engaged_ = false; prevCube_.reset(); prevTarget_.reset();
+             suctionForce_ = 0; }
     if (t - lastLog_ >= 0.01) {
       lastLog_ = t;
       log_ << t << "," << q[0] << "," << q[1] << "," << q[2] << ","
@@ -298,6 +308,7 @@ class DeltaControl : public sim::System,
            << "," << qdes[0] << "," << qdes[1] << "," << qdes[2]
            << "," << trackErr << "," << (saturated ? 1 : 0)
            << "," << ff[0] << "," << ff[1] << "," << ff[2]
+           << "," << (engaged_ ? 1 : 0) << "," << suctionForce_
            << "\n"; log_.flush();
     }
   }
@@ -320,7 +331,8 @@ class DeltaControl : public sim::System,
   std::string suctionCube_;
   bool init_{false}, engaged_{false}, warnedMissing_{false};
   double suctionMass_{0.05}, suctionCap_{8.0}, suctionHalf_{0.020};
-  std::optional<math::Vector3d> prevCube_;
+  std::optional<math::Vector3d> prevCube_, prevTarget_;
+  double suctionForce_{0};
   double lastLog_{-1};
   std::ofstream log_;
 };
