@@ -3,6 +3,7 @@
 Exact phrases/numbers + sentence-level forbidden upgrades.
 Read-only, no simulation, no invented numbers.
 """
+import hashlib
 import pathlib
 import re
 import unittest
@@ -19,6 +20,12 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
     def assertAll(self, tokens):
         for t in tokens:
             self.assertIn(t, self.txt)
+
+    def test_exact_source_pin(self):
+        data = DOC.read_bytes()
+        self.assertEqual(len(data), 11008)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "8c336bb3995933409d820e65010a25725f93033d57771377e880d1782dc2d8a6")
 
     def test_provenance_superseded(self):
         self.assertAll(["issue #6", "canonical dynamic base after the #3 integration",
