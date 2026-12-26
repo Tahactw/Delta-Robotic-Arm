@@ -65,7 +65,7 @@ class SpinCheckTests(unittest.TestCase):
         write_log(self.path, lambda t, j: 0.5, header=header)
         result = spin_check.analyse(str(self.path))
         self.assertEqual(result["rows"], 0)
-        self.assertTrue(any("spin3" in p for p in result["problems"]))
+        self.assertTrue(any("header mismatch" in p for p in result["problems"]))
         self.assertEqual(spin_check.main([str(self.path)]), 2)
 
     def test_forcing_exclusion(self):
@@ -84,6 +84,29 @@ class SpinCheckTests(unittest.TestCase):
         self.assertEqual(result["rod_twist_max_deg"]["max"], 12.5)
         self.assertAlmostEqual(result["cube_lat_mm"]["mean"], 3.25)
         self.assertEqual(spin_check.main([str(self.path)]), 0)
+
+    def test_header_extra_or_reordered_exit2(self):
+        for header in (spin_check.EXPECTED_HEADER + ["extra"],
+                       list(reversed(spin_check.EXPECTED_HEADER))):
+            write_log(self.path, lambda t, j: 0.5, header=header)
+            result = spin_check.analyse(str(self.path))
+            self.assertTrue(result["unusable"])
+            self.assertEqual(spin_check.main([str(self.path)]), 2)
+
+    def test_forcing_in_fitted_tail_beyond_episode_excluded(self):
+        # Episode ends ~0.16s; saturation at 0.20s is inside fitted tail.
+        write_log(self.path, lambda t, j: 5.0 * math.exp(-t / 0.1) + 0.01,
+                  saturated_fn=lambda t: 1 if 0.19 < t < 0.21 else 0)
+        result = spin_check.analyse(str(self.path))
+        ep = result["rods"]["spin0"]["episodes"][0]
+        self.assertTrue(ep["forced_overlap"])
+        self.assertIsNone(ep["tau_fit_s"])
+
+    def test_nonfinite_spin_stop_exit1(self):
+        write_log(self.path, lambda t, j: float("nan") if t > 0.5 else 0.5)
+        result = spin_check.analyse(str(self.path))
+        self.assertIn("non-finite/unparseable spin values", result["stop"])
+        self.assertEqual(spin_check.main([str(self.path)]), 1)
 
     def test_missing_file_exit2(self):
         self.assertEqual(spin_check.main(["/nonexistent/log.csv"]), 2)
