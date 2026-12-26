@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<!-- ros2_control prep (#86): interface description only.
+     Mirrors gazebo-dynamic/plugin/DeltaControl.cc: 3 torque-limited
+     revolute motor joints (1.40 N.m cap) + capped suction (never a weld).
+     No dynamics/behaviour change; hardware interface not yet implemented. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="delta">
+  <link name="base_link"/>
+  <xacro:macro name="motor" params="name">
+    <link name="${name}_link"/>
+    <joint name="${name}" type="revolute">
+      <parent link="base_link"/><child link="${name}_link"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="-1.6" upper="1.6" effort="1.40" velocity="6.0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:motor name="motor_0"/><xacro:motor name="motor_1"/><xacro:motor name="motor_2"/>
+  <link name="effector_link"/>
+  <joint name="suction" type="fixed">
+    <parent link="base_link"/><child link="effector_link"/>
+  </joint>
+  <ros2_control name="DeltaSystem" type="system">
+    <hardware>
+      <!-- TODO(hardware stage): delta_ros2_control/DeltaHardwareInterface.
+           Prep only: gz_ros2_control sim or mock_components for bring-up. -->
+      <plugin>mock_components/GenericSystem</plugin>
+    </hardware>
+    <xacro:macro name="motor_iface" params="name">
+      <joint name="${name}">
+        <command_interface name="position"/>
+        <command_interface name="effort"><param name="min">-1.40</param><param name="max">1.40</param></command_interface>
+        <state_interface name="position"/><state_interface name="velocity"/>
+        <state_interface name="effort"/>
+      </joint>
+    </xacro:macro>
+    <xacro:motor_iface name="motor_0"/><xacro:motor_iface name="motor_1"/><xacro:motor_iface name="motor_2"/>
+    <gpio name="suction">
+      <command_interface name="enable"/>
+      <state_interface name="holding"/>
+    </gpio>
+  </ros2_control>
+</robot>
