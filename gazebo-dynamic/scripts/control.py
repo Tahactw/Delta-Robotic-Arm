@@ -392,7 +392,11 @@ class ActuatorModel:
     driver dead zone), rate limit (max joint speed the drive can
     follow), first-order lag (motor + current-loop bandwidth, time
     constant ``tau_s``), and encoder quantization of the applied
-    angle. Deterministic and pure-stdlib, so the same model can run
+    angle. Commands are the 3-joint Delta vector; non-finite or
+    wrong-dimension inputs and parameters are rejected before any
+    state changes, and quantization never pushes a step past the
+    rate limit. Deterministic and pure-stdlib, so the same model
+    can run
     in unit tests, in the Gazebo loop, and later against real
     hardware logs. Defaults are mild (a healthy servo drive); the
     point is measuring tracking degradation, not breaking control.
@@ -400,29 +404,47 @@ class ActuatorModel:
 
     def __init__(self, tau_s=0.03, rate_limit_rad_s=8.0, deadband_rad=0.001,
                  quantization_rad=0.0005, delay_s=0.01):
-        if tau_s < 0 or rate_limit_rad_s <= 0 or deadband_rad < 0 \
-                or quantization_rad < 0 or delay_s < 0:
+        # NaN slips past the range checks below, so finite first.
+        self.tau_s = _require_finite("tau_s", tau_s)
+        self.rate_limit = _require_finite("rate_limit_rad_s",
+                                          rate_limit_rad_s)
+        self.deadband = _require_finite("deadband_rad", deadband_rad)
+        self.quantization = _require_finite("quantization_rad",
+                                            quantization_rad)
+        self.delay_s = _require_finite("delay_s", delay_s)
+        if self.tau_s < 0 or self.rate_limit <= 0 or self.deadband < 0 \
+                or self.quantization < 0 or self.delay_s < 0:
             raise ValueError("actuator parameters must be non-negative "
                              "(rate limit positive)")
-        self.tau_s = float(tau_s)
-        self.rate_limit = float(rate_limit_rad_s)
-        self.deadband = float(deadband_rad)
-        self.quantization = float(quantization_rad)
-        self.delay_s = float(delay_s)
         self._applied = None      # list[float], set on first command
         self._buffer = []         # [(release_time, command list)]
         self._t = 0.0
         self._held = None         # last command past the deadband
 
+    @staticmethod
+    def _validate_q(q, name="q_cmd"):
+        """3 finite joint values, or ValueError; state untouched."""
+        try:
+            values = [float(v) for v in q]
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"{name} must be 3 finite joint values") from None
+        if len(values) != 3:
+            raise ValueError(
+                f"{name} must have 3 joint values, got {len(values)}")
+        return [_require_finite(name, v) for v in values]
+
     def reset(self, q=None):
-        self._applied = list(q) if q is not None else None
+        pose = self._validate_q(q, "q") if q is not None else None
+        self._applied = list(pose) if pose is not None else None
         self._buffer = []
         self._t = 0.0
-        self._held = list(q) if q is not None else None
+        self._held = list(pose) if pose is not None else None
 
     def step(self, q_cmd, dt):
         """Advance by ``dt`` seconds toward ``q_cmd``; return applied q."""
-        cmd = [float(v) for v in q_cmd]
+        cmd = self._validate_q(q_cmd)
+        dt = _require_finite("dt", dt)
         if dt < 0:
             raise ValueError("dt must be non-negative")
         if self._applied is None:
@@ -452,6 +474,15 @@ class ActuatorModel:
             val = cur + step
             if self.quantization:
                 val = round(val / self.quantization) * self.quantization
+                # Rounding after the rate clamp could overshoot
+                # rate_limit*dt by up to quantization/2. Step one
+                # quantum back toward cur: still on the encoder
+                # grid, and the rate limit stays a hard bound.
+                if val > cur + max_step:
+                    val -= self.quantization
+                elif val < cur - max_step:
+                    val += self.quantization
+                val = max(cur - max_step, min(cur + max_step, val))
             applied.append(val)
         self._applied = applied
         return list(applied)
