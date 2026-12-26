@@ -222,3 +222,14 @@ def test_forbidden_category_v11():
     ]
     for p in patterns:
         assert not re.search(p, low), p
+
+
+def test_forbidden_category_v12():
+    import re
+    low = _t().lower()
+    patterns = [
+        r"\b(?:marvelous|exceptional|stellar|exemplary|impeccable|faultless|pristine|conclusive|definitive|authoritative|trustworthy|dependable|credible|legit|splendid|magnificent|phenomenal|supreme|unmatched)\b",
+        r"(?:رائع|رائعة|عظيم|عظيمة|مذهل|مذهلة|استثنائي|استثنائية|متين|معتمد|معتمدة|تام|تامة|مكتمل|مكتملة|منجز|منجزة)",
+    ]
+    for p in patterns:
+        assert not re.search(p, low), p
