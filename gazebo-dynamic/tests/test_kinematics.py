@@ -103,6 +103,41 @@ def analytic_centre_angle(z: float) -> float:
     return math.atan2(b, a)
 
 
+
+def forward_kinematics(q) -> np.ndarray:
+    """Independent FK: platform centre from joint angles alone.
+
+    Each forearm constrains the centre p by |p - C_i| = L2 with
+    C_i = elbow_i - RP*u_i. Trilateration: subtract pairs of sphere
+    equations for two linear equations, then solve the quadratic
+    along their null direction; the platform is the lower-z root
+    (the mirror root sits above the elbows).
+    """
+    centres = np.array(
+        [
+            elbow_from_angle(float(q[i]), float(PHIS[i]))
+            - RP * radial_unit(float(PHIS[i]))
+            for i in range(3)
+        ]
+    )
+    rows = 2.0 * (centres[1:] - centres[0])
+    rhs = np.sum(centres[1:] ** 2, axis=1) - np.sum(centres[0] ** 2)
+    particular, *_ = np.linalg.lstsq(rows, rhs, rcond=None)
+    normal = np.cross(rows[0], rows[1])
+    normal = normal / np.linalg.norm(normal)
+    offset = particular - centres[0]
+    along = float(offset @ normal)
+    discriminant = L2**2 - float(offset @ offset) + along**2
+    if discriminant < -1e-12:
+        raise ValueError("no platform pose for these joint angles")
+    root = math.sqrt(max(discriminant, 0.0))
+    candidates = [
+        particular + (-along + root) * normal,
+        particular + (-along - root) * normal,
+    ]
+    return min(candidates, key=lambda point: point[2])
+
+
 class TestConstants(unittest.TestCase):
     def test_geometry_constants_are_sane(self) -> None:
         self.assertGreater(RB, RP)
@@ -367,6 +402,107 @@ class TestReachBoundary(unittest.TestCase):
                     L2,
                     places=9,
                 )
+
+
+
+class TestQMinBoundaryAndRoundTrip(unittest.TestCase):
+    """Issue #158: Q_MIN boundary and FK/IK round-trip at corners.
+
+    Q_MIN is scenario.py's name for JOINT_LIMIT_LOWER (-0.35 rad),
+    the SDF motor lower limit; ik() does not enforce it, so the
+    boundary is where a centre-axis target starts commanding past
+    the limit (the stacked-layer saturation scenario.py documents).
+    """
+
+    def test_q_min_boundary_on_centre_axis(self) -> None:
+        # q decreases monotonically as centre-axis z rises; bisect the
+        # analytic solution for q == Q_MIN between HOME (q ~ 0) and
+        # z=0.40 (already past Q_MIN, see TestAngleLimits).
+        lo, hi = 0.3539, 0.40
+        self.assertGreater(analytic_centre_angle(lo), JOINT_LIMIT_LOWER)
+        self.assertLess(analytic_centre_angle(hi), JOINT_LIMIT_LOWER)
+        for _ in range(80):
+            mid = (lo + hi) / 2.0
+            if analytic_centre_angle(mid) > JOINT_LIMIT_LOWER:
+                lo = mid
+            else:
+                hi = mid
+        z_star = (lo + hi) / 2.0
+        q, _elbows = ik((0.0, 0.0, z_star))
+        np.testing.assert_allclose(q, [JOINT_LIMIT_LOWER] * 3, atol=1e-7)
+        # 1 mm either side crosses the limit in the expected direction.
+        q_below, _ = ik((0.0, 0.0, z_star - 0.001))
+        q_above, _ = ik((0.0, 0.0, z_star + 0.001))
+        self.assertTrue(np.all(q_below > JOINT_LIMIT_LOWER))
+        self.assertTrue(np.all(q_above < JOINT_LIMIT_LOWER))
+        # The boundary pose itself round-trips through FK.
+        np.testing.assert_allclose(
+            forward_kinematics(q), [0.0, 0.0, z_star], atol=1e-9
+        )
+
+    def test_fk_ik_round_trip_at_workspace_corners(self) -> None:
+        # Corners of the pick volume (x +-0.15, y +-0.04, descend
+        # z=0.262 / transit z=0.36) and place volume (bins x +-0.13,
+        # y -0.18..-0.15, z 0.32..0.36) used in TestReachBoundary.
+        corners = [
+            (x, y, z)
+            for x in (-0.15, 0.15)
+            for y in (-0.04, 0.04)
+            for z in (0.262, 0.36)
+        ] + [
+            (x, y, z)
+            for x in (-0.13, 0.13)
+            for y in (-0.18, -0.15)
+            for z in (0.32, 0.36)
+        ]
+        for point in corners:
+            with self.subTest(point=point):
+                q, _elbows = ik(point)
+                np.testing.assert_allclose(
+                    forward_kinematics(q), np.asarray(point, dtype=float),
+                    atol=1e-9,
+                )
+
+    def test_unreachable_just_beyond_reach_boundary(self) -> None:
+        # Bisect the centre-axis reach boundary itself, not just far
+        # points: the reachable side stays finite, the other side
+        # raises ValueError, with no NaN angles in between.
+        def reachable(z: float) -> bool:
+            try:
+                q, _elbows = ik((0.0, 0.0, z))
+            except ValueError:
+                return False
+            return bool(np.all(np.isfinite(q)))
+
+        # Upper boundary: z=0.40 reachable, base height unreachable.
+        lo, hi = 0.40, 0.62
+        self.assertTrue(reachable(lo))
+        self.assertFalse(reachable(hi))
+        for _ in range(60):
+            mid = (lo + hi) / 2.0
+            if reachable(mid):
+                lo = mid
+            else:
+                hi = mid
+        self.assertLess(hi - lo, 1e-9)
+        self.assertTrue(reachable(lo))
+        with self.assertRaisesRegex(ValueError, "unreachable"):
+            ik((0.0, 0.0, hi))
+
+        # Lower boundary: z=0.25 reachable, z=0 unreachable.
+        lo, hi = 0.0, 0.25
+        self.assertFalse(reachable(lo))
+        self.assertTrue(reachable(hi))
+        for _ in range(60):
+            mid = (lo + hi) / 2.0
+            if reachable(mid):
+                hi = mid
+            else:
+                lo = mid
+        self.assertLess(hi - lo, 1e-9)
+        self.assertTrue(reachable(hi))
+        with self.assertRaisesRegex(ValueError, "unreachable"):
+            ik((0.0, 0.0, lo))
 
 
 if __name__ == "__main__":
