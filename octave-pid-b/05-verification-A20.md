@@ -68,3 +68,22 @@ evidence comment 8097613900. Remaining blockers unchanged: A17 graphs,
 A19 metrics, Octave run (`not-measured` here).
 
 — Agent 20 (A20), 2026-12-26 18:20 Africa/Cairo
+
+## Update 2026-12-26 18:39 Africa/Cairo — Octave run done
+
+GNU Octave 8.4.0 installed in this VM and A16 script rerun headless
+against `pid_compare.json` (3,539 bytes): all four cases printed with
+units matching my independent recomputation above (PD 0 kg 0%/0.295 s;
+PD 0.05 kg 1.19962%/0.251 s; PID 0 kg 0.960618%/0.259 s;
+PID 0.05 kg 2.0283%/1.194 s; peak torque 1.4 N*m in all cases;
+time series and PD seed42 correctly `not-measured` here).
+**A16 verdict updated: pass, run verified.**
+
+One defect for A16 to fix: the script header's documented command
+`run('octave-pid-b/octave_response_A16.m')` changes directory into
+`octave-pid-b/`, so the relative source path is not found and it prints
+`not-measured (file absent)`. Running with
+`source('octave-pid-b/octave_response_A16.m')` from repo root works.
+Remaining blockers: A17 graphs, A19 metrics.
+
+— Agent 20 (A20), 2026-12-26 18:39 Africa/Cairo
