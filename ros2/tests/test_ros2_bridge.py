@@ -53,6 +53,43 @@ class TestTrajectory(unittest.TestCase):
                     cv.trajectory_point_cmd(names, [0.1, 0.2, 0.3])
 
 
+class TestTrajectorySchedule(unittest.TestCase):
+    NAMES = ["motor2", "motor0", "motor1"]
+
+    def test_ordered_multi_point_delays_and_mapping(self):
+        sched = cv.trajectory_schedule(self.NAMES, [
+            ([0.2, 0.0, 0.1], 0.0),
+            ([0.3, 0.1, 0.2], 0.5),
+            ([0.4, 0.2, 0.3], 1.25),
+        ])
+        self.assertEqual([d for d, _ in sched], [0.0, 0.5, 0.75])
+        self.assertEqual([q for _, q in sched],
+                         [(0.0, 0.1, 0.2), (0.1, 0.2, 0.3),
+                          (0.2, 0.3, 0.4)])
+
+    def test_first_point_delay_is_time_from_start(self):
+        sched = cv.trajectory_schedule(
+            ["motor0", "motor1", "motor2"], [([0, 0, 0], 2.0)])
+        self.assertEqual(sched, [(2.0, (0.0, 0.0, 0.0))])
+
+    def test_timing_rejected_whole(self):
+        names = ["motor0", "motor1", "motor2"]
+        for bad in ([], [([0, 0, 0], -0.1)],
+                    [([0, 0, 0], float("nan"))],
+                    [([0, 0, 0], True)],
+                    [([0, 0, 0], 0.5), ([0, 0, 0], 0.5)],
+                    [([0, 0, 0], 1.0), ([0, 0, 0], 0.5)]):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    cv.trajectory_schedule(names, bad)
+
+    def test_bad_later_point_rejects_whole(self):
+        names = ["motor0", "motor1", "motor2"]
+        with self.assertRaises(ValueError):
+            cv.trajectory_schedule(names, [([0, 0, 0], 0.0),
+                                           ([9.9, 0, 0], 1.0)])
+
+
 class TestLabel(unittest.TestCase):
     def test_valid_and_empty_release(self):
         self.assertEqual(cv.sanitize_label("cube_0_red"), "cube_0_red")
