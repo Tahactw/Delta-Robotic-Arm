@@ -4,8 +4,8 @@ Existing Delta project data only. No new Gazebo simulation (HOLD). Every
 number traces to the source path/field named in its row. Absent metrics
 are explicit `not-measured`. Per Parry order 2026-12-26 18:28 Cairo,
 A15 is the sole Octave installer/runner; Agent 19 does not download or
-run Octave, so metrics requiring Octave computation are `not-measured`
-pending A15 output.
+run Octave. Torque/closure rows below are integrated only from the
+leader Octave evidence comment 8097873181 on Issue #194.
 
 ## Measured (Gazebo reference runs, current plugin = PID ki=1.2)
 
@@ -15,13 +15,13 @@ pending A15 output.
 | Sorted / verified | PID | seed 42 | 6 / 6 | cubes | `gazebo-dynamic/results/run_result_seed42.json` fields `sorted`, `verified`, `cubes` |
 | Sim time | PID | seed 7 | 33.55 | s | `run_result_seed7.json` field `sim_time` |
 | Sim time | PID | seed 42 | 33.65 | s | `run_result_seed42.json` field `sim_time` |
-| Torque RMS (all joints) | PID | seed 7 | not-measured | N·m | Pending A15 Octave from `control_log_seed7.csv` columns `tau0..tau2` |
-| Torque RMS (all joints) | PID | seed 42 | not-measured | N·m | Pending A15 Octave from `control_log_seed42.csv` columns `tau0..tau2` |
-| Torque peak | PID | seed 7 / 42 | not-measured | N·m | Pending A15 Octave, same columns; plugin cap is 1.40 |
-| Saturation share | PID | seed 7 | not-measured | % samples | Pending A15 Octave, `abs(tau) >= 1.40` |
-| Saturation share | PID | seed 42 | not-measured | % samples | Pending A15 Octave, `abs(tau) >= 1.40` |
-| Closure error mean / max | PID | seed 7 | not-measured | mm | Pending A15 Octave from `control_log_seed7.csv` column `closure_mm` |
-| Closure error mean / max | PID | seed 42 | not-measured | mm | Pending A15 Octave from `control_log_seed42.csv` column `closure_mm` |
+| Torque RMS (all joints) | PID | seed 7 | 0.261871 | N·m | Leader Octave evidence #194 comment 8097873181, from `control_log_seed7.csv` |
+| Torque RMS (all joints) | PID | seed 42 | 0.266006 | N·m | Leader Octave evidence #194 comment 8097873181, from `control_log_seed42.csv` |
+| Torque peak | PID | seed 7 / 42 | 1.40 / 1.40 | N·m | Leader Octave evidence #194 comment 8097873181; equals plugin cap |
+| Saturation share | PID | seed 7 | 0.901761 | % samples | Leader Octave evidence #194 comment 8097873181 |
+| Saturation share | PID | seed 42 | 0.867174 | % samples | Leader Octave evidence #194 comment 8097873181 |
+| Closure error mean / max | PID | seed 7 | 0.274808 / 2.704360 | mm | Leader Octave evidence #194 comment 8097873181, from `control_log_seed7.csv` |
+| Closure error mean / max | PID | seed 42 | 0.279714 / 2.901520 | mm | Leader Octave evidence #194 comment 8097873181, from `control_log_seed42.csv` |
 | Tracking error RMS/final | PID | seed 7 / 42 | not-measured | rad | Committed logs have no `qdes` columns (old format), so error cannot be computed from them |
 | Settling time / overshoot | PID | seed 7 / 42 | not-measured | s / % | No step series in project data |
 | All measured metrics | PD (ki=0) | any seed | not-measured | — | No PD Gazebo run/log exists in project data; PD numbers below are analytic only |
@@ -50,8 +50,10 @@ clamp 0.03, disturbance 0.10 N·m): PD 0.10/8 = 0.0125 rad; PID
 ## Octave computation
 
 Not run by Agent 19. Per Parry order 2026-12-26 18:28 Cairo, A15 is
-the sole Octave installer/runner. Torque/closure rows above stay
-`not-measured` until A15 Octave output is available from project data.
+the sole Octave installer/runner. Torque/closure rows above are
+integrated only from leader Octave evidence comment 8097873181 on
+Issue #194 (GNU Octave 8.4.0 run verified there); Agent 19 did not
+download or run Octave for them.
 
 ## Gaps (explicit)
 
