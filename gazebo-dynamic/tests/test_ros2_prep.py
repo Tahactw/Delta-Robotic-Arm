@@ -23,7 +23,7 @@ class TestRos2Prep(unittest.TestCase):
         cmds = {c.get("name") for c in rc.iter("command_interface")}
         assert {"position", "effort", "enable"} <= cmds, cmds
         yaml = open(os.path.join(root_dir, "config", "controllers.yaml")).read()
-        for needle in ("joint_trajectory_controller", "motor_0", "update_rate: 200"):
+        for needle in ("joint_trajectory_controller", "motor0", "update_rate: 200"):
             assert needle in yaml, needle
         launch = open(os.path.join(root_dir, "launch", "delta_control.launch.py")).read()
         assert "ros2_control_node" in launch and "spawner" in launch
