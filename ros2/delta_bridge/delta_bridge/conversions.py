@@ -86,3 +86,25 @@ def sanitize_label(text, *, allow_empty=True):
     if any(ord(c) < 32 or ord(c) == 127 or c in ",\n\r" for c in text):
         raise ValueError(f"label contains control/CSV characters: {text!r}")
     return text
+
+
+def suction_wire(engaged, cube_name=""):
+    """Single typed suction interface (#155 decision).
+
+    Decision recorded for Dash/Remy approval: the typed command is
+    boolean engage/release; the existing plugin wire behavior is
+    preserved exactly (cube name StringMsg, empty = release) until a
+    hardware actuator/sensor contract replaces sim addressing. The
+    gpio model in gazebo-dynamic/ros2 URDF is not the wire contract.
+    """
+    if not isinstance(engaged, bool):
+        raise ValueError(f"suction engaged must be bool, got {engaged!r}")
+    if not engaged:
+        return ""
+    return sanitize_label(cube_name, allow_empty=False)
+
+
+def parse_suction_wire(text):
+    """Inverse of suction_wire for the current plugin wire format."""
+    name = sanitize_label(text)
+    return (bool(name), name)

@@ -114,3 +114,20 @@ class TestUrdf(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSuctionTyping(unittest.TestCase):
+    def test_engage_release_wire(self):
+        self.assertEqual(cv.suction_wire(True, "cube_0_red"), "cube_0_red")
+        self.assertEqual(cv.suction_wire(False), "")
+        self.assertEqual(cv.suction_wire(False, "cube_0_red"), "")
+
+    def test_rejects_untyped(self):
+        for bad in [(1, "cube"), ("yes", "cube"), (True, ""), (True, "a,b")]:
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    cv.suction_wire(*bad)
+
+    def test_parse_roundtrip(self):
+        self.assertEqual(cv.parse_suction_wire("cube_1"), (True, "cube_1"))
+        self.assertEqual(cv.parse_suction_wire(""), (False, ""))

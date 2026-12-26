@@ -15,7 +15,8 @@ Invalid commands are dropped with a warning, never forwarded.
 Requires ROS2 Jazzy + Gazebo Harmonic (gz.transport13 / gz.msgs10);
 imports are deferred so conversions/tests run without either stack.
 """
-from .conversions import (sanitize_label, trajectory_point_cmd,
+from .conversions import (parse_suction_wire, sanitize_label,
+                              suction_wire, trajectory_point_cmd,
                           validate_joint_cmd)
 
 
@@ -69,7 +70,8 @@ def main(args=None):
         def on_suction(self, msg):
             try:
                 m = StringMsg()
-                m.data = sanitize_label(msg.data)
+                engaged, cube = parse_suction_wire(msg.data)
+                m.data = suction_wire(engaged, cube)
                 self.pub_suction.publish(m)
             except ValueError as e:
                 self.get_logger().warning(f"dropped suction_cmd: {e}")
