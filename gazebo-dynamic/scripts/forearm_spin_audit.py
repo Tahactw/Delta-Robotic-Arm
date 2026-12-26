@@ -157,8 +157,24 @@ def audit_world(sdf_path: Path) -> tuple[list[RodAudit], list[str]]:
             _floats(inertia.findtext(tag), 1, f"{name} inertia {tag}")[0]
             for tag in ("ixx", "iyy", "izz")
         ]
+        # Inertia principal axes are the inertial-pose frame axes, not
+        # the link axes: I_link = R diag R^T with R from inertial rpy
+        # (SDF rpy = Rz(yaw) Ry(pitch) Rx(roll)), so u^T I u uses the
+        # axis expressed in the inertial frame, R^T u. Identity rpy
+        # (pre-#82 model) reduces to the link-axis formula.
+        roll, pitch, yaw = rod.inertial_pose_rpy
+        cr, sr = math.cos(roll), math.sin(roll)
+        cp, sp = math.cos(pitch), math.sin(pitch)
+        cy, sy = math.cos(yaw), math.sin(yaw)
+        R = [
+            [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+            [-sp, cp * sr, cp * cr],
+        ]
+        u_inertial = [sum(R[k][i] * rod.axis[k] for k in range(3))
+                      for i in range(3)]
         rod.effective_axial_inertia = sum(
-            rod.axis[k] ** 2 * rod.inertia_diag[k] for k in range(3)
+            u_inertial[k] ** 2 * rod.inertia_diag[k] for k in range(3)
         )
         rod.min_principal_inertia = min(rod.inertia_diag)
         if rod.min_principal_inertia > 0:
@@ -220,11 +236,48 @@ def audit_plugin(plugin_path: Optional[Path]) -> list[str]:
     for token, label in (("5000.0*err", "closure stiffness 5000 N/m"),
                          ("4.0*(vAtt - vRod)", "closure damping 4 N*s/m")):
         notes.append(f"{label}: {'present' if token in text else 'NOT FOUND (changed?)'}")
-    if "AngularVelocity" in text or "angular" in text.lower():
+    if "-1e-5 * spin * axis" in text:
+        notes.append(
+            "axial socket-friction damping present: -1e-5*(w.u)*u per rod "
+            "(#82 fix), transverse dynamics untouched"
+        )
+    else:
+        notes.append("no axial spin damping term found: spin undamped")
+    if "spin0" in text and "spin5" in text:
+        notes.append("rod axial spin logged: spin0..spin5 columns present (#82 fix)")
+    elif "AngularVelocity" in text or "angular" in text.lower():
         notes.append("plugin references angular velocity (check rod spin logging)")
     else:
         notes.append("rod angular velocity is not logged: spin rate unmeasurable from logs")
     return notes
+
+
+def verdict_text(rods: list[RodAudit], plugin_notes: list[str]) -> str:
+    notes = " ".join(plugin_notes)
+    aligned = bool(rods) and all(r.axial_inertia_ratio < 1.1 for r in rods)
+    damped = "axial socket-friction damping present" in notes
+    logged = "spin0..spin5 columns present" in notes
+    if aligned and damped and logged:
+        return (
+            "axial spin fix applied (#82): inertia axes rod-aligned "
+            "(I_eff = min principal), axial socket damping present, "
+            "spin0..spin5 logged; physical measurement pending "
+            "(Dash seed 7/42 gate)"
+        )
+    gaps = []
+    if not damped:
+        gaps.append("no socket friction/damping")
+    if not aligned:
+        gaps.append("inertia axes not rod-aligned")
+    if not logged:
+        gaps.append("spin rate not logged")
+    return (
+        "axial spin is unconstrained and undamped (ball joint + "
+        "point-spring closure exert no axial torque), as in a real "
+        "ball-and-socket delta forearm; the rod pair constrains the "
+        "platform, so spin alone cannot slide cubes laterally. "
+        f"Fidelity gaps: {', '.join(gaps)}."
+    )
 
 
 def seed_evidence(results_dir: Path, seeds: Sequence[int] = (7, 42)) -> list[SeedEvidence]:
@@ -284,14 +337,7 @@ def render_text(rods: list[RodAudit], problems: list[str],
     if problems:
         lines.append("Topology problems (re-audit needed):")
         lines.extend(f"  {p}" for p in problems)
-    lines.append(
-        "Verdict: axial spin is unconstrained and undamped (ball joint + "
-        "point-spring closure exert no axial torque), as in a real "
-        "ball-and-socket delta forearm; the rod pair constrains the "
-        "platform, so spin alone cannot slide cubes laterally. Fidelity "
-        "gaps: no socket friction/damping, inertia axes not rod-aligned, "
-        "spin rate not logged."
-    )
+    lines.append(f"Verdict: {verdict_text(rods, plugin_notes)}")
     return "\n".join(lines)
 
 
@@ -390,8 +436,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             "problems": problems,
             "plugin_notes": plugin_notes,
             "seed_evidence": [asdict(s) for s in seeds],
-            "verdict": "axial spin unconstrained/undamped, platform constrained "
-                       "by rod pairs; spin alone cannot slide cubes laterally",
+            "verdict": verdict_text(rods, plugin_notes),
         }, indent=2))
     else:
         print(render_text(rods, problems, plugin_notes, seeds))

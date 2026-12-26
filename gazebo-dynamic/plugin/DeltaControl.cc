@@ -15,6 +15,7 @@
 #include <gz/sim/components/JointVelocity.hh>
 #include <gz/sim/components/JointForceCmd.hh>
 #include <gz/sim/components/ExternalWorldWrenchCmd.hh>
+#include <gz/sim/components/AngularVelocity.hh>
 #include <gz/sim/components/Name.hh>
 #include <gz/sim/components/ParentEntity.hh>
 #include <gz/transport/Node.hh>
@@ -65,7 +66,8 @@ class DeltaControl : public sim::System,
       std::cerr << "[DeltaControl] cannot open results/control_log.csv; "
                    "continuing without control log\n";
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
-            "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2\n";
+            "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2,"
+            "spin0,spin1,spin2,spin3,spin4,spin5\n";
   }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
@@ -224,6 +226,32 @@ class DeltaControl : public sim::System,
           w.mutable_force()->set_z(F.Z());
           math::Vector3d com = rpose.Pos() + rpose.Rot().RotateVector(*rodEndLocal_[i*2+j]*0.5);
           math::Vector3d Tr = (rodEnd - com).Cross(F);
+          // Forearm spin fix (#82): axial socket-friction damping.
+          // Closure/elbow/gravity torques are all perpendicular to the
+          // rod axis, so spin was an undamped DOF (#71 audit). Add
+          // -c*(w.u)*u about the rod axis u only; transverse dynamics
+          // untouched. c=1e-5 N.m.s/rad vs axial inertia 1e-6 kg.m2
+          // decays spin with ~0.1 s time constant, like a real socket.
+          {
+            math::Vector3d axis = rodEnd - rpose.Pos();
+            double spin = 0;
+            if (axis.Length() > 1e-9) {
+              axis = axis.Normalized();
+              auto *av = ecm.Component<sim::components::AngularVelocity>(
+                  rods_[i*2+j]);
+              if (!av) {
+                ecm.CreateComponent(rods_[i*2+j],
+                    sim::components::AngularVelocity(math::Vector3d::Zero));
+                av = ecm.Component<sim::components::AngularVelocity>(
+                    rods_[i*2+j]);
+              }
+              if (av && FiniteVec(av->Data())) {
+                spin = av->Data().Dot(axis);
+                Tr += -1e-5 * spin * axis;
+              }
+            }
+            rodSpin_[i*2+j] = spin;
+          }
           w.mutable_torque()->set_x(Tr.X()); w.mutable_torque()->set_y(Tr.Y());
           w.mutable_torque()->set_z(Tr.Z());
           auto *cmd = ecm.Component<sim::components::ExternalWorldWrenchCmd>(rods_[i*2+j]);
@@ -298,6 +326,8 @@ class DeltaControl : public sim::System,
            << "," << qdes[0] << "," << qdes[1] << "," << qdes[2]
            << "," << trackErr << "," << (saturated ? 1 : 0)
            << "," << ff[0] << "," << ff[1] << "," << ff[2]
+           << "," << rodSpin_[0] << "," << rodSpin_[1] << "," << rodSpin_[2]
+           << "," << rodSpin_[3] << "," << rodSpin_[4] << "," << rodSpin_[5]
            << "\n"; log_.flush();
     }
   }
@@ -317,6 +347,7 @@ class DeltaControl : public sim::System,
   std::array<sim::Entity,6> rods_{};
   std::array<std::optional<math::Vector3d>,6> rodEndLocal_, prevRodEnd_, prevAttach_;
   double closureErr_{0}; math::Vector3d dbgErr_;
+  std::array<double,6> rodSpin_{};  // axial spin rad/s per rod (#82)
   std::string suctionCube_;
   bool init_{false}, engaged_{false}, warnedMissing_{false};
   double suctionMass_{0.05}, suctionCap_{8.0}, suctionHalf_{0.020};
