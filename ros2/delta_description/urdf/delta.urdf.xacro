@@ -48,8 +48,9 @@
       <parent link="base_link"/><child link="upperarm${i}"/>
       <origin xyz="${Rb * cos(phi)} ${Rb * sin(phi)} ${ZB}" rpy="0 0 ${phi}"/>
       <axis xyz="0 1 0"/>
-      <!-- Provenance (#163): reachable q from ik() workspace sweep
-           [-0.83, 1.84] rad; limits add margin. PLACEHOLDER
+      <!-- Provenance (#163): reachable q from ik() workspace sweep;
+           coarse grid [-0.83, 1.84] rad, finer sweep qmax ~1.98
+           exceeds upper limit 1.9 (no margin). PLACEHOLDER
            (mechanical): no hard-stop source in repo; SDF motor
            limits are narrower (-0.35..1.45). -->
       <limit lower="-0.9" upper="1.9" effort="1.40" velocity="8.0"/>
