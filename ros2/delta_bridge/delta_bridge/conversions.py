@@ -78,3 +78,39 @@ def sanitize_label(text, *, allow_empty=True):
     if any(ord(c) < 32 or ord(c) == 127 or c in ",\n\r" for c in text):
         raise ValueError(f"label contains control/CSV characters: {text!r}")
     return text
+
+
+RATE_LIMIT_HZ = 20.0
+STALE_TIMEOUT_S = 0.25
+
+
+class RateWatchdog:
+    """Pure 20 Hz rate limit + stale-command watchdog (#150).
+
+    accept(now): True if a command may be forwarded now (at most
+    RATE_LIMIT_HZ); records the accepted time. check_stale(now): True
+    exactly once per stale episode when no command was accepted for
+    STALE_TIMEOUT_S, so the node can issue one safe-stop hold.
+    """
+
+    def __init__(self, rate_hz=RATE_LIMIT_HZ, stale_s=STALE_TIMEOUT_S):
+        self.min_interval = 1.0 / rate_hz
+        self.stale_s = stale_s
+        self.last_accepted = None
+        self.stale_reported = False
+
+    def accept(self, now):
+        if (self.last_accepted is not None
+                and now - self.last_accepted < self.min_interval):
+            return False
+        self.last_accepted = now
+        self.stale_reported = False
+        return True
+
+    def check_stale(self, now):
+        if self.last_accepted is None or self.stale_reported:
+            return False
+        if now - self.last_accepted >= self.stale_s:
+            self.stale_reported = True
+            return True
+        return False
