@@ -241,6 +241,21 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"hardcoded[^\n]{0,60}\b(identical|agrees)\b",
             r"16/20[^\n]{0,60}\bin order\b",
             r"\bresurrect\b[^\n]{0,40}16/20",
+            r"13\.0[^\n]{0,60}\b(above board|upright)\b",
+            r"13\.0[^\n]{0,60}حلال",
+            r"حلال[^\n]{0,60}13\.0",
+            r"\b(turn on|enable)\b[^\n]{0,60}(failed|withdrawn)",
+            r"(failed|withdrawn)[^\n]{0,60}\bengaged\b",
+            r"(crash|sigabrt)[^\n]{0,60}\b(repaired|trustworthy)\b",
+            r"agent 3[^\n]{0,60}\b(secured|sourced)\b[^\n]{0,40}(fresh|new) (readings|data)",
+            r"preflight[^\n]{0,40}\b(activates|powers up)\b[^\n]{0,20}gazebo",
+            r"--force[^\n]{0,40}\bnorm\b",
+            r"force mode[^\n]{0,40}prevailing practice",
+            r"plugin[^\n]{0,60}\bmachined\b",
+            r"pickplace[^\n]{0,60}\bengaged\b",
+            r"hardcoded[^\n]{0,60}\bcongruent\b",
+            r"16/20[^\n]{0,60}\babove board\b",
+            r"bring back[^\n]{0,40}16/20",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
