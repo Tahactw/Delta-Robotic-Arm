@@ -19,7 +19,7 @@
     "backlash_deadband_rad": 0.004,
     "desired_velocity_filter_tau_s": 0.03,
     "desired_accel_clamp_rad_s2": 40.0,
-    "suction": {"engage_serr_m": 0.028, "force_cap_n": 8.0, "spring_k_n_per_m": 180.0, "damping": 10.0, "cube_mass_kg": 0.05, "cube_half_size_m": 0.020},
+    "suction": {"engage_serr_m": 0.028, "force_cap_n": 8.0, "spring_k_n_per_m": 180.0, "damping": 10.0, "cube_mass_kg": 0.05, "cube_half_size_m": 0.020, "law": "documented/target: F = m*g + 180*err + 10*(v_cup - v_cube) relative damping", "law_status": "DEFECT #120/#124: merged plugin lateral k900/c30; Remy DECISION suction-law r1 Option A align plugin to 180/10 (Dash/Agent 4); alignment PR + physical gate (compile, seed 7/42) owed; do not use 900/30 for hardware"},
     "joint_angle_limits_rad": "[يُستكمل: حدود زوايا المفاصل الميكانيكية غير موثقة في الكود الحالي]",
     "joint_velocity_limit_rad_s": "[يُستكمل: حد سرعة المفصل الحقيقي؛ 8 rad/s في control.py نموذج واقعية مشغّل اختياري لا حد موثق]"
   },
@@ -30,5 +30,6 @@
     "emergency stop / watchdog / command timeout: [يُستكمل: غير موجودة في الكود الحالي، مطلوبة قبل أي هاردوير حقيقي]",
     "power, wiring, driver, motor model beyond 0.52 N·m holding + 3:1: [يُستكمل: غير موثقة]"
   ],
+  "log_columns": ["t", "q0", "q1", "q2", "tau0", "tau1", "tau2", "px", "py", "pz", "suction", "serr", "closure_mm", "phase", "qdes0", "qdes1", "qdes2", "track_err_rad", "saturated", "ff0", "ff1", "ff2", "rod_twist_max_deg", "cube_lat_mm", "engaged", "suction_force_n", "spin0", "spin1", "spin2", "spin3", "spin4", "spin5"],
   "sim_real_boundary": "ROS2/hardware layer must preserve: joint_cmd rad @20Hz, torque cap 1.40, PID gains, suction engage semantics; replace cube-name suction addressing and ground-truth feedback with real sensors before hardware use."
 }
