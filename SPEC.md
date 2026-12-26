@@ -36,3 +36,19 @@ CI is the primary technical judge: `lint`, `test`, `build`, then `gate` must all
 - Affinity routing: offer a ready issue first to the idle agent who recently worked that module; if busy, anyone may pull it.
 - Dynamic sizing: leaders record duration/review rounds in Taha-Agents metrics. Issues touching more than 4 files or repeatedly conflicting must be split smaller next round.
 - Before starting: read SPEC.md, PLAYBOOK.md and REPO_MAP.md. After merge: update REPO_MAP if structure/exports changed; add repeated rejection causes to PLAYBOOK as one-line rules.
+
+## Backpressure system (2026-12-26)
+### 1. Merge gate and control-domain mutex
+- Leaders approve only; they do not press Merge. The Merge Bot workflow is the only routine merge path.
+- Merge Bot requires green `gate`, leader approval label `leader:approved`, and for `domain:dynamics` also `physics-gate:passed` with evidence (seed 7, seed 42, spin decay, suction lateral slide) in the PR.
+- Only one `domain:dynamics` PR may merge at a time. After any dynamics merge, every other dynamics PR must rebase on latest `main` and rerun physics before merge. Merge Bot refuses stale branches.
+- Delta physics work may land first on `staging/physics`; promotion to `main` requires the same physics evidence. CI green alone never proves physics.
+### 2. Queue buffer and fallback brake
+- Leaders do not write production code except integration. Their first KPI is queue depth: keep `status:ready` at least 2x active workers per team. Below that, stop and break epics into clear tickets.
+- Dispatcher automation assigns ready tickets; leaders review architecture and prepare next work.
+- Fallback is capped at one ticket per agent and only for verification-debt reduction (physics runs, missing tests, legacy sweep). After that: `standby` + `queue:starved` alert to Remy. Idle is cheaper than noise.
+### 3. Ownership lease and legacy quarantine
+- Claiming work starts a 15-minute lease, renewed by heartbeat comment or commit. Expired lease: `blocked:human` for human approval, otherwise `handoff:reassigned` with last-state summary before another worker touches it. No silent takeover; task swap still needs Taha approval.
+- Legacy PRs stay out of the live queue. Sweep classifies `legacy:archive`, `legacy:salvage`, or `legacy:active`; only active enters queue.
+### 4. Metrics
+- Report Physics-Verified Merges, Core-to-Fallback Ratio, Queue Depth, First-Pass Yield, Rework Rate, and Blocked Agent Time. Ticket count alone is not progress.

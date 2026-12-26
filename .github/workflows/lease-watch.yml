@@ -1,0 +1,22 @@
+name: lease-watch
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  lease:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const cutoff = Date.now() - 15*60*1000;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {owner: context.repo.owner, repo: context.repo.repo, state: 'open', labels: 'status:in-progress', per_page: 100});
+            for (const i of issues) {
+              if (new Date(i.updated_at).getTime() < cutoff) {
+                await github.rest.issues.addLabels({owner: context.repo.owner, repo: context.repo.repo, issue_number: i.number, labels: ['handoff:reassigned']});
+                await github.rest.issues.createComment({owner: context.repo.owner, repo: context.repo.repo, issue_number: i.number, body: 'Lease expired (15m without heartbeat/commit). Leader: report last state; no silent takeover and no task swap without Taha approval.'});
+              }
+            }
