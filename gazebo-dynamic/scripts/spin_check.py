@@ -13,9 +13,12 @@ per rod ``spin0..spin5`` (axial angular velocity, rad/s):
   (``saturated=1`` or a ``suction`` transition), per the #109 spec;
 - ``rod_twist_max_deg`` and ``cube_lat_mm`` summaries.
 
-Documented STOP conditions (exit 1): spin columns missing from the header,
-any spin column all-zero (component never populated), or non-finite spin
-values. Exit 2: no usable input (missing file, malformed rows/time).
+Exit semantics (consistent in help, text, and JSON): exit 1 = documented
+STOP (any spin column all-zero -- component never populated -- or any
+non-finite/unparseable spin value). Exit 2 = unusable input (missing file,
+header not exactly the current 32-column header -- extra, reordered, or
+missing fields -- or no usable rows). Exit 2 takes precedence over exit 1
+when multiple files are given.
 Exit 0: measurement reported. PROPOSED thresholds from #109 (tau_fit
 0.05-0.2 s, no episode > 1 s above 1 rad/s, peak <= 20 rad/s, residual
 RMS <= 0.1 rad/s) are reported as PROPOSED flags only -- they never change
@@ -68,11 +71,13 @@ def load_log(path):
     with open(path, newline="") as fh:
         reader = csv.DictReader(fh)
         header = reader.fieldnames or []
-        missing = [c for c in REQUIRED_COLS if c not in header]
-        if missing:
-            return [], header, [f"missing required columns: {', '.join(missing)}"]
+        if header != EXPECTED_HEADER:
+            return [], header, [
+                "header mismatch: not exactly the current 32-column header "
+                f"(got {len(header)} cols: {','.join(header)})"]
         rows = []
         malformed = 0
+        spin_bad = 0
         prev_t = None
         for raw in reader:
             row = {}
@@ -84,7 +89,10 @@ def load_log(path):
                     break
                 row[col] = value
             if not ok:
-                malformed += 1
+                if any(_finite_float(raw.get(c)) is None for c in SPIN_COLS):
+                    spin_bad += 1
+                else:
+                    malformed += 1
                 continue
             if prev_t is not None and row["t"] <= prev_t:
                 malformed += 1
@@ -93,6 +101,9 @@ def load_log(path):
             rows.append(row)
     if malformed:
         problems.append(f"{malformed} malformed/non-monotonic rows skipped")
+    if spin_bad:
+        problems.append(f"STOP: {spin_bad} rows with non-finite/unparseable "
+                        "spin values")
     if len(rows) < 10:
         problems.append(f"only {len(rows)} usable rows")
     return rows, header, problems
@@ -122,12 +133,15 @@ def episodes(times, values, threshold=1.0, merge_gap=0.05):
 
 def fit_tau(times, values, start, end):
     """Log-linear tail fit from episode peak down to max(5% peak, 0.05).
-    Returns (tau, r2, n) or None if the tail is too short."""
+    Returns (tau, r2, n, tail_end_idx) or None if the tail is too short.
+    tail_end_idx is exclusive, for forcing checks over the fitted tail."""
     peak_idx = max(range(start, end), key=lambda i: abs(values[i]))
     peak = abs(values[peak_idx])
     floor = max(0.05 * peak, 0.05)
     xs, ys = [], []
+    tail_end = peak_idx
     for i in range(peak_idx, len(values)):
+        tail_end = i
         v = abs(values[i])
         if v < floor:
             break
@@ -148,7 +162,7 @@ def fit_tau(times, values, start, end):
     ss_res = sum((y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys))
     ss_tot = sum((y - my) ** 2 for y in ys)
     r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
-    return (-1.0 / slope, r2, n)
+    return (-1.0 / slope, r2, n, tail_end + 1)
 
 
 def forced_mask(rows):
@@ -171,9 +185,13 @@ def analyse(path):
               "rows": len(rows), "problems": problems, "rods": {},
               "stop": [], "tau_fit_median_s": None, "proposed_flags": [],
               "rod_twist_max_deg": {"max": None, "mean": None, "valid_rows": 0},
-              "cube_lat_mm": {"max": None, "mean": None, "valid_rows": 0}}
+              "cube_lat_mm": {"max": None, "mean": None, "valid_rows": 0},
+              "unusable": False}
+    if any(p.startswith("STOP:") for p in problems):
+        result["stop"].append("non-finite/unparseable spin values")
     if not rows:
         result["stop"].append("no usable rows")
+        result["unusable"] = True
         return result
     times = [r["t"] for r in rows]
     forced = forced_mask(rows)
@@ -194,7 +212,8 @@ def analyse(path):
         eps = []
         for s, e in episodes(times, values):
             fit = fit_tau(times, values, s, e)
-            tail_forced = any(forced[s:e])
+            tail_end = fit[3] if fit else e
+            tail_forced = any(forced[s:tail_end])
             eps.append({
                 "start_s": times[s], "end_s": times[e - 1],
                 "duration_s": times[e - 1] - times[s],
@@ -266,10 +285,10 @@ def main(argv=None):
             return 2
         result = analyse(path)
         results.append(result)
-        if result["stop"]:
-            exit_code = max(exit_code, 1)
-        if result["rows"] == 0:
+        if result["unusable"]:
             exit_code = 2
+        elif result["stop"] and exit_code == 0:
+            exit_code = 1
 
     if args.json:
         print(json.dumps(results, indent=2))
