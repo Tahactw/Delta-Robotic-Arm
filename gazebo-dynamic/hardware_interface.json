@@ -7,8 +7,8 @@
     {"name": "/delta/suction", "direction": "control_to_hardware", "type": "StringMsg", "unit": "cube name or empty=release", "rate_hz": null, "note": "sim addressing only; real hardware needs a boolean/valve signal [يُستكمل: نوع مشغّل الشفط الحقيقي]"},
     {"name": "/delta/phase", "direction": "control_to_hardware", "type": "StringMsg", "unit": "phase label", "rate_hz": null, "note": "logging/diagnostics only, not a safety signal"},
     {"name": "/model/conveyor/link/belt/track_cmd_vel", "direction": "control_to_hardware", "type": "Double", "unit": "m/s", "rate_hz": null, "note": "belt speed command, validated default 0.10 m/s"},
-    {"name": "joint_position_feedback", "direction": "hardware_to_control", "type": "3x double (q0,q1,q2)", "unit": "rad", "rate_hz": null, "note": "sim: JointPosition component; real encoder type/resolution [يُستكمل: نوع الإنكودر ودقته]"},
-    {"name": "joint_velocity_feedback", "direction": "hardware_to_control", "type": "3x double", "unit": "rad/s", "rate_hz": null, "note": "sim: JointVelocity component; real source [يُستكمل: مصدر قياس السرعة]"},
+    {"name": "/delta/joint_position", "direction": "hardware_to_control", "type": "Vector3d (q0,q1,q2)", "unit": "rad", "rate_hz": 100, "note": "measured motor joint positions published by plugin at 100 Hz sim time (#148); non-finite samples skipped; real encoder type/resolution [يُستكمل: نوع الإنكودر ودقته]"},
+    {"name": "/delta/joint_velocity", "direction": "hardware_to_control", "type": "Vector3d (qd0,qd1,qd2)", "unit": "rad/s", "rate_hz": 100, "note": "measured motor joint velocities published by plugin at 100 Hz sim time (#148); non-finite samples skipped; real source [يُستكمل: مصدر قياس السرعة]"},
     {"name": "joint_torque_cmd", "direction": "control_to_hardware", "type": "3x double (tau0,tau1,tau2)", "unit": "N·m", "rate_hz": null, "note": "sim: JointForceCmd per motor joint; real drive interface [يُستكمل: واجهة الدرايفر/المحرك]"}
   ],
   "limits": {
