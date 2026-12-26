@@ -256,6 +256,10 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"hardcoded[^\n]{0,60}\bcongruent\b",
             r"16/20[^\n]{0,60}\babove board\b",
             r"bring back[^\n]{0,40}16/20",
+            r"13\.0[^\n]{0,60}\b(stands|standing)\b",
+            r"switch[^\n]{0,40}(failed|withdrawn)[^\n]{0,40}\bon\b",
+            r"(crash|sigabrt)[^\n]{0,60}\b(reliable|reliability)\b",
+            r"force mode[^\n]{0,40}\b(customary|custom)\b",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
