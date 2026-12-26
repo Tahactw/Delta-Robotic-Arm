@@ -107,3 +107,16 @@ def test_forbidden_variants_v4():
                    "findings-handled", "findings handled",
                    "now-true-for-today", "now true for today"]:
         assert phrase not in low, phrase
+
+
+def test_forbidden_category_wise():
+    import re
+    low = _t().lower()
+    patterns = [
+        r"audit\W+(?:\w+\W+){0,3}(?:current|present)",
+        r"findings\W+(?:\w+\W+){0,3}(?:handled|complete|done|active|accepted|corrected)",
+        r"simulation\W+(?:\w+\W+){0,3}(?:proved|backs|proven|supports)",
+        r"(?:current|present)\W+(?:\w+\W+){0,3}audit",
+    ]
+    for p in patterns:
+        assert not re.search(p, low), p
