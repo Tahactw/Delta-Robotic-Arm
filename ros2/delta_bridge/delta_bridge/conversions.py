@@ -128,3 +128,16 @@ def phase_cmd(text):
     Phase labels are logged to CSV; empty is meaningless, so rejected.
     """
     return sanitize_label(text, allow_empty=False)
+BELT_MIN, BELT_MAX = -1.0, 1.0  # TrackController min/max_velocity (gen_world.py)
+BELT_GZ_TOPIC = "/model/conveyor/link/belt/track_cmd_vel"
+
+def validate_belt_cmd(value):
+    """Return belt velocity m/s in [-1, 1], or raise ValueError (#146)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"belt command must be a number, got {value!r}")
+    v = float(value)
+    if not math.isfinite(v):
+        raise ValueError(f"belt command must be finite, got {value!r}")
+    if not BELT_MIN <= v <= BELT_MAX:
+        raise ValueError(f"belt command {v} m/s outside [{BELT_MIN}, {BELT_MAX}]")
+    return v
