@@ -129,6 +129,10 @@ def robot(sc=None):
     # kd=0.55 ki=1.2). PD run: DELTA_KI=0.
     for env,tag in (("DELTA_KP","kp"),("DELTA_KD","kd"),("DELTA_KI","ki"),
                     ("DELTA_ANTISPIN","antispin"),
+                    ("DELTA_ANTISPIN_K","antispin_k"),
+                    ("DELTA_ANTISPIN_C","antispin_c"),
+                    ("DELTA_ANTISPIN_CAP","antispin_cap"),
+                    ("DELTA_SOCKET_C","socket_c"),
                     ("DELTA_SEALED_SUCTION","sealed_suction")):
         if env in os.environ:
             val=float(os.environ[env])

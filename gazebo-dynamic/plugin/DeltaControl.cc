@@ -16,7 +16,6 @@
 #include <gz/sim/components/JointForceCmd.hh>
 #include <gz/sim/components/AngularVelocity.hh>
 #include <gz/sim/components/ExternalWorldWrenchCmd.hh>
-#include <gz/sim/components/AngularVelocity.hh>
 #include <gz/sim/components/Name.hh>
 #include <gz/sim/components/ParentEntity.hh>
 #include <gz/transport/Node.hh>
@@ -79,8 +78,26 @@ class DeltaControl : public sim::System,
     };
     flagParam("antispin", antispin_);
     flagParam("sealed_suction", sealedSuction_);
+    // Antispin retune (#118): coefficients SDF-configurable so the
+    // double damping (#88 socket + #108 antispin) can be swept from
+    // measured spin-decay evidence without recompiling. c/socket_c
+    // may be exactly 0 (ablation), so they cannot use positiveParam.
+    auto nonnegParam = [&](const char *name, double &dst) {
+      if (!sdf->HasElement(name)) return;
+      double v = sdf->Get<double>(name);
+      if (std::isfinite(v) && v >= 0) dst = v;
+      else std::cerr << "[DeltaControl] ignoring invalid " << name
+                     << "=" << v << ", keeping " << dst << "\n";
+    };
+    positiveParam("antispin_k", antispinK_);
+    nonnegParam("antispin_c", antispinC_);
+    positiveParam("antispin_cap", antispinCap_);
+    nonnegParam("socket_c", socketC_);
     std::cerr << "[DeltaControl] antispin=" << antispin_
-              << " sealed_suction=" << sealedSuction_ << "\n";
+              << " sealed_suction=" << sealedSuction_
+              << " antispin_k=" << antispinK_ << " antispin_c=" << antispinC_
+              << " antispin_cap=" << antispinCap_
+              << " socket_c=" << socketC_ << "\n";
     positiveParam("suction_cap", suctionCap_);
     positiveParam("suction_half_size", suctionHalf_);
     node_.Subscribe("/delta/joint_cmd", &DeltaControl::OnCmd, this);
@@ -93,8 +110,7 @@ class DeltaControl : public sim::System,
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
             "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2,"
             "rod_twist_max_deg,cube_lat_mm,engaged,suction_force_n,"
-            "spin0,spin1,spin2,spin3,spin4,spin5
-";
+            "spin0,spin1,spin2,spin3,spin4,spin5\n";
   }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
@@ -273,8 +289,8 @@ class DeltaControl : public sim::System,
             if (auto *av = ecm.Component<
                     sim::components::WorldAngularVelocity>(rods_[i*2+j]))
               omegaAxis = av->Data().Dot(axis);
-            double tmag = std::clamp(-0.01 * twist - 0.001 * omegaAxis,
-                                     -0.02, 0.02);
+            double tmag = std::clamp(-antispinK_ * twist - antispinC_ * omegaAxis,
+                                     -antispinCap_, antispinCap_);
             antiSpin = axis * tmag;
           }
           // wrench on rod at its end, equal/opposite on platform
@@ -304,7 +320,7 @@ class DeltaControl : public sim::System,
               }
               if (av && FiniteVec(av->Data())) {
                 spin = av->Data().Dot(axis);
-                Tr += -1e-5 * spin * axis;
+                Tr += -socketC_ * spin * axis;
               }
             }
             rodSpin_[i*2+j] = spin;
@@ -353,17 +369,16 @@ class DeltaControl : public sim::System,
               ? (cpose.Pos() - *prevCube_) / dt : math::Vector3d::Zero;
           math::Vector3d velCup = prevTarget_.has_value() && dt > 0
               ? (target - *prevTarget_) / dt : math::Vector3d::Zero;
-          // Sealed suction (#80+#83): lateral stiffness up and damp
-          // motion relative to the cup, not absolute cube velocity.
-          // Force cap unchanged.
+          // Sealed suction (#83): gravity feedforward + isotropic
+          // 180 N/m spring, damping relative to the cup (not absolute
+          // cube velocity, which caused carry lag c*v/k). The #108
+          // lateral 900 N/m / 30 N.s/m stiffening is reverted: it was
+          // merged without compile/seed evidence. sealed_suction flag
+          // kept for run-script compatibility; both states now use
+          // the evidenced 180/10 form. Force cap unchanged.
+          (void)sealedSuction_;
           math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81)
-              + (sealedSuction_
-                  ? math::Vector3d(900.0 * err.X(), 900.0 * err.Y(),
-                                   180.0 * err.Z())
-                    + math::Vector3d(30.0 * (velCup.X() - vel.X()),
-                                     30.0 * (velCup.Y() - vel.Y()),
-                                     10.0 * (velCup.Z() - vel.Z()))
-                  : 180.0 * err + 10.0 * (velCup - vel));
+              + 180.0 * err + 10.0 * (velCup - vel);
           if (!FiniteVec(F)) F = math::Vector3d::Zero;
           else if (F.Length() > suctionCap_) F = F.Normalized() * suctionCap_;
           // tilt alignment torque (keep top face on cup), capped
@@ -421,6 +436,8 @@ class DeltaControl : public sim::System,
   std::array<std::optional<math::Vector3d>,6> rodEndLocal_, prevRodEnd_, prevAttach_, rodRefX_;
   double rodTwistMax_{0}, cubeLat_{-1};
   bool antispin_{true}, sealedSuction_{true};
+  double antispinK_{0.01}, antispinC_{0.00019}, antispinCap_{0.02};
+  double socketC_{1e-5};
   double closureErr_{0}; math::Vector3d dbgErr_;
   std::array<double,6> rodSpin_{};  // axial spin rad/s per rod (#82)
   std::string suctionCube_;
