@@ -59,7 +59,7 @@ def errors(text):
         errs.append(f"imports: {imports}")
     dict_keys = [[k.value for k in n.keys if isinstance(k, ast.Constant)]
                  for n in ast.walk(tree) if isinstance(n, ast.Dict)]
-    if KEYS not in dict_keys:
+    if dict_keys.count(KEYS) != 2:
         errs.append("aggregate keys/order")
     for line in text.splitlines():
         low = line.lower()
