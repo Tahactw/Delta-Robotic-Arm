@@ -1,5 +1,5 @@
 """Static contract for pickplace/LEGACY_AUDIT.md (#424). Text only."""
-import unittest
+import re, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +42,11 @@ def errors(text):
     errs += [f"bound upgraded: {l}" for l in FORBIDDEN if l in low]
     # vision row must stay legacy:active, not silently archived
     if "| Vision module + tests | `scripts/vision.py`, `tests/test_vision.py` | `legacy:archive` |" in text:
-        errs.append("vision silently reclassified")
+        errs.append("vision row archived")
+    if re.search(r"vision[^\n]{0,80}reclassified[^\n]{0,40}silently", low):
+        errs.append("vision reclassified silently")
+    if re.search(r"silently[^\n]{0,40}reclassif", low):
+        errs.append("silent reclassification claim")
     return errs
 
 
@@ -64,6 +68,8 @@ class LegacyAuditContract(unittest.TestCase):
         self.assertTrue(errors(self.text.replace(
             "`tests/test_vision.py` | `legacy:active` |",
             "`tests/test_vision.py` | `legacy:archive` |")))
+        self.assertTrue(errors(self.text +
+            "\nVision tests reclassified to legacy:archive silently.\n"))
 
 
 if __name__ == "__main__":
