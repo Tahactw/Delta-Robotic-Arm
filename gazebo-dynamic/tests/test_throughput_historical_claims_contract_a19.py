@@ -111,7 +111,8 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
                        "without launching gazebo", "not compiled",
                        "no new measured\nnumbers are claimed here",
                        "earlier `pickplace/` version of this\nwork is superseded",
-                       "past the old crash point) but verified only"):
+                       "past the old crash point) but verified only",
+                       "crash 2026-12-25 — layer-3 stacking height (fixed, unmeasured)"):
             scrubbed = scrubbed.replace(phrase, "")
         self.assertIsNone(re.search(
             r"13\.0[^\n]{0,40}\b(valid|verified|recommended|current|passed)\b",
@@ -175,6 +176,23 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"hardcoded[^\n]{0,60}\breflects\b",
             r"16/20[^\n]{0,60}\b(returns|valid)\b",
             r"\brestore\b[^\n]{0,40}16/20",
+            r"13\.0[^\n]{0,60}\b(okay|permissible|sanctioned|cleared|authorized)\b",
+            r"13\.0[^\n]{0,60}(جائزة|إجازة)",
+            r"(جائزة|إجازة)[^\n]{0,60}13\.0",
+            r"roll out[^\n]{0,60}(failed|withdrawn)",
+            r"(failed|withdrawn)[^\n]{0,60}\b(enabled|operational|in service)\b",
+            r"(crash|sigabrt)[^\n]{0,60}\b(fixed|passes|operational)\b",
+            r"agent 3[^\n]{0,60}\b(obtained|reported)\b[^\n]{0,40}(fresh|new) (data|measurements)",
+            r"(fresh|new) (data|measurements)[^\n]{0,60}agent 3",
+            r"preflight[^\n]{0,40}\b(invokes|calls|executes)\b[^\n]{0,20}gazebo",
+            r"--force[^\n]{0,40}\b(customary|habitual)\b",
+            r"force mode[^\n]{0,40}\bexpected\b",
+            r"plugin creation",
+            r"plugin[^\n]{0,60}\bgenerated\b",
+            r"pickplace[^\n]{0,60}\b(enabled|operational|in service)\b",
+            r"hardcoded[^\n]{0,60}\b(mirrors|aligns)\b",
+            r"hardcoded[^\n]{0,60}describes the code now",
+            r"16/20[^\n]{0,60}\b(usable|accepted|approved)\b",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
