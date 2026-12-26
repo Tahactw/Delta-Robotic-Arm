@@ -1,0 +1,29 @@
+{
+  "note": "ANALYTIC step 0.2 rad, disturbance 0.1 N*m, kp=8.0 kd=0.55 cap=1.4 \u2014 not Gazebo-measured",
+  "pid": {
+    "samples": 3001,
+    "error_rms_rad": 0.025005909015299425,
+    "error_mean_abs_rad": 0.013317432087002846,
+    "error_max_abs_rad": 0.2,
+    "error_final_rad": 0.008000000001317203,
+    "torque_rms_nm": 0.10887544957224479,
+    "torque_peak_nm": 1.4,
+    "torque_integral_abs_nm_s": 0.3031900000000167,
+    "saturation_percent": 0.03332222592469177,
+    "settling_time_s": null,
+    "overshoot_percent": 0.0
+  },
+  "pd": {
+    "samples": 3001,
+    "error_rms_rad": 0.02658156040152737,
+    "error_mean_abs_rad": 0.016959971676108167,
+    "error_max_abs_rad": 0.2,
+    "error_final_rad": 0.0125000000000009,
+    "torque_rms_nm": 0.1088448949738304,
+    "torque_peak_nm": 1.4,
+    "torque_integral_abs_nm_s": 0.3031000000000002,
+    "saturation_percent": 0.03332222592469177,
+    "settling_time_s": null,
+    "overshoot_percent": 0.0
+  }
+}

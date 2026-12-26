@@ -107,8 +107,10 @@ def robot(sc=None):
                  ("ball_e","0 0 0 0 0 0",sph(0.008),mat(.2,.2,.2)),
                  ("ball_a",f"{v(d)} 0 0 0",sph(0.008),mat(.2,.2,.2))]
             col=[("rod_c",f"{v(d/2)} {quat_z_to(d)}",cyl(0.0035,L2))]
-            # aluminium forearm tube ~19 g each
-            s+=link(f"rod{i}_{j}",Eo,0.019,(1.6e-4,1.6e-4,1e-6),vis,col,ipose=f"{v(d/2)} 0 0 0")
+            # aluminium forearm tube ~19 g each; inertial pose uses the
+            # rod alignment rotation so izz=1e-6 lies along the rod axis
+            # (identity rotation made effective axial inertia 47x, #71/#82)
+            s+=link(f"rod{i}_{j}",Eo,0.019,(1.6e-4,1.6e-4,1e-6),vis,col,ipose=f"{v(d/2)} {quat_z_to(d)}")
             s+=(f'<joint name="ball_e{i}_{j}" type="ball"><parent>upper{i}</parent><child>rod{i}_{j}</child>'
                 f'<pose relative_to="rod{i}_{j}">0 0 0 0 0 0</pose></joint>')
             # platform-end ball joint is a loop closure: gz physics engines

@@ -16,6 +16,7 @@
 #include <gz/sim/components/JointForceCmd.hh>
 #include <gz/sim/components/AngularVelocity.hh>
 #include <gz/sim/components/ExternalWorldWrenchCmd.hh>
+#include <gz/sim/components/AngularVelocity.hh>
 #include <gz/sim/components/Name.hh>
 #include <gz/sim/components/ParentEntity.hh>
 #include <gz/transport/Node.hh>
@@ -91,7 +92,9 @@ class DeltaControl : public sim::System,
                    "continuing without control log\n";
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
             "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2,"
-            "rod_twist_max_deg,cube_lat_mm\n";
+            "rod_twist_max_deg,cube_lat_mm,engaged,suction_force_n,"
+            "spin0,spin1,spin2,spin3,spin4,spin5
+";
   }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
@@ -280,6 +283,32 @@ class DeltaControl : public sim::System,
           w.mutable_force()->set_z(F.Z());
           math::Vector3d com = rpose.Pos() + rpose.Rot().RotateVector(*rodEndLocal_[i*2+j]*0.5);
           math::Vector3d Tr = (rodEnd - com).Cross(F) + antiSpin;
+          // Forearm spin fix (#82): axial socket-friction damping.
+          // Closure/elbow/gravity torques are all perpendicular to the
+          // rod axis, so spin was an undamped DOF (#71 audit). Add
+          // -c*(w.u)*u about the rod axis u only; transverse dynamics
+          // untouched. c=1e-5 N.m.s/rad vs axial inertia 1e-6 kg.m2
+          // decays spin with ~0.1 s time constant, like a real socket.
+          {
+            math::Vector3d axis = rodEnd - rpose.Pos();
+            double spin = 0;
+            if (axis.Length() > 1e-9) {
+              axis = axis.Normalized();
+              auto *av = ecm.Component<sim::components::AngularVelocity>(
+                  rods_[i*2+j]);
+              if (!av) {
+                ecm.CreateComponent(rods_[i*2+j],
+                    sim::components::AngularVelocity(math::Vector3d::Zero));
+                av = ecm.Component<sim::components::AngularVelocity>(
+                    rods_[i*2+j]);
+              }
+              if (av && FiniteVec(av->Data())) {
+                spin = av->Data().Dot(axis);
+                Tr += -1e-5 * spin * axis;
+              }
+            }
+            rodSpin_[i*2+j] = spin;
+          }
           w.mutable_torque()->set_x(Tr.X()); w.mutable_torque()->set_y(Tr.Y());
           w.mutable_torque()->set_z(Tr.Z());
           auto *cmd = ecm.Component<sim::components::ExternalWorldWrenchCmd>(rods_[i*2+j]);
@@ -322,18 +351,19 @@ class DeltaControl : public sim::System,
         if (engaged_) {
           math::Vector3d vel = prevCube_.has_value() && dt > 0
               ? (cpose.Pos() - *prevCube_) / dt : math::Vector3d::Zero;
-          // gravity comp for the scenario cube mass + spring-damper,
-          // force capped (8 N at the validated 50 g default)
-          // Sealed suction (#80): a sealed cup resists lateral slide
-          // far more than the soft isotropic spring; lateral k/c up,
-          // vertical unchanged, force cap unchanged.
+          math::Vector3d velCup = prevTarget_.has_value() && dt > 0
+              ? (target - *prevTarget_) / dt : math::Vector3d::Zero;
+          // Sealed suction (#80+#83): lateral stiffness up and damp
+          // motion relative to the cup, not absolute cube velocity.
+          // Force cap unchanged.
           math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81)
               + (sealedSuction_
                   ? math::Vector3d(900.0 * err.X(), 900.0 * err.Y(),
                                    180.0 * err.Z())
-                    - math::Vector3d(30.0 * vel.X(), 30.0 * vel.Y(),
-                                     10.0 * vel.Z())
-                  : 180.0 * err - 10.0 * vel);
+                    + math::Vector3d(30.0 * (velCup.X() - vel.X()),
+                                     30.0 * (velCup.Y() - vel.Y()),
+                                     10.0 * (velCup.Z() - vel.Z()))
+                  : 180.0 * err + 10.0 * (velCup - vel));
           if (!FiniteVec(F)) F = math::Vector3d::Zero;
           else if (F.Length() > suctionCap_) F = F.Normalized() * suctionCap_;
           // tilt alignment torque (keep top face on cup), capped
@@ -350,10 +380,12 @@ class DeltaControl : public sim::System,
           auto *cmd = ecm.Component<sim::components::ExternalWorldWrenchCmd>(cube);
           if (!cmd) ecm.CreateComponent(cube, sim::components::ExternalWorldWrenchCmd(w));
           else cmd->Data() = w;
-        }
-        prevCube_ = cpose.Pos();
-      }
-    } else { engaged_ = false; prevCube_.reset(); cubeLat_ = -1; }
+          suctionForce_ = F.Length();
+        } else suctionForce_ = 0;
+        prevCube_ = cpose.Pos(); prevTarget_ = target;
+      } else { suctionForce_ = 0; prevTarget_.reset(); }
+    } else { engaged_ = false; prevCube_.reset(); prevTarget_.reset();
+             suctionForce_ = 0; cubeLat_ = -1; }
     if (t - lastLog_ >= 0.01) {
       lastLog_ = t;
       log_ << t << "," << q[0] << "," << q[1] << "," << q[2] << ","
@@ -366,6 +398,9 @@ class DeltaControl : public sim::System,
            << "," << ff[0] << "," << ff[1] << "," << ff[2]
            << "," << rodTwistMax_ * 180.0 / M_PI
            << "," << (cubeLat_ < 0 ? -1 : cubeLat_ * 1000.0)
+           << "," << (engaged_ ? 1 : 0) << "," << suctionForce_
+           << "," << rodSpin_[0] << "," << rodSpin_[1] << "," << rodSpin_[2]
+           << "," << rodSpin_[3] << "," << rodSpin_[4] << "," << rodSpin_[5]
            << "\n"; log_.flush();
     }
   }
@@ -387,11 +422,13 @@ class DeltaControl : public sim::System,
   double rodTwistMax_{0}, cubeLat_{-1};
   bool antispin_{true}, sealedSuction_{true};
   double closureErr_{0}; math::Vector3d dbgErr_;
+  std::array<double,6> rodSpin_{};  // axial spin rad/s per rod (#82)
   std::string suctionCube_;
   bool init_{false}, engaged_{false}, warnedMissing_{false};
   double suctionMass_{0.05}, suctionCap_{8.0}, suctionHalf_{0.020};
   double kp_{8.0}, kd_{0.55}, ki_{1.2};  // PID-A defaults (validated)
-  std::optional<math::Vector3d> prevCube_;
+  std::optional<math::Vector3d> prevCube_, prevTarget_;
+  double suctionForce_{0};
   double lastLog_{-1};
   std::ofstream log_;
 };

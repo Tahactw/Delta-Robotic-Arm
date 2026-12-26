@@ -1,0 +1,82 @@
+# REPO_MAP.md
+
+Read with SPEC.md and PLAYBOOK.md before starting. Update after merges that change structure or exports.
+
+## Top-level areas
+- `.github/` — 3 tracked paths
+- `cad/` — 1 tracked paths
+- `gazebo-dynamic/` — 63 tracked paths
+- `models/` — 26 tracked paths
+- `pickplace/` — 40 tracked paths
+- `scripts/` — 6 tracked paths
+- `worlds/` — 1 tracked paths
+
+## Key files
+- `.github/workflows/ci.yml`
+- `.github/workflows/vision-tests.yml`
+- `README.md`
+- `SPEC.md`
+- `gazebo-dynamic/CONTROL.md`
+- `gazebo-dynamic/DOCS_AUDIT.md`
+- `gazebo-dynamic/FILE_MAP.md`
+- `gazebo-dynamic/FOREARM_SPIN_AUDIT.md`
+- `gazebo-dynamic/HARDWARE_INTERFACE.md`
+- `gazebo-dynamic/KINEMATICS_NOTES.md`
+- `gazebo-dynamic/README.md`
+- `gazebo-dynamic/ROS2.md`
+- `gazebo-dynamic/ROS2_VERIFY.md`
+- `gazebo-dynamic/RUNBOOK.md`
+- `gazebo-dynamic/SUCTION_TIGHTNESS.md`
+- `gazebo-dynamic/THROUGHPUT.md`
+- `gazebo-dynamic/VISUALS.md`
+- `gazebo-dynamic/hardware_interface.json`
+- `gazebo-dynamic/results/run_result.json`
+- `gazebo-dynamic/results/run_result_seed42.json`
+- `gazebo-dynamic/results/run_result_seed7.json`
+- `gazebo-dynamic/scripts/analyze_results.py`
+- `gazebo-dynamic/scripts/closure_report.py`
+- `gazebo-dynamic/scripts/config_check.py`
+- `gazebo-dynamic/scripts/control.py`
+- `gazebo-dynamic/scripts/forearm_spin_audit.py`
+- `gazebo-dynamic/scripts/gen_world.py`
+- `gazebo-dynamic/scripts/hw_interface_check.py`
+- `gazebo-dynamic/scripts/kinematics.py`
+- `gazebo-dynamic/scripts/log_triage.py`
+- `gazebo-dynamic/scripts/main.py`
+- `gazebo-dynamic/scripts/make_assets.py`
+- `gazebo-dynamic/scripts/metrics_report.py`
+- `gazebo-dynamic/scripts/preflight.py`
+- `gazebo-dynamic/scripts/ros2_verify.py`
+- `gazebo-dynamic/scripts/run_manifest.py`
+- `gazebo-dynamic/scripts/scenario.py`
+- `gazebo-dynamic/scripts/score_run.py`
+- `gazebo-dynamic/scripts/seed_gate.py`
+- `gazebo-dynamic/scripts/smoothness_report.py`
+- `gazebo-dynamic/scripts/suction_audit.py`
+- `gazebo-dynamic/scripts/suction_tightness.py`
+- `gazebo-dynamic/scripts/sweep.py`
+- `gazebo-dynamic/scripts/torque_report.py`
+- `gazebo-dynamic/scripts/validate_world.py`
+- `gazebo-dynamic/scripts/vision.py`
+- `gazebo-dynamic/tests/test_control.py`
+- `gazebo-dynamic/tests/test_kinematics.py`
+- `gazebo-dynamic/tests/test_scenario_sweep.py`
+- `gazebo-dynamic/tests/test_vision.py`
+- `gazebo-dynamic/tests/test_vision_metrics.py`
+- `gazebo-dynamic/tests/test_visuals.py`
+- `pickplace/ENV.md`
+- `pickplace/PRESENTATION.md`
+- `pickplace/README.md`
+- `pickplace/scripts/analyze_wobble.py`
+- `pickplace/scripts/compose_video.py`
+- `pickplace/scripts/extract_smooth_meshes.py`
+- `pickplace/scripts/gen_world.py`
+- `pickplace/scripts/main.py`
+- `pickplace/scripts/robot.py`
+- `pickplace/scripts/vision.py`
+- `pickplace/tests/test_vision.py`
+- `scripts/delta_kinematics.py`
+- `scripts/drive.py`
+- `scripts/extract_step_meshes.py`
+- `scripts/generate_model.py`
+- `scripts/run_inprocess.py`

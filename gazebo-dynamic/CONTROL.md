@@ -100,3 +100,19 @@ encoder quantization. Off by default, so validated seed 7/42 runs
 are unchanged; enable it to measure tracking degradation against a
 non-ideal actuator, and check `control_realism` in
 `results/run_result.json` to see which mode a run used.
+
+## PID vs PD metrics (#84)
+
+`scripts/pid_pd_metrics.py` compares the compiled controller
+(kp=8.0, kd=0.55, ki=1.2, cap 1.40 N*m, integral clamp +/-0.03)
+against PD (ki=0), same scenario: error RMS/mean/max, settling,
+overshoot, torque RMS/peak/integral, saturation %, SVG plots.
+Default mode is an ANALYTIC single-joint step (results in
+`results/pid_pd/`, labelled not Gazebo-measured): with a 0.10 N*m
+constant disturbance neither settles inside 2% of a 0.2 rad step;
+PID final error 0.008 rad vs PD 0.0125 rad (= disturbance/kp),
+because integral authority is capped at ki*0.03 = 0.036 N*m.
+Measured path: run seed 7 with current plugin, save the log, rebuild
+with ki=0, rerun the identical seed, then
+`pid_pd_metrics.py --pid-log ... --pd-log ...`. Tooling only; no
+controller defaults changed.

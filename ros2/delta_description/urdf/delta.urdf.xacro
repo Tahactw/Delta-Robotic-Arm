@@ -1,0 +1,105 @@
+<?xml version="1.0"?>
+<!-- Delta robot URDF + ros2_control interface (issue #85).
+     Geometry/constants mirror gazebo-dynamic/scripts/kinematics.py and
+     plugin/DeltaControl.cc exactly: Rb=0.07465 Rp=0.0347 L1=0.1299
+     L2=0.3157 ZB=0.62, phis 90/210/330 deg, q=0 upper arm horizontal
+     radial, positive q elbow down, torque cap 1.40 N.m.
+     Honest scope: URDF is a tree, a Delta loop closure is not. This
+     file is the kinematic/visual model + ros2_control joint interface;
+     the six rod ball joints stay enforced by the SDF world + plugin
+     spring-damper closure, and platform is TF-fixed at its nominal
+     pose. Sim-to-real: only the hardware plugin below swaps
+     (gz_ros2_control/GazeboSimSystem in Gazebo Harmonic vs the real
+     motor hardware_interface); controllers.yaml is shared unchanged. -->
+<robot name="delta" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="sim" default="true"/>
+  <xacro:arg name="hardware_plugin" default="mock_components/GenericSystem"/>
+  <xacro:property name="Rb" value="0.07465"/>
+  <xacro:property name="Rp" value="0.0347"/>
+  <xacro:property name="L1" value="0.1299"/>
+  <xacro:property name="L2" value="0.3157"/>
+  <xacro:property name="ZB" value="0.62"/>
+
+  <link name="base_link">
+    <visual><origin xyz="0 0 ${ZB + 0.02}"/>
+      <geometry><cylinder radius="${Rb + 0.02}" length="0.04"/></geometry>
+    </visual>
+    <inertial><mass value="0.5"/>
+      <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.002"/>
+    </inertial>
+  </link>
+
+  <xacro:macro name="arm" params="i phi">
+    <link name="upperarm${i}">
+      <visual><origin xyz="${L1 / 2} 0 0" rpy="0 1.5707963 0"/>
+        <geometry><cylinder radius="0.008" length="${L1}"/></geometry>
+      </visual>
+      <collision><origin xyz="${L1 / 2} 0 0" rpy="0 1.5707963 0"/>
+        <geometry><cylinder radius="0.008" length="${L1}"/></geometry>
+      </collision>
+      <!-- gen_world/plugin dynamic model: 0.112 kg, COM at L1/2 -->
+      <inertial><origin xyz="${L1 / 2} 0 0"/><mass value="0.112"/>
+        <inertia ixx="0.0008" ixy="0" ixz="0" iyy="0.0008" iyz="0" izz="0.0001"/>
+      </inertial>
+    </link>
+    <!-- pivot at Rb radial, height ZB; local x radial, axis +y
+         tangential so positive q lowers the elbow, as in ik() -->
+    <joint name="motor${i}" type="revolute">
+      <parent link="base_link"/><child link="upperarm${i}"/>
+      <origin xyz="${Rb * cos(phi)} ${Rb * sin(phi)} ${ZB}" rpy="0 0 ${phi}"/>
+      <axis xyz="0 1 0"/>
+      <!-- reachable q from ik() workspace sweep: [-0.83, 1.84] rad -->
+      <limit lower="-0.9" upper="1.9" effort="1.40" velocity="8.0"/>
+      <dynamics damping="0.01" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:arm i="0" phi="1.5707963"/>
+  <xacro:arm i="1" phi="3.6651914"/>
+  <xacro:arm i="2" phi="5.7595865"/>
+
+  <link name="platform">
+    <visual><geometry><cylinder radius="${Rp}" length="0.012"/></geometry></visual>
+    <inertial><mass value="0.055"/>
+      <inertia ixx="0.00005" ixy="0" ixz="0" iyy="0.00005" iyz="0" izz="0.0001"/>
+    </inertial>
+  </link>
+  <!-- nominal pose only (plugin attach height 0.3539); real platform
+       pose comes from loop closure in the SDF/plugin, not this tree -->
+  <joint name="platform_fixed" type="fixed">
+    <parent link="base_link"/><child link="platform"/>
+    <origin xyz="0 0 0.3539"/>
+  </joint>
+  <link name="suction_cup">
+    <visual><geometry><cylinder radius="0.016" length="0.038"/></geometry></visual>
+    <inertial><mass value="0.01"/>
+      <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
+    </inertial>
+  </link>
+  <joint name="cup_fixed" type="fixed">
+    <parent link="platform"/><child link="suction_cup"/>
+    <origin xyz="0 0 -0.025"/>
+  </joint>
+
+  <ros2_control name="DeltaSystem" type="system">
+    <hardware>
+      <xacro:if value="$(arg sim)">
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </xacro:if>
+      <xacro:unless value="$(arg sim)">
+        <plugin>$(arg hardware_plugin)</plugin>
+      </xacro:unless>
+    </hardware>
+    <joint name="motor0">
+      <command_interface name="position"/>
+      <state_interface name="position"/><state_interface name="velocity"/>
+    </joint>
+    <joint name="motor1">
+      <command_interface name="position"/>
+      <state_interface name="position"/><state_interface name="velocity"/>
+    </joint>
+    <joint name="motor2">
+      <command_interface name="position"/>
+      <state_interface name="position"/><state_interface name="velocity"/>
+    </joint>
+  </ros2_control>
+</robot>
