@@ -9,9 +9,17 @@ would poison the integrator.
 import math
 
 JOINT_NAMES = ("motor0", "motor1", "motor2")
-# Reachable q range measured from scripts/kinematics.py ik() over the
-# workspace box x,y in [-0.12, 0.12], z in [0.20, 0.40]:
-# min -0.83 rad, max 1.84 rad. Limits keep a small margin outside it.
+# Provenance (#163): reachable q range measured from
+# gazebo-dynamic/scripts/kinematics.py ik() over the workspace box
+# x,y in [-0.12, 0.12], z in [0.20, 0.40]: stated min -0.83 rad,
+# max 1.84 rad. Correction 2026-12-26: that max is a coarse-grid
+# (0.02 m) result (-0.827..1.841); finer sweeps of the same box reach
+# qmax 1.982 (0.01 m) / 1.983 (0.005 m), qmin -0.828 -- so Q_MAX=1.9
+# does NOT keep a margin outside the reachable range; it cuts into it.
+# Values unchanged pending leader decision. PLACEHOLDER (mechanical): no hard-stop/datasheet source for
+# [-0.9, 1.9] exists in repo; these are kinematic-workspace limits, not
+# mechanical limits. Note SDF motor joints are narrower (-0.35..1.45,
+# gen_world.py) -- bridge accepts commands the SDF joint cannot reach.
 Q_MIN, Q_MAX = -0.9, 1.9
 TORQUE_CAP_NM = 1.40  # plugin hard cap; URDF effort limit mirrors it
 MAX_NAME_LEN = 64
