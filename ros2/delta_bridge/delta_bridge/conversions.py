@@ -61,6 +61,38 @@ def trajectory_point_cmd(joint_names, positions):
     return validate_joint_cmd([by_name[n] for n in JOINT_NAMES])
 
 
+def trajectory_schedule(joint_names, points):
+    """Validate a whole JointTrajectory -> [(delay_s, (q0,q1,q2)), ...].
+
+    points: iterable of (positions, time_from_start_s). Every point is
+    validated before any is returned, so a bad point rejects the whole
+    trajectory rather than half-applying it to the arm (#161). Times
+    must be finite, >= 0 and strictly increasing; the returned delay
+    is relative to the previous point (first delay = its
+    time_from_start), ready for ordered timer execution.
+    """
+    pts = list(points)
+    if not pts:
+        raise ValueError("trajectory needs at least one point")
+    schedule = []
+    prev_t = None
+    for i, (positions, t) in enumerate(pts):
+        if isinstance(t, bool) or not isinstance(t, (int, float)):
+            raise ValueError(f"point {i} time_from_start must be a "
+                             f"number, got {t!r}")
+        t = float(t)
+        if not math.isfinite(t) or t < 0:
+            raise ValueError(f"point {i} time_from_start {t} must be "
+                             f"finite and >= 0")
+        if prev_t is not None and t <= prev_t:
+            raise ValueError(f"point {i} time_from_start {t} not "
+                             f"strictly after previous {prev_t}")
+        q = trajectory_point_cmd(joint_names, positions)
+        schedule.append((t if prev_t is None else t - prev_t, q))
+        prev_t = t
+    return schedule
+
+
 def sanitize_label(text, *, allow_empty=True):
     """Validate a suction cube name / phase label for the gz StringMsg.
 
