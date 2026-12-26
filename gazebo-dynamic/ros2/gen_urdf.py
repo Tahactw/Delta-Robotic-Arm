@@ -5,6 +5,7 @@ the closed-loop forearms stay in the Gazebo plugin (URDF trees cannot
 express the parallelogram loop), so rods/platform are visual+inertial
 links on fixed joints at home pose, documented in ros2/README.md.
 Run: python3 ros2/gen_urdf.py  (writes ros2/urdf/delta_robot.urdf)
+Check: python3 ros2/gen_urdf.py --check  (drift gate, #216; no write)
 """
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -21,7 +22,7 @@ def cyl(r, l, rgba):
             f'length="{l}"/></geometry><material name="m">'
             f'<color rgba="{rgba}"/></material></visual>\n')
 
-def main():
+def render():
     out = ['<?xml version="1.0"?>\n<robot name="delta_robot">\n']
     out.append(link("base_link", 5.0, 0.05, cyl(0.105, 0.024, "0.95 0.75 0.05 1")))
     for i, phi in enumerate(PHIS):
@@ -61,10 +62,31 @@ def main():
                    '      <state_interface name="effort"/>\n'
                    '    </joint>\n')
     out.append('  </ros2_control>\n</robot>\n')
-    path = os.path.join(os.path.dirname(__file__), "urdf", "delta_robot.urdf")
+    return "".join(out)
+
+def urdf_path():
+    return os.path.join(os.path.dirname(__file__), "urdf", "delta_robot.urdf")
+
+def check(path=None):
+    """True iff committed URDF equals render() (#216 drift gate)."""
+    path = path or urdf_path()
+    try:
+        with open(path) as f:
+            return f.read() == render()
+    except OSError:
+        return False
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if "--check" in argv:
+        ok = check()
+        print("gen_urdf --check:", "OK" if ok else "DRIFT vs committed delta_robot.urdf")
+        return 0 if ok else 1
+    path = urdf_path()
     with open(path, "w") as f:
-        f.write("".join(out))
+        f.write(render())
     print("wrote", path)
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

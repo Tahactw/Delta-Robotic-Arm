@@ -5,15 +5,21 @@
      No dynamics/behaviour change; hardware interface not yet implemented. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="delta">
   <link name="base_link"/>
-  <xacro:macro name="motor" params="name">
+  <!-- Limits/axes aligned with SDF (gen_world.py motor joints, #151):
+       lower -0.35, upper 1.45, effort 1.40, velocity 10.47;
+       axis tangential t=(-sin phi, cos phi, 0), PHIS 90/210/330 deg. -->
+  <xacro:macro name="motor" params="name axis">
     <link name="${name}_link"/>
     <joint name="${name}" type="revolute">
       <parent link="base_link"/><child link="${name}_link"/>
-      <axis xyz="1 0 0"/>
-      <limit lower="-1.6" upper="1.6" effort="1.40" velocity="6.0"/>
+      <axis xyz="${axis}"/>
+      <limit lower="-0.35" upper="1.45" effort="1.40" velocity="10.47"/>
+      <dynamics damping="0.02" friction="0.011"/>
     </joint>
   </xacro:macro>
-  <xacro:motor name="motor_0"/><xacro:motor name="motor_1"/><xacro:motor name="motor_2"/>
+  <xacro:motor name="motor_0" axis="-1 0 0"/>
+  <xacro:motor name="motor_1" axis="0.5 -0.866025 0"/>
+  <xacro:motor name="motor_2" axis="0.5 0.866025 0"/>
   <link name="effector_link"/>
   <joint name="suction" type="fixed">
     <parent link="base_link"/><child link="effector_link"/>
