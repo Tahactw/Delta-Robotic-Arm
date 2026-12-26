@@ -65,3 +65,18 @@ def test_forbidden_variants_broad():
                    "audit current", "corrections done", "all corrected",
                    "now fixed", "has been fixed", "were applied"]:
         assert phrase not in low, phrase
+
+
+def test_forbidden_variants_more():
+    low = _t().lower()
+    for phrase in ["resolved", "in-place", "in place", "reflects today",
+                   "reflects-today", "sim was verified", "sim-was-verified",
+                   "implemented", "up-to-date", "up to date",
+                   "simulation was verified"]:
+        assert phrase not in low, phrase
+
+
+def test_limits_cubes():
+    t = _t()
+    assert "CUBES" in t
+    assert "فحص نصي فقط لثلاثة ملفات" in t  # text-only, three files
