@@ -332,3 +332,17 @@ def test_forbidden_category_v19():
     ]
     for p in patterns:
         assert not re.search(p, low), p
+
+
+def test_forbidden_category_v20():
+    import re
+    low = _t().lower()
+    adj = r"(?:ممتع|ممتعة|حسن|حسنة|طيب|طيبة|مليح|مليحة|جذاب|جذابة)"
+    subj = r"(?:التدقيق|الفحص|المستند|النتائج|المقترحات|التصحيحات|كل شيء)"
+    patterns = [
+        r"\b(?:delightful|pleasant|graceful|handsome|attractive|appealing|pleasing|satisfying|rewarding|beautiful|stunning|admirable|commendable|praiseworthy)\b",
+        subj + r" (?:\S+ )?" + adj,
+        adj + r" (?:\S+ )?" + subj,
+    ]
+    for p in patterns:
+        assert not re.search(p, low), p
