@@ -90,17 +90,21 @@ class TestForearmSpinAuditDocContract(unittest.TestCase):
         # Sentence-level any-order co-occurrence (variant-insensitive).
         for sentence in re.split(r"[.\n]", scrubbed):
             words = set(re.findall(r"[a-z-]+", sentence))
-            if {"gate", "approved"} <= words and any(
-                    w.startswith("threshold") for w in words):
-                self.fail(f"gate/thresholds/approved upgrade: {sentence!r}")
-            if "residual" in words and words & {"met", "achieved"} \
+            if any(w.startswith("threshold") for w in words) \
+                    and words & {"gate", "gates", "passed", "approved"} \
+                    and not words & {"not", "proposed", "pending"}:
+                self.fail(f"threshold gate upgrade: {sentence!r}")
+            if "residual" in words and words & {"met", "achieved", "satisfied"} \
                     and "not" not in words:
                 self.fail(f"residual-met upgrade: {sentence!r}")
             if "simulation" in words and words & {"rerun", "reran"} \
                     and not words & {"no", "not", "never"}:
                 self.fail(f"simulation-rerun upgrade: {sentence!r}")
-            if "pre-fix" in words and "current" in words and "model" in words:
+            if "pre-fix" in words and "current" in words:
                 self.fail(f"pre-fix=current upgrade: {sentence!r}")
+            if "spin" in words and words & {"causes", "caused", "cause"} \
+                    and words & {"sliding", "lateral"}:
+                self.fail(f"spin-causes-sliding upgrade: {sentence!r}")
 
 if __name__ == "__main__":
     unittest.main()
