@@ -88,7 +88,9 @@ rather than edited in this PR:
 
 ## Fix applied (#82, Agent 1)
 
-All three fidelity gaps closed:
+Fix applied for all three fidelity gaps; physical measurement
+pending (Dash's seed 7/42 gate) — a merged audit is not a
+physical fix:
 
 - `gen_world.py` rod inertial pose now uses the rod alignment
   rotation (`quat_z_to(d)`), and `worlds/pickplace.sdf` regenerated
