@@ -171,3 +171,15 @@ def test_forbidden_category_v7():
     ]
     for p in patterns:
         assert not re.search(p, low), p
+
+
+def test_forbidden_category_v8():
+    import re
+    low = _t().lower()
+    patterns = [
+        r"\bright\b",
+        r"(?:حديث|صحيح|صحيحة|الحل|المشاكل|المشكلات)\W+(?:\S+\W+){0,3}(?:الفحص|التدقيق|المستند|النتائج|كل شيء)",
+        r"(?:الفحص|التدقيق|المستند|النتائج|كل شيء)\W+(?:\S+\W+){0,3}(?:حديث|صحيح|صحيحة|الحل|تم حلها|محلولة)",
+    ]
+    for p in patterns:
+        assert not re.search(p, low), p
