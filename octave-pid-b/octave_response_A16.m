@@ -1,12 +1,18 @@
 % octave_response_A16.m -- GNU Octave reproducibility (Delta Issue #186)
-% Run (headless, from repo root): octave --no-gui --eval "run('octave-pid-b/octave_response_A16.m')"
+% Run (headless, from repo root): octave --no-gui octave-pid-b/octave_response_A16.m
 % Sources (existing project data only, no new simulation):
 %   gazebo-dynamic/results/pid_compare.json  (PID-A bench, Delta #73)
 %   gazebo-dynamic/PID.md                    (documented tuning/metrics)
 % Absent series are reported as not-measured, never fabricated.
 % Agent 16, 2026-12-26 EET (Cairo)
 
-src = 'gazebo-dynamic/results/pid_compare.json';
+script_dir = fileparts(mfilename('fullpath'));
+candidates = {fullfile(script_dir,'..','gazebo-dynamic','results','pid_compare.json'), 'gazebo-dynamic/results/pid_compare.json'};
+src = '';
+for k = 1:numel(candidates)
+  if exist(candidates{k}, 'file'), src = candidates{k}; break; end
+end
+if isempty(src), src = candidates{1}; end
 if ~exist(src, 'file')
   printf('source: %s\nstatus: not-measured (file absent)\n', src);
   return;
