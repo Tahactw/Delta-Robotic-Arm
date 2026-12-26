@@ -125,6 +125,23 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"\b(measured|passed|verified)\b[^\n]{0,60}(crash|sigabrt)",
             r"new measured numbers[^\n]{0,60}(produced|claimed|agent 3)",
             r"(produced|claimed)[^\n]{0,60}new measured numbers",
+            r"\buse\b[^\n]{0,40}13\.0",
+            r"13\.0[^\n]{0,60}\b(restored|reinstated)\b",
+            r"(استخدام|استخدم|صالحة)[^\n]{0,60}13\.0",
+            r"13\.0[^\n]{0,60}(استخدام|استخدم|صالحة)",
+            r"\b(deploy|approved)\b[^\n]{0,60}(failed|withdrawn)",
+            r"(failed|withdrawn)[^\n]{0,60}\b(deploy|approved)\b",
+            r"(crash|sigabrt)[^\n]{0,60}\b(succeeded|confirmed)\b",
+            r"\b(succeeded|confirmed)\b[^\n]{0,60}(crash|sigabrt)",
+            r"(fresh|new) measured numbers[^\n]{0,60}(came|produced|claimed|agent 3)",
+            r"agent 3[^\n]{0,60}(produced|came|claimed)[^\n]{0,40}measured numbers",
+            r"preflight[^\n]{0,40}\b(starts|launches|runs)\b[^\n]{0,20}gazebo",
+            r"--force[^\n]{0,40}\b(standard|default|normal)\b",
+            r"controller counters[^\n]{0,60}\b(score|scoring|determine|determines)\b",
+            r"plugin[^\n]{0,60}\b(built|compiled)\b",
+            r"pickplace[^\n]{0,60}\b(live|current|canonical)\b",
+            r"hardcoded[^\n]{0,60}(today's code|current)",
+            r"16/20[^\n]{0,60}\b(reinstated|restored)\b",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
