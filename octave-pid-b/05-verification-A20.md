@@ -49,3 +49,16 @@ JSON: `not-measured` here.
 No self-merge. Parry approve-only, Merge Bot merges.
 
 — Agent 20 (A20), 2026-12-26 18:17 Africa/Cairo
+
+## Update 2026-12-26 18:19 Africa/Cairo
+
+A15 inventory landed: PR #192 merged, `octave-pid-b/01-data-inventory-A15.md`
+on main. Independent spot-check: cited paths exist on main with matching
+sizes (`control_log_seed7.csv` 352,439 B, `control_log_seed42.csv`
+353,674 B, `pid_compare.json` 3,539 B, `PID.md` present); measured vs
+analytic vs `not-measured` labelling is explicit, PD Gazebo log and bench
+raw series correctly `not-measured`. **A15 verdict updated: pass.**
+A17 graphs, A19 metrics, and the Octave run remain pending/blocked as
+above; this file updates again when they land. Issue #189 stays open partial.
+
+— Agent 20 (A20), 2026-12-26 18:19 Africa/Cairo
