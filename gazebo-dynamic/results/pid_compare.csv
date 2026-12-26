@@ -1,0 +1,5 @@
+case,overshoot_pct,settling_s,ss_error_mrad,rms_error_mrad,peak_torque_nm,rms_torque_nm,saturation_pct
+PD_payload0.0,0.0000,0.2950,0.0000,22.4591,1.4000,0.1336,0.0333
+PD_payload0.05,1.1996,0.2510,-2.3992,22.3790,1.4000,0.1526,0.0333
+PID_payload0.0,0.9606,0.2590,-1.5431,22.4057,1.4000,0.1337,0.0333
+PID_payload0.05,2.0283,1.1940,-3.1812,22.4455,1.4000,0.1529,0.0333

@@ -1,0 +1,19 @@
+# ros_gz_bridge topics (ROS2-prep r1, #80). Existing gz-transport
+# seams from the plugin/main.py map 1:1; no topic renames in sim.
+# joint_cmd: main.py -> plugin (Vector3d qdes). suction/phase are
+# StringMsg control channels kept gz-side until a ROS2 node owns them.
+- ros_topic_name: "/delta/joint_cmd"
+  gz_topic_name: "/delta/joint_cmd"
+  ros_type_name: "geometry_msgs/msg/Vector3"
+  gz_type_name: "gz.msgs.Vector3d"
+  direction: ROS_TO_GZ
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+- ros_topic_name: "/delta/camera/image"
+  gz_topic_name: "/camera"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS

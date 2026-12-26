@@ -1,0 +1,124 @@
+{
+  "gains": {
+    "kp": 8.0,
+    "kd": 0.55,
+    "ki_pid": 1.2,
+    "ki_pd": 0.0,
+    "cap_nm": 1.4
+  },
+  "bench_step": {
+    "PD_payload0.0": {
+      "ki": 0.0,
+      "payload_kg": 0.0,
+      "overshoot_pct": 0.0,
+      "settling_s": 0.295,
+      "ss_error_mrad": 2.6245715351535085e-05,
+      "rms_error_mrad": 22.459066673310392,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.13356982496248368,
+      "saturation_pct": 0.03332222592469421
+    },
+    "PD_payload0.05": {
+      "ki": 0.0,
+      "payload_kg": 0.05,
+      "overshoot_pct": 1.1996184911356733,
+      "settling_s": 0.251,
+      "ss_error_mrad": -2.399217615519658,
+      "rms_error_mrad": 22.378969787685214,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15257698021988425,
+      "saturation_pct": 0.03332222592469421
+    },
+    "PID_payload0.0": {
+      "ki": 1.2,
+      "payload_kg": 0.0,
+      "overshoot_pct": 0.9606184420926922,
+      "settling_s": 0.259,
+      "ss_error_mrad": -1.5431235821652953,
+      "rms_error_mrad": 22.40574047965848,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.13366253803850187,
+      "saturation_pct": 0.03332222592469421
+    },
+    "PID_payload0.05": {
+      "ki": 1.2,
+      "payload_kg": 0.05,
+      "overshoot_pct": 2.028304507040418,
+      "settling_s": 1.194,
+      "ss_error_mrad": -3.1812280918245843,
+      "rms_error_mrad": 22.4454919137284,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15294369158088778,
+      "saturation_pct": 0.03332222592469421
+    }
+  },
+  "ki_sweep_payload": [
+    {
+      "ki": 0.0,
+      "payload_kg": 0.05,
+      "overshoot_pct": 1.1996184911356733,
+      "settling_s": 0.251,
+      "ss_error_mrad": -2.399217615519658,
+      "rms_error_mrad": 22.378969787685214,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15257698021988425,
+      "saturation_pct": 0.03332222592469421
+    },
+    {
+      "ki": 0.3,
+      "payload_kg": 0.05,
+      "overshoot_pct": 1.4107572177926575,
+      "settling_s": 0.245,
+      "ss_error_mrad": -2.693155011325796,
+      "rms_error_mrad": 22.393727748363524,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15263183970250588,
+      "saturation_pct": 0.03332222592469421
+    },
+    {
+      "ki": 0.6,
+      "payload_kg": 0.05,
+      "overshoot_pct": 1.6214304382575484,
+      "settling_s": 0.24,
+      "ss_error_mrad": -2.9157212069766394,
+      "rms_error_mrad": 22.410453314664373,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15271386080953694,
+      "saturation_pct": 0.03332222592469421
+    },
+    {
+      "ki": 1.2,
+      "payload_kg": 0.05,
+      "overshoot_pct": 2.028304507040418,
+      "settling_s": 1.194,
+      "ss_error_mrad": -3.1812280918245843,
+      "rms_error_mrad": 22.4454919137284,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15294369158088778,
+      "saturation_pct": 0.03332222592469421
+    },
+    {
+      "ki": 2.4,
+      "payload_kg": 0.05,
+      "overshoot_pct": 2.7954056851379194,
+      "settling_s": 2.043,
+      "ss_error_mrad": -3.193015820053438,
+      "rms_error_mrad": 22.506891746038963,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15357648205990818,
+      "saturation_pct": 0.03332222592469421
+    },
+    {
+      "ki": 4.8,
+      "payload_kg": 0.05,
+      "overshoot_pct": 4.209787468878762,
+      "settling_s": 1.9120000000000001,
+      "ss_error_mrad": -2.246124738606951,
+      "rms_error_mrad": 22.576483462331502,
+      "peak_torque_nm": 1.4,
+      "rms_torque_nm": 0.15503451597511933,
+      "saturation_pct": 0.03332222592469421
+    }
+  ],
+  "gazebo": {}
+}

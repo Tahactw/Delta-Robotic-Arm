@@ -1,0 +1,117 @@
+<?xml version="1.0"?>
+<robot name="delta_robot">
+  <link name="base_link">
+    <inertial><mass value="5.0"/><inertia ixx="0.05" ixy="0" ixz="0" iyy="0.05" iyz="0" izz="0.05"/></inertial>
+    <visual><geometry><cylinder radius="0.105" length="0.024"/></geometry><material name="m"><color rgba="0.95 0.75 0.05 1"/></material></visual>
+  </link>
+  <link name="upper0">
+    <inertial><mass value="0.112"/><inertia ixx="0.0008" ixy="0" ixz="0" iyy="0.0008" iyz="0" izz="0.0008"/></inertial>
+    <visual><geometry><cylinder radius="0.009" length="0.1299"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="motor0" type="revolute">
+    <parent link="base_link"/><child link="upper0"/>
+    <origin xyz="0.00000 0.07465 0.62" rpy="0 0 0"/>
+    <axis xyz="-1.00000 0.00000 0"/>
+    <limit lower="-0.35" upper="1.45" effort="1.40" velocity="10.47"/>
+    <dynamics damping="0.02" friction="0.011"/>
+  </joint>
+  <link name="rod0_0">
+    <inertial><mass value="0.019"/><inertia ixx="0.00016" ixy="0" ixz="0" iyy="0.00016" iyz="0" izz="0.00016"/></inertial>
+    <visual><geometry><cylinder radius="0.0035" length="0.3157"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="rod0_0_fixed" type="fixed">
+    <parent link="upper0"/><child link="rod0_0"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="rod0_1">
+    <inertial><mass value="0.019"/><inertia ixx="0.00016" ixy="0" ixz="0" iyy="0.00016" iyz="0" izz="0.00016"/></inertial>
+    <visual><geometry><cylinder radius="0.0035" length="0.3157"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="rod0_1_fixed" type="fixed">
+    <parent link="upper0"/><child link="rod0_1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="upper1">
+    <inertial><mass value="0.112"/><inertia ixx="0.0008" ixy="0" ixz="0" iyy="0.0008" iyz="0" izz="0.0008"/></inertial>
+    <visual><geometry><cylinder radius="0.009" length="0.1299"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="motor1" type="revolute">
+    <parent link="base_link"/><child link="upper1"/>
+    <origin xyz="-0.06465 -0.03733 0.62" rpy="0 0 0"/>
+    <axis xyz="0.50000 -0.86603 0"/>
+    <limit lower="-0.35" upper="1.45" effort="1.40" velocity="10.47"/>
+    <dynamics damping="0.02" friction="0.011"/>
+  </joint>
+  <link name="rod1_0">
+    <inertial><mass value="0.019"/><inertia ixx="0.00016" ixy="0" ixz="0" iyy="0.00016" iyz="0" izz="0.00016"/></inertial>
+    <visual><geometry><cylinder radius="0.0035" length="0.3157"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="rod1_0_fixed" type="fixed">
+    <parent link="upper1"/><child link="rod1_0"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="rod1_1">
+    <inertial><mass value="0.019"/><inertia ixx="0.00016" ixy="0" ixz="0" iyy="0.00016" iyz="0" izz="0.00016"/></inertial>
+    <visual><geometry><cylinder radius="0.0035" length="0.3157"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="rod1_1_fixed" type="fixed">
+    <parent link="upper1"/><child link="rod1_1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="upper2">
+    <inertial><mass value="0.112"/><inertia ixx="0.0008" ixy="0" ixz="0" iyy="0.0008" iyz="0" izz="0.0008"/></inertial>
+    <visual><geometry><cylinder radius="0.009" length="0.1299"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="motor2" type="revolute">
+    <parent link="base_link"/><child link="upper2"/>
+    <origin xyz="0.06465 -0.03733 0.62" rpy="0 0 0"/>
+    <axis xyz="0.50000 0.86603 0"/>
+    <limit lower="-0.35" upper="1.45" effort="1.40" velocity="10.47"/>
+    <dynamics damping="0.02" friction="0.011"/>
+  </joint>
+  <link name="rod2_0">
+    <inertial><mass value="0.019"/><inertia ixx="0.00016" ixy="0" ixz="0" iyy="0.00016" iyz="0" izz="0.00016"/></inertial>
+    <visual><geometry><cylinder radius="0.0035" length="0.3157"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="rod2_0_fixed" type="fixed">
+    <parent link="upper2"/><child link="rod2_0"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="rod2_1">
+    <inertial><mass value="0.019"/><inertia ixx="0.00016" ixy="0" ixz="0" iyy="0.00016" iyz="0" izz="0.00016"/></inertial>
+    <visual><geometry><cylinder radius="0.0035" length="0.3157"/></geometry><material name="m"><color rgba="0.85 0.85 0.87 1"/></material></visual>
+  </link>
+  <joint name="rod2_1_fixed" type="fixed">
+    <parent link="upper2"/><child link="rod2_1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="platform">
+    <inertial><mass value="0.055"/><inertia ixx="4e-05" ixy="0" ixz="0" iyy="4e-05" iyz="0" izz="4e-05"/></inertial>
+    <visual><geometry><cylinder radius="0.045" length="0.012"/></geometry><material name="m"><color rgba="0.95 0.75 0.05 1"/></material></visual>
+  </link>
+  <joint name="platform_fixed" type="fixed">
+    <parent link="base_link"/><child link="platform"/>
+    <origin xyz="0 0 0.3539" rpy="0 0 0"/>
+  </joint>
+  <ros2_control name="DeltaSystem" type="system">
+    <hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>
+    <joint name="motor0">
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="motor1">
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="motor2">
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </ros2_control>
+</robot>
