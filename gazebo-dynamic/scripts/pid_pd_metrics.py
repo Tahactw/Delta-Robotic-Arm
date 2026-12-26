@@ -95,7 +95,11 @@ def metrics(series, step=None, cap=TORQUE_CAP_NM):
     t, err, tau = series["t"], series["err"], series["tau"]
     if not t or len(t) != len(err) or len(t) != len(tau):
         raise ValueError("series must be non-empty and equal length")
-    dt = (t[-1] - t[0]) / (len(t) - 1) if len(t) > 1 else 0.0
+    # Log mode flattens 3 joints per timestamp, so (span)/(samples-1)
+    # would understate dt ~3x; read_log supplies the true row dt and a
+    # per-joint trapezoidal torque integral. Analytic series: plain dt.
+    dt = series.get("dt_s") or ((t[-1] - t[0]) / (len(t) - 1)
+                                if len(t) > 1 else 0.0)
     m = {
         "samples": len(t),
         "error_rms_rad": _rms(err),
@@ -104,8 +108,10 @@ def metrics(series, step=None, cap=TORQUE_CAP_NM):
         "error_final_rad": err[-1],
         "torque_rms_nm": _rms(tau),
         "torque_peak_nm": max(abs(x) for x in tau),
-        "torque_integral_abs_nm_s": dt * (sum(abs(x) for x in tau)
-            - 0.5 * (abs(tau[0]) + abs(tau[-1]))),  # trapezoidal
+        "torque_integral_abs_nm_s": series.get(
+            "torque_integral_abs_nm_s",
+            dt * (sum(abs(x) for x in tau)
+                  - 0.5 * (abs(tau[0]) + abs(tau[-1])))),  # trapezoidal
         "saturation_percent": 100.0 * sum(
             1 for x in tau if abs(x) >= cap - 1e-12) / len(tau),
         "settling_time_s": None,
@@ -146,6 +152,7 @@ def read_log(path):
                          "(old-format log without qdes cannot give "
                          "tracking error)")
     t, err, tau = [], [], []
+    row_t, tau_by_joint = [], [[], [], []]
     for r in rows:
         try:
             tv = float(r["t"])
@@ -155,11 +162,25 @@ def read_log(path):
             continue
         if not all(math.isfinite(x) for x in [tv] + es + ts):
             continue
-        for e, x in zip(es, ts):
+        row_t.append(tv)
+        for j, (e, x) in enumerate(zip(es, ts)):
             t.append(tv); err.append(e); tau.append(x)
+            tau_by_joint[j].append(x)
     if not t:
         raise ValueError(f"{path}: no finite numeric rows")
-    return {"t": t, "err": err, "tau": tau}
+    # True row dt (median step) + per-joint trapezoidal |tau| integral,
+    # summed over joints. Flattened t repeats each timestamp 3x; using
+    # it for dt understated the integral ~3x (A2 review 2026-12-26).
+    diffs = sorted(b - a for a, b in zip(row_t, row_t[1:]) if b > a)
+    dt_s = diffs[len(diffs) // 2] if diffs else 0.0
+    integral = 0.0
+    for joint_tau in tau_by_joint:
+        for i in range(1, len(row_t)):
+            integral += 0.5 * (abs(joint_tau[i]) + abs(joint_tau[i - 1])) \
+                * (row_t[i] - row_t[i - 1])
+    return {"t": t, "err": err, "tau": tau, "dt_s": dt_s,
+            "rows": len(row_t),
+            "torque_integral_abs_nm_s": integral}
 
 
 def _svg_plot(path, title, series, ylabel):

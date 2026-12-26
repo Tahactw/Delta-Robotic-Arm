@@ -80,6 +80,16 @@ class TestLogMode(unittest.TestCase):
         self.assertEqual(m["samples"], 6)
         self.assertAlmostEqual(m["error_max_abs_rad"], 0.1)
 
+    def test_log_torque_integral_not_tripled_timestamp(self):
+        # 2 rows 1 s apart, tau=0.2/joint then 0: per-joint trapz
+        # 0.1 N*m*s, total 0.3. Flattened-t dt would give ~1/3 of it.
+        p = self._write(["0,0,0,0,0.1,0.1,0.1,0.2,0.2,0.2",
+                         "1,0.1,0.1,0.1,0.1,0.1,0.1,0,0,0"])
+        s = pp.read_log(p)
+        self.assertEqual(s["dt_s"], 1.0)
+        self.assertAlmostEqual(
+            pp.metrics(s)["torque_integral_abs_nm_s"], 0.3)
+
     def test_old_format_log_rejected_named(self):
         p = self._write(["0,0,0,0,0,0,0"], header="t,q0,q1,q2,"
                                                   "tau0,tau1,tau2")
