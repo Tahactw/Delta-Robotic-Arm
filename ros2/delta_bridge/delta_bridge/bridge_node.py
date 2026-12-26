@@ -15,8 +15,8 @@ Invalid commands are dropped with a warning, never forwarded.
 Requires ROS2 Jazzy + Gazebo Harmonic (gz.transport13 / gz.msgs10);
 imports are deferred so conversions/tests run without either stack.
 """
-from .conversions import (sanitize_label, trajectory_point_cmd,
-                          validate_joint_cmd)
+from .conversions import (joint_cmd_vector3d, phase_cmd, suction_cmd,
+                          trajectory_point_cmd, validate_joint_cmd)
 
 
 def main(args=None):
@@ -47,7 +47,8 @@ def main(args=None):
 
         def _send_q(self, q):
             m = Vector3d()
-            m.x, m.y, m.z = q
+            fields = joint_cmd_vector3d(q)
+            m.x, m.y, m.z = fields["x"], fields["y"], fields["z"]
             self.pub_q.publish(m)
 
         def on_joint_cmd(self, msg):
@@ -69,7 +70,7 @@ def main(args=None):
         def on_suction(self, msg):
             try:
                 m = StringMsg()
-                m.data = sanitize_label(msg.data)
+                m.data = suction_cmd(msg.data)
                 self.pub_suction.publish(m)
             except ValueError as e:
                 self.get_logger().warning(f"dropped suction_cmd: {e}")
@@ -77,7 +78,7 @@ def main(args=None):
         def on_phase(self, msg):
             try:
                 m = StringMsg()
-                m.data = sanitize_label(msg.data, allow_empty=False)
+                m.data = phase_cmd(msg.data)
                 self.pub_phase.publish(m)
             except ValueError as e:
                 self.get_logger().warning(f"dropped phase_cmd: {e}")
