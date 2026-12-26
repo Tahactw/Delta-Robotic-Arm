@@ -3,3 +3,7 @@ __pycache__/
 pickplace/frames/
 pickplace/run_summary.json
 pickplace/wobble_log.json
+.env
+.env.*
+*.key
+*.pem
