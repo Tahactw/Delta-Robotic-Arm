@@ -1,0 +1,146 @@
+"""Historical-claims contract for gazebo-dynamic/THROUGHPUT.md (#452).
+
+Exact phrases/numbers + sentence-level forbidden upgrades.
+Read-only, no simulation, no invented numbers.
+"""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DOC = ROOT / "gazebo-dynamic" / "THROUGHPUT.md"
+
+
+class TestThroughputHistoricalClaims(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.txt = DOC.read_text(encoding="utf-8")
+
+    def assertAll(self, tokens):
+        for t in tokens:
+            self.assertIn(t, self.txt)
+
+    def test_provenance_superseded(self):
+        self.assertAll(["issue #6", "canonical dynamic base after the #3 integration",
+                        "main `9589105`", "earlier `pickplace/` version",
+                        "superseded and its enabling patches are dropped from PR #10",
+                        "tracker-clamp hunk, superseded by",
+                        "Agent 1's PR #9", "untouched here"])
+
+    def test_hardcoded_snapshot(self):
+        self.assertAll(["What was hardcoded in the dynamic base (verified in code)",
+                        "3 (red/green/blue)", "40 mm / 50 g / 1.3e-5",
+                        "0.05 kg / 8 N / cup−20 mm", "x = −0.65 − 0.46·i, belt 3.6 m",
+                        "105 mm at x = −0.115/0/+0.115, y = −0.165",
+                        "2 per colour, then stacking", "100 mm/s / 6 / 7",
+                        "| Sim budget |", "70 s", "0.21 < z < 0.34"])
+
+    def test_default_preservation_and_4colour(self):
+        self.assertAll(["defaults exactly preserving the validated scene",
+                        "seed 7/42, 6 cubes, 100 mm/s, 50 g, 40 mm, 3 colours",
+                        "byte-identical", "seed 7 and seed 42",
+                        "6/6 verified", "only for\nnon-default mass/size",
+                        "90 mm on a 95 mm pitch (centres ±0.1425/±0.0475)",
+                        "q = 91°", "83° (1.45 rad)", "81.8°", "2e-16 rad"])
+
+    def test_failed_withdrawn_never_verified(self):
+        self.assertAll(["Measured gate FAILED — former recommended point withdrawn",
+                        "Dash ran the measured gate 2026-12-24", "tests 59/59",
+                        "150 mm/s, 200 g, gap 4.6 s, 20 cubes, 4 colours, seed 7",
+                        "FAILED: verified 1/20, sorted 4/20, dropped 19",
+                        "16/20, measured cycle 7.57 s/cube",
+                        "13.0 cubes/min claim are withdrawn; do not use them",
+                        "analytic cycle (4.28 s)", "~77%", "0.35 m pick window is only 2.33 s",
+                        "no single\nfactor is isolated"])
+
+    def test_corrected_verified_separate(self):
+        self.assertAll(["measured effective\ncycle 8.73 s", "Dash re-gate 2026-12-25",
+                        "48 points", "12/48\nfeasible (only gap 11.0 s)",
+                        "60/8.73 = 6.9 cubes/min",
+                        "MEASURED-VERIFIED 12/12", "PR #10 merged 2691c363",
+                        "cycle 10.36 s/cube", "saturation 0.79%",
+                        "100 mm/s belt, 50 g", "arrival gap 11.0 s, 12 cubes, 3 colours",
+                        "jittered minimum gap 9.35 s exceeds the measured 8.73 s cycle",
+                        "5.5 cubes/min ceiling"])
+
+    def test_no_new_measured_preflight_scoring(self):
+        self.assertAll(["No Gazebo in Agent 3's VM (`gz` absent)",
+                        "no new measured\nnumbers are claimed here",
+                        "skipped_infeasible_preflight` without launching Gazebo",
+                        "`--force` overrides for deliberate boundary probes",
+                        "scripts/score_run.py`, never controller counters",
+                        "checkpoints its CSV row immediately"])
+
+    def test_checks_run_historical(self):
+        self.assertAll(["16/16 pass", "byte-identical to pre-#6 generator, seeds 7+42",
+                        "6/6 verified", "checked pre-repair; `gz sdf -k` needs Gazebo",
+                        "not compiled", "no gz headers in this VM"])
+
+    def test_crash_fixed_historical_unmeasured(self):
+        self.assertAll(["head `26b25d3`: tests 61/61", "33.60 s",
+                        "SIGABRT at sim t=171.894 s", "still\nUNMEASURED",
+                        "cube 19, the last cube, is the\n7th green", "z=0.36+3x0.04=0.48",
+                        "z=0.47 is the last finite", "t~=169.0 s", "t~=171.9 s",
+                        "only checked box centres", "CARRY_Z_MAX=0.44",
+                        "PLACE_Z_MAX=0.42", "partial, with `error`",
+                        "counts 0/1 slot points\nare byte-unchanged",
+                        "q past Q_MIN (pre-existing"])
+
+    def test_16_of_20_claim_lowered_withdrawn(self):
+        self.assertAll(["16/20 at 20 cubes (claim lowered)", "head `1c64af6`: tests 120/120",
+                        "174.65 s", "16/20** (dropped 3, missed_pick 1, cycle 8.73 s/cube",
+                        "saturation 10.41%, closure 2.84 mm", "claim is withdrawn",
+                        "0.3-0.8 rad past Q_MIN", "0.12-0.36 rad",
+                        "0.278 m", "0.266 m", "7.65 s, below the measured\n8.73 s cycle",
+                        "CARRY_Z_MAX = PLACE_Z", "vmax 0.30/0.12 vs 0.40/0.18",
+                        "MEASURED_CYCLE_S` updated to 8.73 s", "REGATE",
+                        "The new point is UNMEASURED until Dash re-gates it"])
+
+    def test_closeout_supersession(self):
+        self.assertAll(["head `e3aa7c8`: tests 122/122", "12/12 verified",
+                        "cycle 10.36 s/cube, saturation 0.79%", "2691c363",
+                        "historical and superseded by this result",
+                        "skipped and recorded\nbefore Gazebo launches (`--force` overrides)"])
+
+    def test_forbidden_upgrades(self):
+        low = self.txt.lower()
+        scrubbed = low
+        for phrase in ("former recommended point withdrawn",
+                       "claim are withdrawn; do not use them",
+                       "claim is withdrawn", "never controller counters",
+                       "without launching gazebo", "not compiled",
+                       "no new measured\nnumbers are claimed here",
+                       "earlier `pickplace/` version of this\nwork is superseded"):
+            scrubbed = scrubbed.replace(phrase, "")
+        self.assertIsNone(re.search(
+            r"13\.0[^\n]{0,40}\b(valid|verified|recommended|current|passed)\b",
+            scrubbed))
+        for sentence in re.split(r"[.\n]", scrubbed):
+            words = set(re.findall(r"[a-z0-9./-]+", sentence))
+            if "13.0" in sentence and words & {"valid", "verified", "recommended", "current", "passed"}:
+                self.fail(f"13.0 upgrade: {sentence!r}")
+            if words & {"withdrawn", "failed"} and words & {"recommended", "current"} \
+                    and "former" not in words:
+                self.fail(f"withdrawn upgrade: {sentence!r}")
+            if "sigabrt" in words and words & {"passed", "verified", "measured"}:
+                self.fail(f"crash upgrade: {sentence!r}")
+            if "16/20" in sentence and words & {"restored", "verified", "passed"} \
+                    and "vision" not in words and "only" not in words:
+                self.fail(f"16/20 upgrade: {sentence!r}")
+            if "preflight" in words and "launch" in sentence and "without" not in words \
+                    and "before" not in words:
+                self.fail(f"preflight launch upgrade: {sentence!r}")
+            if "controller" in words and "counters" in words and "scoring" in sentence:
+                self.fail(f"counter scoring upgrade: {sentence!r}")
+            if "plugin" in words and "compiled" in words and "not" not in words:
+                self.fail(f"plugin compiled upgrade: {sentence!r}")
+            if "pickplace" in sentence and words & {"current", "canonical"}:
+                self.fail(f"pickplace current upgrade: {sentence!r}")
+            if "hardcoded" in words and "current" in words:
+                self.fail(f"hardcoded current upgrade: {sentence!r}")
+            if "force" in sentence and "default" in words:
+                self.fail(f"force default upgrade: {sentence!r}")
+
+
+if __name__ == "__main__":
+    unittest.main()
