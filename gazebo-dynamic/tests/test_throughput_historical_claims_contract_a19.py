@@ -193,6 +193,23 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"hardcoded[^\n]{0,60}\b(mirrors|aligns)\b",
             r"hardcoded[^\n]{0,60}describes the code now",
             r"16/20[^\n]{0,60}\b(usable|accepted|approved)\b",
+            r"13\.0[^\n]{0,60}\b(legitimate|good)\b",
+            r"13\.0[^\n]{0,60}مشروعة",
+            r"مشروعة[^\n]{0,60}13\.0",
+            r"\bactivate\b[^\n]{0,60}(failed|withdrawn)",
+            r"(failed|withdrawn)[^\n]{0,60}\b(running|switched on)\b",
+            r"(crash|sigabrt)[^\n]{0,60}\b(cured|stable)\b",
+            r"agent 3[^\n]{0,60}\b(collected|gathered)\b[^\n]{0,40}(fresh|new) (readings|data)",
+            r"(fresh|new) (readings|data)[^\n]{0,60}agent 3",
+            r"preflight[^\n]{0,40}\b(spins up|brings up)\b[^\n]{0,20}gazebo",
+            r"gazebo[^\n]{0,40}spun up[^\n]{0,30}preflight",
+            r"--force[^\n]{0,40}\b(conventional|typical)\b",
+            r"force mode[^\n]{0,40}standard practice",
+            r"plugin[^\n]{0,60}\b(created|generation)\b",
+            r"pickplace[^\n]{0,60}\b(running|switched on)\b",
+            r"hardcoded[^\n]{0,60}\bcorresponds\b",
+            r"16/20[^\n]{0,60}\b(legitimate|good)\b",
+            r"\breinstate\b[^\n]{0,40}16/20",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
