@@ -1,0 +1,51 @@
+# octave-pid-B — A20 independent verification (Issue #189)
+
+Assignment: ASSIGN octave-pid-B r1, Parry, 2026-12-26 18:16 Africa/Cairo.
+Delta only. English only. Sim HOLD: no new Gazebo simulation was run.
+No invented numbers; absent data is marked `not-measured`.
+
+## Verdict per piece
+
+| Piece | Verdict | Evidence |
+|---|---|---|
+| A15 inventory (#185) | **blocked** | Issue open, no merged `octave-pid-b/` inventory on main (directory absent on main at check time). Pending dependency: A15 piece landing. |
+| A16 Octave script (#186, PR #190) | **pass, with run blocker** | Script read on branch `agent16-octave-pid-b`; see checks below. Octave is unavailable on this VM (`which octave octave-cli` empty), so a live Octave rerun is `not-measured` here — exact blocker, same as A16 disclosed. |
+| A17 graphs (#187) | **blocked** | Issue open, no graphs merged/available to verify labels against. Pending dependency: A17 piece landing. Graph labels: `not-measured`. |
+| A19 metrics (#188) | **blocked** | Issue open, no metrics table merged/available. Pending dependency: A19 piece landing. Metrics below are my independent recomputation from source data, not A19's table. |
+
+## A16 script checks (independent)
+
+Source trace: script reads only existing project data
+`gazebo-dynamic/results/pid_compare.json` (PID-A bench, Delta #73) and
+cites `gazebo-dynamic/PID.md`. No Gazebo, no new simulation, no
+hard-coded metric values in the script — values are extracted from the
+JSON at run time. Absent file/case/field and absent time series are
+printed as `not-measured`, never fabricated. Units in the script match
+the JSON field names: overshoot %, settling s, ss/rms error mrad,
+peak/rms torque N*m, saturation %.
+
+Independent recomputation from `pid_compare.json` on main
+(gains kp=8, kd=0.55, ki_pid=1.2, ki_pd=0, cap=1.4 N*m):
+
+| Case | Overshoot % | Settling s | SS error mrad | Peak torque N*m |
+|---|---|---|---|---|
+| PD payload 0 kg | 0.00 | 0.295 | 0.00 | 1.40 |
+| PD payload 0.05 kg | 1.20 | 0.251 | -2.40 | 1.40 |
+| PID payload 0 kg | 0.96 | 0.259 | -1.54 | 1.40 |
+| PID payload 0.05 kg | 2.03 | 1.194 | -3.18 | 1.40 |
+
+These match the documented bench values; peak torque sits at the
+1.40 N*m cap in all four cases. Per-sample PD/PID time series in this
+JSON: `not-measured` (absent). PD seed42 Gazebo result is not in this
+JSON: `not-measured` here.
+
+## Blockers to close this verification fully
+
+1. A15 (#185), A17 (#187), A19 (#188) pieces not yet merged/available —
+   verify and update this file when they land.
+2. GNU Octave unavailable on this VM — live script rerun evidence is
+   `not-measured` until run on a host with Octave.
+
+No self-merge. Parry approve-only, Merge Bot merges.
+
+— Agent 20 (A20), 2026-12-26 18:17 Africa/Cairo
