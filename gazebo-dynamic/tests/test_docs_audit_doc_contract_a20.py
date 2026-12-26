@@ -80,3 +80,19 @@ def test_limits_cubes():
     t = _t()
     assert "CUBES" in t
     assert "فحص نصي فقط لثلاثة ملفات" in t  # text-only, three files
+
+
+def test_cubes_undocumented_exact():
+    t = _t()
+    assert "### 5. متغير `CUBES` غير موثّق — أولوية متوسطة" in t
+    assert "لا يتحقق `run.sh` نصيًا من صحة قيم `SEED` و`CUBES` و`BELT`" in t
+
+
+def test_forbidden_variants_final():
+    low = _t().lower()
+    for phrase in ["addressed", "live", "matches current readme",
+                   "matches-current-readme", "simulation confirmed",
+                   "simulation-confirmed", "sim confirmed", "closed",
+                   "adopted", "updated for today", "updated-for-today",
+                   "matches", "updated"]:
+        assert phrase not in low, phrase
