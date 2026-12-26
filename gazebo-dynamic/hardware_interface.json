@@ -4,7 +4,9 @@
   "source_of_truth": "current gazebo-dynamic code on main (plugin/DeltaControl.cc, scripts/main.py, scripts/control.py)",
   "signals": [
     {"name": "/delta/joint_cmd", "direction": "control_to_hardware", "type": "Vector3d (q0,q1,q2)", "unit": "rad", "rate_hz": 20, "note": "desired joint angles, published per 50 ms chunk; q=0 upper arm horizontal per kinematics convention"},
-    {"name": "/delta/suction", "direction": "control_to_hardware", "type": "StringMsg", "unit": "cube name or empty=release", "rate_hz": null, "note": "sim addressing only; real hardware needs a boolean/valve signal [يُستكمل: نوع مشغّل الشفط الحقيقي]"},
+    {"name": "/delta/suction", "direction": "control_to_hardware", "type": "StringMsg", "unit": "cube name or empty=release", "rate_hz": null, "note": "sim addressing only (decision #155); single typed hardware/ROS2 interface is suction_enable bool command + suction_holding bool feedback; cube name never crosses hardware boundary; gpio in URDF is mock prep, not approved interface [يُستكمل: نوع مشغّل الشفط الحقيقي]"},
+    {"name": "suction_enable", "direction": "control_to_hardware", "type": "bool", "unit": "true=engage valve, false=release", "rate_hz": null, "note": "typed interface decision #155; actuator type [يُستكمل]"},
+    {"name": "suction_holding", "direction": "hardware_to_control", "type": "bool", "unit": "true=holding confirmed", "rate_hz": null, "note": "typed interface decision #155; sensor type [يُستكمل]"},
     {"name": "/delta/phase", "direction": "control_to_hardware", "type": "StringMsg", "unit": "phase label", "rate_hz": null, "note": "logging/diagnostics only, not a safety signal"},
     {"name": "/model/conveyor/link/belt/track_cmd_vel", "direction": "control_to_hardware", "type": "Double", "unit": "m/s", "rate_hz": null, "note": "belt speed command, validated default 0.10 m/s"},
     {"name": "joint_position_feedback", "direction": "hardware_to_control", "type": "3x double (q0,q1,q2)", "unit": "rad", "rate_hz": null, "note": "sim: JointPosition component; real encoder type/resolution [يُستكمل: نوع الإنكودر ودقته]"},
