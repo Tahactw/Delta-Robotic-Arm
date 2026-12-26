@@ -114,3 +114,21 @@ class TestUrdf(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRateWatchdog(unittest.TestCase):
+    def test_rate_limit_20hz(self):
+        w = cv.RateWatchdog()
+        self.assertTrue(w.accept(0.0))
+        self.assertFalse(w.accept(0.01))
+        self.assertTrue(w.accept(0.05))
+
+    def test_stale_once_per_episode(self):
+        w = cv.RateWatchdog()
+        self.assertFalse(w.check_stale(10.0))
+        self.assertTrue(w.accept(0.0))
+        self.assertFalse(w.check_stale(0.1))
+        self.assertTrue(w.check_stale(0.25))
+        self.assertFalse(w.check_stale(1.0))
+        self.assertTrue(w.accept(1.0))
+        self.assertTrue(w.check_stale(1.3))

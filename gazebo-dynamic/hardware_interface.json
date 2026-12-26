@@ -27,7 +27,7 @@
     "non-finite q0/scenario params rejected, validated defaults kept (plugin)",
     "hard torque saturation at ±1.40 N·m, conditional-integration anti-windup",
     "suction force capped 8 N, tilt torque capped 0.06 N·m, non-finite force zeroed",
-    "emergency stop / watchdog / command timeout: [يُستكمل: غير موجودة في الكود الحالي، مطلوبة قبل أي هاردوير حقيقي]",
+    "delta_bridge enforces 20 Hz joint_cmd rate limit and 0.25 s stale-command watchdog with safe-stop hold at last valid q (#150, unit-tested pure logic; runtime not proven); emergency stop hardware still [يُستكمل: مطلوب قبل أي هاردوير حقيقي]",
     "power, wiring, driver, motor model beyond 0.52 N·m holding + 3:1: [يُستكمل: غير موثقة]"
   ],
   "log_columns": ["t", "q0", "q1", "q2", "tau0", "tau1", "tau2", "px", "py", "pz", "suction", "serr", "closure_mm", "phase", "qdes0", "qdes1", "qdes2", "track_err_rad", "saturated", "ff0", "ff1", "ff2", "rod_twist_max_deg", "cube_lat_mm", "engaged", "suction_force_n", "spin0", "spin1", "spin2", "spin3", "spin4", "spin5"],

@@ -15,7 +15,8 @@ Invalid commands are dropped with a warning, never forwarded.
 Requires ROS2 Jazzy + Gazebo Harmonic (gz.transport13 / gz.msgs10);
 imports are deferred so conversions/tests run without either stack.
 """
-from .conversions import (sanitize_label, trajectory_point_cmd,
+from .conversions import (RateWatchdog, sanitize_label,
+                              trajectory_point_cmd,
                           validate_joint_cmd)
 
 
@@ -43,12 +44,30 @@ def main(args=None):
                                      self.on_suction, 10)
             self.create_subscription(String, "/delta/phase_cmd",
                                      self.on_phase, 10)
+            self.watchdog = RateWatchdog()
+            self.last_q = None
+            self.create_timer(0.05, self.on_watchdog_timer)
             self.get_logger().info("delta_bridge up: ROS2 -> gz /delta/*")
 
         def _send_q(self, q):
+            import time
+            if not self.watchdog.accept(time.monotonic()):
+                self.get_logger().warning("dropped joint_cmd: over 20 Hz rate limit")
+                return
+            self.last_q = q
             m = Vector3d()
             m.x, m.y, m.z = q
             self.pub_q.publish(m)
+
+        def on_watchdog_timer(self):
+            import time
+            if self.last_q is not None and self.watchdog.check_stale(time.monotonic()):
+                # Safe stop: hold last valid position once per stale episode.
+                m = Vector3d()
+                m.x, m.y, m.z = self.last_q
+                self.pub_q.publish(m)
+                self.get_logger().error(
+                    "watchdog: stale joint_cmd, safe-stop hold at last valid q")
 
         def on_joint_cmd(self, msg):
             try:
