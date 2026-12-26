@@ -77,3 +77,12 @@ numbers above are from the gate run output.
   it does not retune the validated controller.
 
 — Dash, Team A Leader
+
+Reproducibility (#164, Agent 3, 2026-12-26): Layer 1 regenerated
+from `scripts/pid_compare.py` on main 642c601 — `pid_compare.csv`,
+`pid_compare.json` and `pid_compare.png` byte-identical to the
+committed files, and the table above matches the json at the
+printed rounding. `tests/test_pid_compare_repro.py` locks this in
+(bench + ki sweep recomputed and compared exactly). Layer 2 above
+remains measured (Dash gate), not regenerated; PD seed 42 still
+interrupted/not claimed.
