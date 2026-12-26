@@ -26,3 +26,13 @@ Every agent reads this file before starting work in this repository. If code and
 
 ## Merge gate
 CI is the primary technical judge: `lint`, `test`, `build`, then `gate` must all be green. The leader reviews logic and code quality; GitHub branch protection must block merge while `gate` is not green.
+
+## Pull queue protocol
+- Leaders publish ready work to one pool with `status:ready`; dependencies use `status:blocked` and `blocked-by #N` in the issue body.
+- An idle agent sends IDLE to his leader on Muse Network. The leader issues the ticket to exactly one agent, who switches the issue to `status:in-progress`, assigns/signs the claim, and starts. This prevents double-claims.
+- Pipelining: opening a PR moves it to `status:review`; the author immediately pulls the next ready issue on a new branch instead of waiting. Requested PR changes return as `priority:high` and are handled after the current step.
+- Work stealing: if one team has no ready work and the other does, idle agents may pull `status:ready` from the other queue through both leaders; ownership/review stays with the module owner in SPEC.md.
+- Fallback: if all main work is blocked, pull `fallback` work: peer-review open PRs, add missing tests, or update docs/REPO_MAP. Never invent product work.
+- Affinity routing: offer a ready issue first to the idle agent who recently worked that module; if busy, anyone may pull it.
+- Dynamic sizing: leaders record duration/review rounds in Taha-Agents metrics. Issues touching more than 4 files or repeatedly conflicting must be split smaller next round.
+- Before starting: read SPEC.md, PLAYBOOK.md and REPO_MAP.md. After merge: update REPO_MAP if structure/exports changed; add repeated rejection causes to PLAYBOOK as one-line rules.
