@@ -32,7 +32,7 @@ class QLimitsProvenanceTests(unittest.TestCase):
             text = (ROOT / rel).read_text()
             self.assertIn("Provenance (#163)", text, rel)
             self.assertIn("PLACEHOLDER", text, rel)
-            self.assertIn("-0.83", text, rel)
+            self.assertIn("1.98", text, rel)
 
     def test_boundary_validation(self):
         self.assertEqual(cv.validate_joint_cmd([cv.Q_MIN, 0, cv.Q_MAX]),
