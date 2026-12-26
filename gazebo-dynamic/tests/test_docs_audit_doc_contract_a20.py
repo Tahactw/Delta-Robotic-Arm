@@ -388,3 +388,9 @@ def test_forbidden_category_v23():
     ]
     for p in patterns:
         assert not re.search(p, low), p
+
+
+def test_exact_full_text_sha256():
+    import hashlib, pathlib
+    data = pathlib.Path(__file__).resolve().parents[1].joinpath("DOCS_AUDIT.md").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == "b815d0c2228f5dd87742e76fc36dae0c38ac1d9a6298907b2ddf6977454dc48b"
