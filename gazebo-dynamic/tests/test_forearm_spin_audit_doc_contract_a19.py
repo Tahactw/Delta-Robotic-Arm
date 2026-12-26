@@ -87,6 +87,20 @@ class TestForearmSpinAuditDocContract(unittest.TestCase):
         scrubbed = scrubbed.replace("residual ≤0.1 rad/s proposed is\nnot met", "")
         for pat in patterns:
             self.assertIsNone(re.search(pat, scrubbed), pat)
+        # Sentence-level any-order co-occurrence (variant-insensitive).
+        for sentence in re.split(r"[.\n]", scrubbed):
+            words = set(re.findall(r"[a-z-]+", sentence))
+            if {"gate", "approved"} <= words and any(
+                    w.startswith("threshold") for w in words):
+                self.fail(f"gate/thresholds/approved upgrade: {sentence!r}")
+            if "residual" in words and words & {"met", "achieved"} \
+                    and "not" not in words:
+                self.fail(f"residual-met upgrade: {sentence!r}")
+            if "simulation" in words and words & {"rerun", "reran"} \
+                    and not words & {"no", "not", "never"}:
+                self.fail(f"simulation-rerun upgrade: {sentence!r}")
+            if "pre-fix" in words and "current" in words and "model" in words:
+                self.fail(f"pre-fix=current upgrade: {sentence!r}")
 
 if __name__ == "__main__":
     unittest.main()
