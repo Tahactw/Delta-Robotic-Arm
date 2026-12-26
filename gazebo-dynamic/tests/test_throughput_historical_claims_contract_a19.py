@@ -104,7 +104,7 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
 
     def test_forbidden_upgrades(self):
         low = self.txt.lower()
-        scrubbed = low
+        scrubbed = low.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
         for phrase in ("former recommended point withdrawn",
                        "claim are withdrawn; do not use them",
                        "claim is withdrawn", "never controller counters",
@@ -142,6 +142,21 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"pickplace[^\n]{0,60}\b(live|current|canonical)\b",
             r"hardcoded[^\n]{0,60}(today's code|current)",
             r"16/20[^\n]{0,60}\b(reinstated|restored)\b",
+            r"13\.0[^\n]{0,60}\b(acceptable|back|reinstate|reinstated)\b",
+            r"\breinstate\b[^\n]{0,40}13\.0",
+            r"13\.0[^\n]{0,60}(مقبولة|اعتماد)",
+            r"(مقبولة|اعتماد)[^\n]{0,60}13\.0",
+            r"\bship\b[^\n]{0,60}(failed|withdrawn)",
+            r"(failed|withdrawn)[^\n]{0,60}\b(ship|live)\b",
+            r"(crash|sigabrt)[^\n]{0,60}\b(works|resolved)\b",
+            r"agent 3[^\n]{0,40}measured[^\n]{0,40}(fresh|new) numbers",
+            r"preflight[^\n]{0,40}\b(opens|open)\b[^\n]{0,20}gazebo",
+            r"--force[^\n]{0,40}\busual\b",
+            r"score[^\n]{0,60}controller counters",
+            r"plugin[^\n]{0,40}compilation",
+            r"pickplace[^\n]{0,60}\bproduction\b",
+            r"hardcoded[^\n]{0,60}\bmatches\b",
+            r"16/20[^\n]{0,60}\bback\b",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
