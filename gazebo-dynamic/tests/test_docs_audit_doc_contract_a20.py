@@ -262,3 +262,17 @@ def test_forbidden_category_v14():
     ]
     for p in patterns:
         assert not re.search(p, low), p
+
+
+def test_forbidden_category_v15():
+    import re
+    low = _t().lower()
+    adj = r"(?:منتهٍ|منتهية|خالص|خالصة)"
+    subj = r"(?:التدقيق|الفحص|المستند|النتائج|المقترحات|التصحيحات|كل شيء)"
+    patterns = [
+        r"\b(?:top-notch|top-tier|top quality|high-quality|high quality|world-class|world class)\b",
+        subj + r" (?:\S+ )?" + adj,
+        adj + r" (?:\S+ )?" + subj,
+    ]
+    for p in patterns:
+        assert not re.search(p, low), p
