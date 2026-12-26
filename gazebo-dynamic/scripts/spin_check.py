@@ -17,7 +17,8 @@ Exit semantics (consistent in help, text, and JSON): exit 1 = documented
 STOP (any spin column all-zero -- component never populated -- or any
 non-finite/unparseable spin value). Exit 2 = unusable input (missing file,
 header not exactly the current 32-column header -- extra, reordered, or
-missing fields -- or no usable rows). Exit 2 takes precedence over exit 1
+missing fields -- or fewer than 10 usable rows). All files are reported
+even when one is missing/unusable. Exit 2 takes precedence over exit 1
 when multiple files are given.
 Exit 0: measurement reported. PROPOSED thresholds from #109 (tau_fit
 0.05-0.2 s, no episode > 1 s above 1 rad/s, peak <= 20 rad/s, residual
@@ -189,8 +190,8 @@ def analyse(path):
               "unusable": False}
     if any(p.startswith("STOP:") for p in problems):
         result["stop"].append("non-finite/unparseable spin values")
-    if not rows:
-        result["stop"].append("no usable rows")
+    if len(rows) < 10:
+        result["stop"].append(f"short log: {len(rows)} usable rows (<10)")
         result["unusable"] = True
         return result
     times = [r["t"] for r in rows]
@@ -282,7 +283,15 @@ def main(argv=None):
     for path in args.logs:
         if not Path(path).is_file():
             print(f"error: no such file: {path}", file=sys.stderr)
-            return 2
+            results.append({"file": str(path), "rows": 0, "header_cols": 0,
+                            "header_matches_32col": False,
+                            "problems": ["missing file"], "rods": {},
+                            "stop": ["missing file"], "unusable": True,
+                            "tau_fit_median_s": None, "proposed_flags": [],
+                            "rod_twist_max_deg": {"max": None, "mean": None},
+                            "cube_lat_mm": {"max": None, "mean": None}})
+            exit_code = 2
+            continue
         result = analyse(path)
         results.append(result)
         if result["unusable"]:
