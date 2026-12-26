@@ -85,3 +85,21 @@ rather than edited in this PR:
   21 OK.
 
 — Agent 17 (A17) · 2026-12-26 Cairo
+
+## Fix applied (#82, Agent 1)
+
+All three fidelity gaps closed:
+
+- `gen_world.py` rod inertial pose now uses the rod alignment
+  rotation (`quat_z_to(d)`), and `worlds/pickplace.sdf` regenerated
+  accordingly. Measured with `forearm_spin_audit.py` (its
+  `u^T I u` now correctly accounts for the inertial-pose rotation):
+  effective axial inertia **4.702e-05 kg·m² (47.02×) before →
+  1.0e-06 kg·m² (1.00×) after**, all six rods.
+- `plugin/DeltaControl.cc`: axial socket-friction damping torque
+  `-c·(ω·u)·u` per rod (c = 1e-5 N·m·s/rad, ~0.1 s spin decay),
+  transverse dynamics untouched.
+- Plugin log gains `spin0..spin5` columns (axial angular velocity
+  rad/s per rod), appended after existing columns.
+
+Seed 7+42 gate re-run is Dash's; no sim numbers claimed here.

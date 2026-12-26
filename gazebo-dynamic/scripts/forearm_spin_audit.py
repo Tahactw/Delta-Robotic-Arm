@@ -157,8 +157,24 @@ def audit_world(sdf_path: Path) -> tuple[list[RodAudit], list[str]]:
             _floats(inertia.findtext(tag), 1, f"{name} inertia {tag}")[0]
             for tag in ("ixx", "iyy", "izz")
         ]
+        # Inertia principal axes are the inertial-pose frame axes, not
+        # the link axes: I_link = R diag R^T with R from inertial rpy
+        # (SDF rpy = Rz(yaw) Ry(pitch) Rx(roll)), so u^T I u uses the
+        # axis expressed in the inertial frame, R^T u. Identity rpy
+        # (pre-#82 model) reduces to the link-axis formula.
+        roll, pitch, yaw = rod.inertial_pose_rpy
+        cr, sr = math.cos(roll), math.sin(roll)
+        cp, sp = math.cos(pitch), math.sin(pitch)
+        cy, sy = math.cos(yaw), math.sin(yaw)
+        R = [
+            [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+            [-sp, cp * sr, cp * cr],
+        ]
+        u_inertial = [sum(R[k][i] * rod.axis[k] for k in range(3))
+                      for i in range(3)]
         rod.effective_axial_inertia = sum(
-            rod.axis[k] ** 2 * rod.inertia_diag[k] for k in range(3)
+            u_inertial[k] ** 2 * rod.inertia_diag[k] for k in range(3)
         )
         rod.min_principal_inertia = min(rod.inertia_diag)
         if rod.min_principal_inertia > 0:
