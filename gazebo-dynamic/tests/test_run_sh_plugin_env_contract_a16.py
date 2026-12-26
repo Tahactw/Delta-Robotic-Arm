@@ -18,6 +18,7 @@ def test_contract():
       '[ -e "$f" ] && ln -sf "$f" "$PLUG/libgz-physics-bullet-plugin.so"; done',
       '[ -e "$f" ] && ln -sf "$f" "$PLUG/libgz-rendering-ogre2.so"; done',
       'base=$(basename "$f" | sed', 'ln -sf "$f" "$PLUG/lib${base}.so"; done']: assert s in T
+    assert 'base=$(basename "$f" | sed \'s/^libgz-sim8-/gz-sim-/; s/\\.so\\..*//\')' in T
     assert T.count('[ -e "$f" ]')==4
     for s in ['export GZ_SIM_PHYSICS_ENGINE_PATH="$PLUG"','export GZ_RENDERING_PLUGIN_PATH="$PLUG"',
       'export GZ_SIM_SYSTEM_PLUGIN_PATH="$PLUG:$PWD/plugin"','if [ -z "$DISPLAY" ]; then',
