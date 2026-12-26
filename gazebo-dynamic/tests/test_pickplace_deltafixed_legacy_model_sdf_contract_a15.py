@@ -85,7 +85,9 @@ def errors(config_text, sdf_text):
     chk("links", [l.get("name") for l in links], LINKS)
     chk("visual counts", [len(l.findall("visual")) for l in links],
         [1] * 11)
-    chk("visuals", [l.find("visual").get("name") for l in links], VISUALS)
+    chk("visuals", [(l.find("visual").get("name")
+                     if l.find("visual") is not None else None)
+                    for l in links], VISUALS)
     chk("meshes", [t(l, "visual/geometry/mesh/uri") for l in links], MESHES)
     chk("scales", [t(l, "visual/geometry/mesh/scale") for l in links],
         ["0.001 0.001 0.001"] * 11)
