@@ -210,6 +210,22 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"hardcoded[^\n]{0,60}\bcorresponds\b",
             r"16/20[^\n]{0,60}\b(legitimate|good)\b",
             r"\breinstate\b[^\n]{0,40}16/20",
+            r"13\.0[^\n]{0,60}\b(sound|lawful|proper)\b",
+            r"13\.0[^\n]{0,60}سليمة",
+            r"سليمة[^\n]{0,60}13\.0",
+            r"power on[^\n]{0,60}(failed|withdrawn)",
+            r"(failed|withdrawn)[^\n]{0,60}\b(in operation|powered on)\b",
+            r"(crash|sigabrt)[^\n]{0,60}\b(healed|robust)\b",
+            r"agent 3[^\n]{0,60}\b(acquired|harvested)\b[^\n]{0,40}(fresh|new) (readings|data)",
+            r"preflight[^\n]{0,40}\b(fires up|kicks off)\b[^\n]{0,20}gazebo",
+            r"gazebo[^\n]{0,40}fired up[^\n]{0,30}preflight",
+            r"--force[^\n]{0,40}\b(orthodox|prevailing)\b",
+            r"force mode[^\n]{0,40}accepted practice",
+            r"plugin[^\n]{0,60}\b(fabricated|fabrication)\b",
+            r"pickplace[^\n]{0,60}\b(in operation|powered on)\b",
+            r"hardcoded[^\n]{0,60}\bequals\b",
+            r"16/20[^\n]{0,60}\b(sound|lawful)\b",
+            r"\brevive\b[^\n]{0,40}16/20",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
