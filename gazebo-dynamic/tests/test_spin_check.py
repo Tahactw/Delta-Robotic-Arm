@@ -131,6 +131,32 @@ class SpinCheckTests(unittest.TestCase):
         self.assertLess(result["rows"], 10)
         self.assertTrue(result["unusable"])
 
+    def test_json_schema_identical_all_outcomes(self):
+        import json as _json
+        import subprocess
+        good = Path(self.tmp.name) / "good.csv"
+        stop = Path(self.tmp.name) / "stop.csv"
+        short = Path(self.tmp.name) / "short.csv"
+        empty = Path(self.tmp.name) / "empty.csv"
+        write_log(good, lambda t, j: 0.5)
+        write_log(stop, lambda t, j: 0.0)
+        write_log(short, lambda t, j: 0.5, n=3)
+        empty.write_text("")
+        header_only = Path(self.tmp.name) / "header.csv"
+        write_log(header_only, lambda t, j: 0.5, n=0)
+        paths = [str(good), str(stop), str(short), str(empty),
+                 str(header_only), self.tmp.name, "/nonexistent/x.csv"]
+        out = subprocess.run([sys.executable, spin_check.__file__, "--json",
+                              *paths], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 2)
+        data = _json.loads(out.stdout)
+        self.assertEqual(len(data), len(paths))
+        keysets = {tuple(sorted(d.keys())) for d in data}
+        self.assertEqual(len(keysets), 1, keysets)
+        for d in data:
+            for col in ("rod_twist_max_deg", "cube_lat_mm"):
+                self.assertEqual(set(d[col]), {"max", "mean", "valid_rows"})
+
     def test_missing_file_exit2(self):
         self.assertEqual(spin_check.main(["/nonexistent/log.csv"]), 2)
 

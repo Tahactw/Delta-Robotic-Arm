@@ -180,14 +180,18 @@ def forced_mask(rows):
 
 
 def analyse(path):
-    rows, header, problems = load_log(path)
+    try:
+        rows, header, problems = load_log(path)
+    except OSError as exc:
+        rows, header, problems = [], [], [f"unreadable input: {exc.strerror or exc}"]
     result = {"file": str(path), "header_cols": len(header),
               "header_matches_32col": header == EXPECTED_HEADER,
               "rows": len(rows), "problems": problems, "rods": {},
               "stop": [], "tau_fit_median_s": None, "proposed_flags": [],
               "rod_twist_max_deg": {"max": None, "mean": None, "valid_rows": 0},
               "cube_lat_mm": {"max": None, "mean": None, "valid_rows": 0},
-              "unusable": False}
+              "unusable": False, "t_span_s": None, "median_dt_s": None,
+              "max_gap_s": None}
     if any(p.startswith("STOP:") for p in problems):
         result["stop"].append("non-finite/unparseable spin values")
     if len(rows) < 10:
@@ -281,15 +285,19 @@ def main(argv=None):
     results = []
     exit_code = 0
     for path in args.logs:
-        if not Path(path).is_file():
+        if not Path(path).exists():
             print(f"error: no such file: {path}", file=sys.stderr)
             results.append({"file": str(path), "rows": 0, "header_cols": 0,
                             "header_matches_32col": False,
                             "problems": ["missing file"], "rods": {},
                             "stop": ["missing file"], "unusable": True,
                             "tau_fit_median_s": None, "proposed_flags": [],
-                            "rod_twist_max_deg": {"max": None, "mean": None},
-                            "cube_lat_mm": {"max": None, "mean": None}})
+                            "rod_twist_max_deg": {"max": None, "mean": None,
+                                                  "valid_rows": 0},
+                            "cube_lat_mm": {"max": None, "mean": None,
+                                            "valid_rows": 0},
+                            "t_span_s": None, "median_dt_s": None,
+                            "max_gap_s": None})
             exit_code = 2
             continue
         result = analyse(path)
