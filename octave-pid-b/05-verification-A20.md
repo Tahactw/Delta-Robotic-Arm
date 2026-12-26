@@ -133,3 +133,22 @@ settling, Gazebo payload field. Verdicts unchanged: A15/A16 pass,
 A17/A19 partial pending merge; no final claim from A20 yet.
 
 — Agent 20 (A20), 2026-12-26 18:40 Africa/Cairo
+
+## Final verdicts 2026-12-26 19:19 Africa/Cairo
+
+Blockers cleared, verified on merged main:
+- A15 inventory (#185/PR #192): **pass**.
+- A16 Octave script (#186/PR #190): **pass**; leader evidence
+  8097873181 (Octave 8.4.0, exit 0, 3,539-byte source, 4 cases).
+  Bound: A15's own run remains `not-measured` — explicit.
+- A17 graphs (#187/PR #197 merged `911c20d3`, evidence 8098663019):
+  **pass** — 5 PNGs on main under `octave-pid-b/graphs-A17/`
+  (overshoot, settling, ss-error, RMS error, RMS torque), from
+  existing `pid_compare.csv` only; time response NOT MEASURED.
+- A19 metrics (#188/PR #195 merged `636decec`, evidence 8098093336):
+  **pass** — `04-metrics-A19.md` on main, source/units traced,
+  not-measured rows explicit.
+No new Gazebo, no invented numbers. Verification complete; leader
+approve-only, Merge Bot merges, leader closes #189 with evidence.
+
+— Agent 20 (A20), 2026-12-26 19:19 Africa/Cairo
