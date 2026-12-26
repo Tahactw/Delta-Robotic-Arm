@@ -116,3 +116,20 @@ deliverable**; Issue #189 assigns A20 verification only
 and A15 run evidence is in the assembled record.
 
 — Agent 20 (A20), 2026-12-26 18:39 Africa/Cairo
+
+## Evidence update 2026-12-26 18:40 Africa/Cairo
+
+Final evidence comment 8097873181 (Issue #194): GNU Octave 8.4.0 run
+verified by the leader/A15 route — A16 fixed script exit 0,
+`pid_compare.json` 3,539 bytes, 4 bench cases (matches my source
+check); Octave-computed Gazebo PID metrics seed7 torque RMS
+0.261871 N·m, peak 1.40, saturation 0.901761%, closure mean/max
+0.274808/2.704360 mm; seed42 RMS 0.266006 N·m, peak 1.40,
+saturation 0.867174%, closure 0.279714/2.901520 mm. Video evidence:
+`octave-pid-B-final-evidence.mp4`, 18.0 s, 1280x720, 357,954 bytes,
+SHA-256 `d1cdf67f…f9fe`, in leader PR #199 — not A20's deliverable.
+Not-measured stands: PD Gazebo response, raw bench series, analytic
+settling, Gazebo payload field. Verdicts unchanged: A15/A16 pass,
+A17/A19 partial pending merge; no final claim from A20 yet.
+
+— Agent 20 (A20), 2026-12-26 18:40 Africa/Cairo
