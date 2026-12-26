@@ -21,6 +21,7 @@
 #include <gz/transport/Node.hh>
 #include <gz/msgs/vector3d.pb.h>
 #include <gz/msgs/stringmsg.pb.h>
+#include <gz/msgs/boolean.pb.h>
 #include <gz/plugin/Register.hh>
 #include <fstream>
 #include <iostream>
@@ -108,6 +109,7 @@ class DeltaControl : public sim::System,
     jointVelPub_ = node_.Advertise<msgs::Vector3d>("/delta/joint_velocity");
     node_.Subscribe("/delta/suction", &DeltaControl::OnSuction, this);
     node_.Subscribe("/delta/phase", &DeltaControl::OnPhase, this);
+    node_.Subscribe("/delta/estop", &DeltaControl::OnEstop, this);  // #153
     log_.open("results/control_log.csv");
     if (!log_)
       std::cerr << "[DeltaControl] cannot open results/control_log.csv; "
@@ -117,15 +119,23 @@ class DeltaControl : public sim::System,
             "rod_twist_max_deg,cube_lat_mm,engaged,suction_force_n,"
             "spin0,spin1,spin2,spin3,spin4,spin5\n";
   }
+  // E-stop (#153): latched. true halts motion+suction (zero torque,
+  // integrator cleared, commands ignored); only explicit false resets.
+  void OnEstop(const msgs::Boolean &m) {
+    std::lock_guard<std::mutex> lk(mu_);
+    estop_ = m.data();
+    if (estop_) { suctionCube_.clear(); engaged_ = false; }
+    std::cerr << "[DeltaControl] estop=" << estop_ << "\n";
+  }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
     // permanently (NaN survives std::clamp) and freeze control.
     if (!std::isfinite(m.x()) || !std::isfinite(m.y()) ||
         !std::isfinite(m.z())) return;
-    std::lock_guard<std::mutex> lk(mu_); qdes_ = {m.x(), m.y(), m.z()};
+    std::lock_guard<std::mutex> lk(mu_); if (!estop_) qdes_ = {m.x(), m.y(), m.z()};
   }
   void OnSuction(const msgs::StringMsg &m) {
-    std::lock_guard<std::mutex> lk(mu_); suctionCube_ = m.data(); engaged_ = false;
+    std::lock_guard<std::mutex> lk(mu_); if (!estop_) { suctionCube_ = m.data(); engaged_ = false; }
   }
   void OnPhase(const msgs::StringMsg &m) {
     std::lock_guard<std::mutex> lk(mu_);
@@ -174,9 +184,10 @@ class DeltaControl : public sim::System,
       }
       qdesPrev_ = qdes_; init_ = true;
     }
-    std::array<double,3> qdes; std::string cubeName, phase;
+    std::array<double,3> qdes; std::string cubeName, phase; bool estop;
     { std::lock_guard<std::mutex> lk(mu_);
-      qdes = qdes_; cubeName = suctionCube_; phase = phase_; }
+      qdes = qdes_; cubeName = suctionCube_; phase = phase_; estop = estop_; }
+    if (estop) { cubeName.clear(); integ_ = {0,0,0}; }
     std::array<double,3> q{}, qd{}, tau{}, ff{};
     double trackErr = 0; bool saturated = false;
     // Feedforward from the dynamic model masses (gen_world.py):
@@ -227,7 +238,7 @@ class DeltaControl : public sim::System,
       ff[i] = -gravCoeff * std::cos(q[i]) + inertia * qddDesFilt_[i];
       double u = kp_ * err + kd_ * (qdDesFilt_[i] - qd[i])
                + ki_ * integ_[i] + ff[i];
-      tau[i] = std::clamp(u, -1.40, 1.40);   // hard output-torque limit
+      tau[i] = estop ? 0.0 : std::clamp(u, -1.40, 1.40);  // cap; estop zero
       if (tau[i] != u) saturated = true;
       // Conditional integration: freeze the integrator while saturated
       // in the direction of the error (anti-windup).
@@ -460,7 +471,7 @@ class DeltaControl : public sim::System,
   double closureErr_{0}; math::Vector3d dbgErr_;
   std::array<double,6> rodSpin_{};  // axial spin rad/s per rod (#82)
   std::string suctionCube_;
-  bool init_{false}, engaged_{false}, warnedMissing_{false};
+  bool init_{false}, engaged_{false}, warnedMissing_{false}, estop_{false};
   double suctionMass_{0.05}, suctionCap_{8.0}, suctionHalf_{0.020};
   double kp_{8.0}, kd_{0.55}, ki_{1.2};  // PID-A defaults (validated)
   std::optional<math::Vector3d> prevCube_, prevTarget_;
