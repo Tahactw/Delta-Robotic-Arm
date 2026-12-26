@@ -35,10 +35,13 @@ LITERALS = [
     "* 1000)", 'print("MEAN over cubes: "',
 ]
 KEYS = ["tilt_rms", "tilt_max", "err_rms_mm", "hp_rms_mm", "angvel_rms"]
-UPGRADE = [r"verified", r"validated", r"confirmed", r"canonical",
-           r"endorsed", r"simulation[- ]confirmed", r"\bmeasured\b",
+UPGRADE = [r"verified", r"validated", r"confirmed", r"confirms",
+           r"canonical", r"endorsed", r"approved", r"official",
+           r"trusted", r"proven", r"proved", r"\bcorrect\b",
+           r"accurate", r"production[- ]ready", r"\bmeasured\b",
            r"\bcurrent\b", "تم التحقق", "موثق", "مؤكد", "معتمد",
-           "المحاكاة أكدت", "مقاس", "الحالي", "المعتمد"]
+           "رسمي", "صحيحة", "صحيح", "أثبتت", "أثبت", "موثوقة", "موثوق",
+           "المحاكاة أكدت", "مقاس", "الحالي", "المعتمد", "جاهز للإنتاج"]
 
 
 def errors(text):
@@ -63,8 +66,7 @@ def errors(text):
         errs.append("aggregate keys/order")
     for line in text.splitlines():
         low = line.lower()
-        if re.search(r"\b(not|no|never|without)\b|غير|ليس|لا ", low):
-            continue
+        # Negation-safe: a negation elsewhere never exempts a claim.
         for pat in UPGRADE:
             if re.search(pat, low):
                 errs.append(f"upgrade claim: {line.strip()}")
@@ -95,7 +97,20 @@ class AnalyzeWobble(unittest.TestCase):
                     "# Confirmed measured results.\n",
                     "# Canonical current version, endorsed.\n",
                     "# تم التحقق من هذا السكربت.\n",
-                    "# النسخة المعتمدة الحالية.\n"]:
+                    "# النسخة المعتمدة الحالية.\n",
+                    "# Approved official version.\n",
+                    "# Trusted and proven.\n",
+                    "# Simulation confirms the offsets.\n",
+                    "# Simulation proved the offsets.\n",
+                    "# Offsets are correct.\n",
+                    "# Accurate results, production ready.\n",
+                    "# Verified, not legacy.\n",
+                    "# No longer legacy; verified.\n",
+                    "# Not only current but canonical.\n",
+                    "# هذا رسمي.\n",
+                    "# الإزاحات صحيحة.\n",
+                    "# أثبتت المحاكاة صحة السكربت.\n",
+                    "# نتائج موثوقة.\n"]:
             self.assertTrue(errors(self.text + app), app)
 
 
