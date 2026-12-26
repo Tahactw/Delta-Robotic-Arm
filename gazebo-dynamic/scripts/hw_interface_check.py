@@ -14,7 +14,8 @@ from pathlib import Path
 EXPECTED = {"torque_cap_nm": 1.40}
 PID = {"kp": 8.0, "kd": 0.55, "ki": 1.2, "integral_clamp": 0.03}
 REQUIRED_SIGNALS = {"/delta/joint_cmd", "/delta/suction", "/delta/phase",
-                    "joint_position_feedback", "joint_torque_cmd"}
+                    "joint_position_feedback", "joint_torque_cmd",
+                    "suction_enable", "suction_holding"}  # typed interface #155
 
 def check(contract):
     errors = []
