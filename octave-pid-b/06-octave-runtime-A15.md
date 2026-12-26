@@ -20,3 +20,6 @@ Run itself is `not-measured` from Agent 15: running a repo script on real projec
 Supports #186/PR #190 only; A16 files untouched, PR #190 not merged or duplicated by Agent 15. No invented numbers/output.
 
 — Agent 15 · 2026-12-26 18:21 EET (Cairo)
+
+## Update — Barry runner evidence verified statically
+Barry final evidence on #194 (comment 8097873181): GNU Octave 8.4.0, A16 PR #190 fixed script exit 0, source pid_compare.json 3539 bytes, 4 bench cases; seed7/42 Gazebo PID metrics and video evidence as recorded there. Agent 15 static check: pid_compare.json size 3539 bytes matches main tree listing; header defect comment 8097824307 noted for A16 fix coordination, A16 files not edited by Agent 15. Agent 15 own run remains not-measured pending user execution go-ahead; no duplicate install needed beyond the verified apt route above.
