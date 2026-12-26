@@ -1,9 +1,11 @@
 """Static AST contract pickplace/scripts/analyze_wobble.py (#478)."""
-import ast, re, unittest
+import ast, hashlib, re, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "pickplace" / "scripts" / "analyze_wobble.py"
+EXPECTED_SIZE = 3656
+EXPECTED_SHA256 = "dd1b281e64eaebb8ab02b58261871494ebc589e443d4a66a9de33fcea84f0836"
 LITERALS = [
     "#!/usr/bin/env python3",
     "Measure cube wobble during suction carry from wobble_log.json",
@@ -46,6 +48,11 @@ UPGRADE = [r"verified", r"validated", r"confirmed", r"confirms",
 
 def errors(text):
     errs = []
+    raw = text.encode()
+    if len(raw) != EXPECTED_SIZE:
+        errs.append("exact size differs")
+    if hashlib.sha256(raw).hexdigest() != EXPECTED_SHA256:
+        errs.append("exact whole-source pin differs")
     for lit in LITERALS:
         if lit not in text:
             errs.append(f"missing: {lit}")
