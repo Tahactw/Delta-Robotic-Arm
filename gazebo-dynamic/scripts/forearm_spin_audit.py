@@ -20,8 +20,8 @@ What this tool proves from the model itself, without running a sim:
   spring can never exert a torque about the rod's own long axis. The
   same holds for the elbow constraint force (applied at the rod origin,
   offset from the COM along the axis) and gravity (acts at the COM).
-  Conclusion: axial spin is an unconstrained, undamped DOF in this
-  model -- exactly as in a real ball-and-socket delta forearm, where it
+  Conclusion (pre-fix, #71 audit): axial spin was an unconstrained,
+  undamped DOF in that model -- exactly as in a real ball-and-socket delta forearm, where it
   is harmless because the rod is axisymmetric and the rod *pair*
   constrains the platform. It cannot push the platform or a held cube
   sideways; lateral cube motion must come from elsewhere (suction
@@ -33,8 +33,10 @@ What this tool proves from the model itself, without running a sim:
   transverse motion. This tool measures that ratio per rod.
 * Seed evidence: closure/pick/saturation from the existing seed 7/42
   result files, showing the platform-level behaviour is sound while
-  spin is free. Rod angular velocity is not logged, so spin rate
-  itself cannot be measured from existing logs -- stated, not guessed.
+  spin is free. Rod angular velocity was not logged then, so spin
+  rate could not be measured from those logs -- stated, not guessed.
+  Post-#88 the tool detects damping/logging dynamically
+  (verdict_text); see FOREARM_SPIN_AUDIT.md.
 
 Exit codes: 0 = audit ran and model matches the audited topology
 (free-but-harmless spin, findings reported); 1 = topology differs from
@@ -236,9 +238,9 @@ def audit_plugin(plugin_path: Optional[Path]) -> list[str]:
     for token, label in (("5000.0*err", "closure stiffness 5000 N/m"),
                          ("4.0*(vAtt - vRod)", "closure damping 4 N*s/m")):
         notes.append(f"{label}: {'present' if token in text else 'NOT FOUND (changed?)'}")
-    if "-1e-5 * spin * axis" in text:
+    if "-1e-5 * spin * axis" in text or "-socketC_ * spin * axis" in text:
         notes.append(
-            "axial socket-friction damping present: -1e-5*(w.u)*u per rod "
+            "axial socket-friction damping present: -socket_c*(w.u)*u per rod "
             "(#82 fix), transverse dynamics untouched"
         )
     else:
