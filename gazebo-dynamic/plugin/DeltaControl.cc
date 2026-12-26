@@ -1,5 +1,5 @@
 // Delta Robot dynamic control + capped suction force (own implementation).
-// Motor joints are real revolute joints driven by torque-limited PD
+// Motor joints are real revolute joints driven by torque-limited PID (ki=0 => PD, #73)
 // (1.40 N.m output-shaft limit = 0.52 holding x 3:1 x eta 0.90).
 // Suction is a capped spring-damper wrench on the dynamic cube, never a weld.
 // Issue #5 (Agent 2): model gravity/inertia feedforward (mirrors
@@ -14,6 +14,7 @@
 #include <gz/sim/components/JointPosition.hh>
 #include <gz/sim/components/JointVelocity.hh>
 #include <gz/sim/components/JointForceCmd.hh>
+#include <gz/sim/components/AngularVelocity.hh>
 #include <gz/sim/components/ExternalWorldWrenchCmd.hh>
 #include <gz/sim/components/Name.hh>
 #include <gz/sim/components/ParentEntity.hh>
@@ -54,7 +55,31 @@ class DeltaControl : public sim::System,
       else std::cerr << "[DeltaControl] ignoring invalid " << name
                      << "=" << v << ", keeping " << dst << "\n";
     };
+    // PID-A (#73): gains SDF-configurable, defaults = validated PID
+    // kp=8 kd=0.55 ki=1.2. PD comparison sets ki=0 (same kp/kd/ff/cap).
+    // ki may be exactly 0, so it cannot use positiveParam.
+    positiveParam("kp", kp_);
+    positiveParam("kd", kd_);
+    if (sdf->HasElement("ki")) {
+      double v = sdf->Get<double>("ki");
+      if (std::isfinite(v) && v >= 0) ki_ = v;
+      else std::cerr << "[DeltaControl] ignoring invalid ki=" << v
+                     << ", keeping " << ki_ << "\n";
+    }
+    std::cerr << "[DeltaControl] gains kp=" << kp_ << " kd=" << kd_
+              << " ki=" << ki_ << (ki_ == 0 ? " (PD)" : " (PID)") << "\n";
     positiveParam("suction_mass", suctionMass_);
+    // ROS2-prep r1 (#80): antispin/sealed_suction 0 disables (before
+    // measurement); defaults on.
+    auto flagParam = [&](const char *name, bool &dst) {
+      if (!sdf->HasElement(name)) return;
+      double v = sdf->Get<double>(name);
+      if (std::isfinite(v)) dst = v != 0;
+    };
+    flagParam("antispin", antispin_);
+    flagParam("sealed_suction", sealedSuction_);
+    std::cerr << "[DeltaControl] antispin=" << antispin_
+              << " sealed_suction=" << sealedSuction_ << "\n";
     positiveParam("suction_cap", suctionCap_);
     positiveParam("suction_half_size", suctionHalf_);
     node_.Subscribe("/delta/joint_cmd", &DeltaControl::OnCmd, this);
@@ -65,7 +90,8 @@ class DeltaControl : public sim::System,
       std::cerr << "[DeltaControl] cannot open results/control_log.csv; "
                    "continuing without control log\n";
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
-            "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2\n";
+            "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2,"
+            "rod_twist_max_deg,cube_lat_mm\n";
   }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
@@ -175,8 +201,8 @@ class DeltaControl : public sim::System,
       double err = (qdes[i] + backlashDir_[i] * dead / 2.0) - q[i];
       if (std::abs(err) < dead) err = 0; else err -= std::copysign(dead, err);
       ff[i] = -gravCoeff * std::cos(q[i]) + inertia * qddDesFilt_[i];
-      double u = 8.0 * err + 0.55 * (qdDesFilt_[i] - qd[i])
-               + 1.2 * integ_[i] + ff[i];
+      double u = kp_ * err + kd_ * (qdDesFilt_[i] - qd[i])
+               + ki_ * integ_[i] + ff[i];
       tau[i] = std::clamp(u, -1.40, 1.40);   // hard output-torque limit
       if (tau[i] != u) saturated = true;
       // Conditional integration: freeze the integrator while saturated
@@ -195,7 +221,7 @@ class DeltaControl : public sim::System,
       const double Rb=0.07465, Rp=0.0347, L2=0.3157, off=0.02835;
       const double phis[3]={1.5707963, 3.6651914, 5.7595865};
       math::Vector3d Fp = math::Vector3d::Zero, Tp = math::Vector3d::Zero;
-      closureErr_ = 0;
+      closureErr_ = 0; rodTwistMax_ = 0;
       for (int i = 0; i < 3; i++) {
         math::Vector3d u(std::cos(phis[i]), std::sin(phis[i]), 0);
         math::Vector3d t(-std::sin(phis[i]), std::cos(phis[i]), 0);
@@ -218,12 +244,42 @@ class DeltaControl : public sim::System,
           math::Vector3d F = 5000.0*err + 4.0*(vAtt - vRod);
           if (!FiniteVec(F)) F = math::Vector3d::Zero;
           else if (F.Length() > 60.0) F = F.Normalized()*60.0;
+          // Forearm spin (#80): ball joints + point wrench leave rod
+          // rotation about its own axis unconstrained. Measure twist
+          // of rod local X vs its initial direction (projected perp
+          // to rod axis); anti-spin torque = -k*twist - c*omega_axis
+          // about the axis (parallelogram pair keeps rods untwisted
+          // on the real robot; this is that constraint, capped).
+          math::Vector3d axis = rpose.Rot().RotateVector(
+              rodEndLocal_[i*2+j]->Normalized());
+          math::Vector3d xcur = rpose.Rot().RotateVector(
+              math::Vector3d::UnitX);
+          xcur -= axis * xcur.Dot(axis);
+          if (!rodRefX_[i*2+j].has_value() && xcur.Length() > 1e-6)
+            rodRefX_[i*2+j] = xcur.Normalized();
+          double twist = 0;
+          if (rodRefX_[i*2+j].has_value() && xcur.Length() > 1e-6) {
+            math::Vector3d xn = xcur.Normalized();
+            twist = std::atan2(axis.Dot(rodRefX_[i*2+j]->Cross(xn)),
+                               rodRefX_[i*2+j]->Dot(xn));
+            rodTwistMax_ = std::max(rodTwistMax_, std::abs(twist));
+          }
+          math::Vector3d antiSpin = math::Vector3d::Zero;
+          if (antispin_) {
+            double omegaAxis = 0;
+            if (auto *av = ecm.Component<
+                    sim::components::WorldAngularVelocity>(rods_[i*2+j]))
+              omegaAxis = av->Data().Dot(axis);
+            double tmag = std::clamp(-0.01 * twist - 0.001 * omegaAxis,
+                                     -0.02, 0.02);
+            antiSpin = axis * tmag;
+          }
           // wrench on rod at its end, equal/opposite on platform
           msgs::Wrench w;
           w.mutable_force()->set_x(F.X()); w.mutable_force()->set_y(F.Y());
           w.mutable_force()->set_z(F.Z());
           math::Vector3d com = rpose.Pos() + rpose.Rot().RotateVector(*rodEndLocal_[i*2+j]*0.5);
-          math::Vector3d Tr = (rodEnd - com).Cross(F);
+          math::Vector3d Tr = (rodEnd - com).Cross(F) + antiSpin;
           w.mutable_torque()->set_x(Tr.X()); w.mutable_torque()->set_y(Tr.Y());
           w.mutable_torque()->set_z(Tr.Z());
           auto *cmd = ecm.Component<sim::components::ExternalWorldWrenchCmd>(rods_[i*2+j]);
@@ -261,13 +317,23 @@ class DeltaControl : public sim::System,
         math::Vector3d target = cup - math::Vector3d(0, 0, suctionHalf_);
         math::Vector3d err = target - cpose.Pos();
         serr = err.Length();
+        cubeLat_ = engaged_ ? std::hypot(err.X(), err.Y()) : -1;
         if (!engaged_ && serr < 0.028) engaged_ = true;
         if (engaged_) {
           math::Vector3d vel = prevCube_.has_value() && dt > 0
               ? (cpose.Pos() - *prevCube_) / dt : math::Vector3d::Zero;
           // gravity comp for the scenario cube mass + spring-damper,
           // force capped (8 N at the validated 50 g default)
-          math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81) + 180.0 * err - 10.0 * vel;
+          // Sealed suction (#80): a sealed cup resists lateral slide
+          // far more than the soft isotropic spring; lateral k/c up,
+          // vertical unchanged, force cap unchanged.
+          math::Vector3d F = math::Vector3d(0, 0, suctionMass_ * 9.81)
+              + (sealedSuction_
+                  ? math::Vector3d(900.0 * err.X(), 900.0 * err.Y(),
+                                   180.0 * err.Z())
+                    - math::Vector3d(30.0 * vel.X(), 30.0 * vel.Y(),
+                                     10.0 * vel.Z())
+                  : 180.0 * err - 10.0 * vel);
           if (!FiniteVec(F)) F = math::Vector3d::Zero;
           else if (F.Length() > suctionCap_) F = F.Normalized() * suctionCap_;
           // tilt alignment torque (keep top face on cup), capped
@@ -287,7 +353,7 @@ class DeltaControl : public sim::System,
         }
         prevCube_ = cpose.Pos();
       }
-    } else { engaged_ = false; prevCube_.reset(); }
+    } else { engaged_ = false; prevCube_.reset(); cubeLat_ = -1; }
     if (t - lastLog_ >= 0.01) {
       lastLog_ = t;
       log_ << t << "," << q[0] << "," << q[1] << "," << q[2] << ","
@@ -298,6 +364,8 @@ class DeltaControl : public sim::System,
            << "," << qdes[0] << "," << qdes[1] << "," << qdes[2]
            << "," << trackErr << "," << (saturated ? 1 : 0)
            << "," << ff[0] << "," << ff[1] << "," << ff[2]
+           << "," << rodTwistMax_ * 180.0 / M_PI
+           << "," << (cubeLat_ < 0 ? -1 : cubeLat_ * 1000.0)
            << "\n"; log_.flush();
     }
   }
@@ -315,11 +383,14 @@ class DeltaControl : public sim::System,
   std::array<sim::Entity,3> joints_{};
   sim::Entity platform_{sim::kNullEntity};
   std::array<sim::Entity,6> rods_{};
-  std::array<std::optional<math::Vector3d>,6> rodEndLocal_, prevRodEnd_, prevAttach_;
+  std::array<std::optional<math::Vector3d>,6> rodEndLocal_, prevRodEnd_, prevAttach_, rodRefX_;
+  double rodTwistMax_{0}, cubeLat_{-1};
+  bool antispin_{true}, sealedSuction_{true};
   double closureErr_{0}; math::Vector3d dbgErr_;
   std::string suctionCube_;
   bool init_{false}, engaged_{false}, warnedMissing_{false};
   double suctionMass_{0.05}, suctionCap_{8.0}, suctionHalf_{0.020};
+  double kp_{8.0}, kd_{0.55}, ki_{1.2};  // PID-A defaults (validated)
   std::optional<math::Vector3d> prevCube_;
   double lastLog_{-1};
   std::ofstream log_;

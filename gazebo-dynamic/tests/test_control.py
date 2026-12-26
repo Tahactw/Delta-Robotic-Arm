@@ -311,3 +311,29 @@ class TestNonFiniteGuards(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPidCompareBench(unittest.TestCase):
+    """PID-A (#73): deterministic PD vs PID step bench."""
+
+    def test_pd_vs_pid_payload(self):
+        import pid_compare as pc
+        pd_m, _ = pc.run_step(0.0, 0.05)
+        pid_m, _ = pc.run_step(pc.KI_PID, 0.05)
+        for m in (pd_m, pid_m):
+            self.assertLessEqual(m["peak_torque_nm"], pc.TORQUE_CAP_NM)
+            self.assertGreater(m["settling_s"], 0)
+            self.assertLess(m["overshoot_pct"], 10)
+        # Integral windup on the step makes PID settling no better
+        # than PD here; the bench must keep showing that honestly.
+        self.assertGreaterEqual(pid_m["settling_s"], pd_m["settling_s"])
+
+    def test_gen_world_gain_env(self):
+        import importlib, os
+        import gen_world
+        os.environ["DELTA_KI"] = "0"
+        try:
+            self.assertIn("<ki>0.0</ki>", gen_world.robot())
+        finally:
+            del os.environ["DELTA_KI"]
+        self.assertNotIn("<ki>", gen_world.robot())

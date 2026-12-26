@@ -1,0 +1,21 @@
+# ros2_control controllers for Delta (ROS2-prep r1, #80).
+# Effort interface mirrors plugin torque control; PID gains are the
+# validated plugin gains (kp=8, kd=0.55, ki=1.2, cap 1.40 N·m).
+# PD comparison: set i: 0.0 (see PID.md).
+controller_manager:
+  ros__parameters:
+    update_rate: 1000  # Hz, matches Gazebo 1 ms physics step
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    delta_effort_controller:
+      type: effort_controllers/JointGroupEffortController
+
+delta_effort_controller:
+  ros__parameters:
+    joints: [motor0, motor1, motor2]
+    command_interfaces: [effort]
+    state_interfaces: [position, velocity, effort]
+    gains:
+      motor0: {p: 8.0, i: 1.2, d: 0.55, i_clamp: 0.03}
+      motor1: {p: 8.0, i: 1.2, d: 0.55, i_clamp: 0.03}
+      motor2: {p: 8.0, i: 1.2, d: 0.55, i_clamp: 0.03}

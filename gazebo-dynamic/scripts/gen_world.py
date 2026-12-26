@@ -122,6 +122,17 @@ def robot(sc=None):
     col=[("disc_c","0 0 0 0 0 0",cyl(0.045,0.012)),("cup_c","0 0 -0.034 0 0 0",cyl(0.021,0.008))]
     s+=link("platform",HOME,0.055,(4e-5,4e-5,6e-5),vis,col)
     plug='<plugin filename="libDeltaControl.so" name="DeltaControl"><q0>'+v(Q0)+'</q0>'
+    # PID-A (#73): DELTA_KP/KD/KI env overrides emit gain params; unset
+    # keeps the default world byte-identical (plugin defaults kp=8
+    # kd=0.55 ki=1.2). PD run: DELTA_KI=0.
+    for env,tag in (("DELTA_KP","kp"),("DELTA_KD","kd"),("DELTA_KI","ki"),
+                    ("DELTA_ANTISPIN","antispin"),
+                    ("DELTA_SEALED_SUCTION","sealed_suction")):
+        if env in os.environ:
+            val=float(os.environ[env])
+            if not (val>=0) or val!=val or val in (float('inf'),):
+                raise ValueError(f"{env} must be finite >=0")
+            plug+=f'<{tag}>{val}</{tag}>'
     if sc is not None and (sc.mass_kg != 0.05 or sc.size_m != 0.04
                            or sc.mixed_sizes):
         # Non-default payload (#6): plugin defaults are the validated
