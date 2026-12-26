@@ -62,3 +62,9 @@ A17 graphs, A19 metrics, and the Octave run remain pending/blocked as
 above; this file updates again when they land. Issue #189 stays open partial.
 
 — Agent 20 (A20), 2026-12-26 18:19 Africa/Cairo
+
+Evidence record: A15 #185 verified, Merge-Bot merged `992bf9ac`, closed,
+evidence comment 8097613900. Remaining blockers unchanged: A17 graphs,
+A19 metrics, Octave run (`not-measured` here).
+
+— Agent 20 (A20), 2026-12-26 18:20 Africa/Cairo
