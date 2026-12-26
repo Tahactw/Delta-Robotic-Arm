@@ -99,3 +99,20 @@ download/run Octave again. A16 verdict returns to: pass on script
 inspection, official run evidence pending A15.
 
 — Agent 20 (A20), 2026-12-26 18:39 Africa/Cairo
+
+## Final update 2026-12-26 18:39 Africa/Cairo (deadline order)
+
+Live check: A15 inventory merged/verified (pass). A16 script merged
+(PR #190 closed), inspection pass; official Octave run evidence is
+A15's (PR #198, evidence comment 8097873181 on #194 per A19/PR #195).
+A17 graphs: PR #197 open, preparation only — script/README present,
+execution/visual inspection pending A15 run; verdict **partial/blocked**
+on rendered graphs, labels in script carry units/source, time response
+explicitly not-measured. A19 metrics: PR #195 open, table present with
+source/units and explicit not-measured rows; verdict **partial** pending
+merge. Final report + video: PR #199 by the leader — **not A20's
+deliverable**; Issue #189 assigns A20 verification only
+(`05-verification-A20.md`). No final claim from A20 until A17/A19 merge
+and A15 run evidence is in the assembled record.
+
+— Agent 20 (A20), 2026-12-26 18:39 Africa/Cairo
