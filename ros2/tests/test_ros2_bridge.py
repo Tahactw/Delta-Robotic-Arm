@@ -112,5 +112,52 @@ class TestUrdf(unittest.TestCase):
         self.assertIn("joint_trajectory_controller", text)
 
 
+class TestVector3dMapping(unittest.TestCase):
+    def test_xyz_order(self):
+        self.assertEqual(cv.joint_cmd_vector3d([0.1, 0.2, 0.3]),
+                         {"x": 0.1, "y": 0.2, "z": 0.3})
+
+    def test_invalid_never_maps(self):
+        for bad in ([float("nan"), 0, 0], [0.1, 0.2], [2.0, 0, 0]):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    cv.joint_cmd_vector3d(bad)
+
+
+class TestTorqueCap(unittest.TestCase):
+    def test_clamp_at_140(self):
+        self.assertEqual(cv.TORQUE_CAP_NM, 1.40)
+        self.assertEqual(cv.clamp_torque(2.5), 1.40)
+        self.assertEqual(cv.clamp_torque(-2.5), -1.40)
+        self.assertEqual(cv.clamp_torque(1.40), 1.40)
+        self.assertEqual(cv.clamp_torque(0.5), 0.5)
+        self.assertEqual(cv.clamp_torque(0), 0.0)
+
+    def test_nonfinite_and_types_rejected(self):
+        for bad in (float("nan"), float("inf"), float("-inf"),
+                    True, "1.0", None):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    cv.clamp_torque(bad)
+
+
+class TestSuctionPhaseMapping(unittest.TestCase):
+    def test_suction_name_and_release(self):
+        self.assertEqual(cv.suction_cmd("cube_0_red"), "cube_0_red")
+        self.assertEqual(cv.suction_cmd(""), "")
+
+    def test_phase_requires_label(self):
+        self.assertEqual(cv.phase_cmd("carry"), "carry")
+        with self.assertRaises(ValueError):
+            cv.phase_cmd("")
+
+    def test_both_reject_csv_control(self):
+        for fn in (cv.suction_cmd, cv.phase_cmd):
+            for bad in ("a,b", "a\nb", "x" * 65, 3, None):
+                with self.subTest(fn=fn.__name__, bad=bad):
+                    with self.assertRaises(ValueError):
+                        fn(bad)
+
+
 if __name__ == "__main__":
     unittest.main()
