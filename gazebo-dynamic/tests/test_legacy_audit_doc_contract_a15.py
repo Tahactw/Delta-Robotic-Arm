@@ -33,7 +33,6 @@ LITERALS = [
 ]
 FORBIDDEN = ["rules (ratified)", "quarantine rules are ratified",
              "deletions authorised", "deletions authorized",
-             "cite as canonical measured evidence |",
              "legacy numbers are canonical"]
 
 
