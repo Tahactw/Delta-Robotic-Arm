@@ -35,6 +35,12 @@ def check(contract):
     suction = limits.get("suction", {})
     if suction.get("force_cap_n") != 8.0 or suction.get("engage_serr_m") != 0.028:
         errors.append("suction cap/engage mismatch vs plugin")
+    if "DEFECT" not in suction.get("law_status", ""):
+        errors.append("suction.law_status defect flag missing (#120/#124)")
+    cols = contract.get("log_columns", [])
+    if len(cols) != 32 or cols[-10:] != ["rod_twist_max_deg", "cube_lat_mm",
+            "engaged", "suction_force_n"] + [f"spin{i}" for i in range(6)]:
+        errors.append("log_columns must be 32 ending engaged,suction_force_n,spin0..spin5")
     def walk(v, path=""):
         if isinstance(v, float) and not math.isfinite(v):
             errors.append(f"non-finite at {path}")
