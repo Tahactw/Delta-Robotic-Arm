@@ -93,8 +93,7 @@ class DeltaControl : public sim::System,
     log_ << "t,q0,q1,q2,tau0,tau1,tau2,px,py,pz,suction,serr,closure_mm,"
             "phase,qdes0,qdes1,qdes2,track_err_rad,saturated,ff0,ff1,ff2,"
             "rod_twist_max_deg,cube_lat_mm,engaged,suction_force_n,"
-            "spin0,spin1,spin2,spin3,spin4,spin5
-";
+            "spin0,spin1,spin2,spin3,spin4,spin5\n";
   }
   void OnCmd(const msgs::Vector3d &m) {
     // Reject non-finite commands: a single NaN/inf would poison integ_
