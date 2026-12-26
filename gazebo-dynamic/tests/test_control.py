@@ -263,6 +263,65 @@ class TestActuatorModel(unittest.TestCase):
             control.ActuatorModel(rate_limit_rad_s=0)
         with self.assertRaises(ValueError):
             control.ActuatorModel(tau_s=-1)
+
+    def test_rejects_nonfinite_parameters(self):
+        # Issue #156: NaN slips past <= 0 / < 0 range checks.
+        for kwargs in [dict(tau_s=float("nan")),
+                       dict(rate_limit_rad_s=float("inf")),
+                       dict(deadband_rad=float("nan")),
+                       dict(quantization_rad=float("inf")),
+                       dict(delay_s=float("nan"))]:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    control.ActuatorModel(**kwargs)
+
+    def test_rejects_nonfinite_and_wrong_dimension_commands(self):
+        m = control.ActuatorModel(tau_s=0, delay_s=0, deadband_rad=0,
+                                  quantization_rad=0,
+                                  rate_limit_rad_s=100)
+        # A rejected first command must not establish the pose.
+        with self.assertRaisesRegex(ValueError, "finite"):
+            m.step([float("nan"), 0.0, 0.0], 0.0)
+        self.assertEqual(m.step([0.0, 0.0, 0.0], 0.0), [0.0, 0.0, 0.0])
+        for bad in ([float("inf"), 0.0, 0.0], [0.0, float("-inf"), 0.0],
+                    [0.0, 0.0], [0.0, 0.0, 0.0, 0.0], []):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    m.step(bad, 0.01)
+        for bad_dt in (float("nan"), float("inf")):
+            with self.subTest(bad_dt=bad_dt):
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    m.step([0.1, 0.0, 0.0], bad_dt)
+        # State survived every rejection: next good step is normal.
+        self.assertEqual(m.step([0.1, 0.0, 0.0], 0.01), [0.1, 0.0, 0.0])
+
+    def test_reset_rejects_bad_pose_and_keeps_state(self):
+        m = control.ActuatorModel(tau_s=0, delay_s=0, deadband_rad=0,
+                                  quantization_rad=0,
+                                  rate_limit_rad_s=100)
+        m.reset([0.0, 0.0, 0.0])
+        for bad in ([float("nan"), 0.0, 0.0], [0.0, 0.0]):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    m.reset(bad)
+        self.assertEqual(m.step([0.1, 0.0, 0.0], 0.01), [0.1, 0.0, 0.0])
+
+    def test_quantization_never_exceeds_rate_limit(self):
+        # rate*dt = 0.01; rounding 0.01 to a 0.006 grid gives 0.012,
+        # an overshoot of quantization/3 before the fix (#156).
+        for goal in (1.0, -1.0):
+            with self.subTest(goal=goal):
+                m = control.ActuatorModel(tau_s=0, delay_s=0,
+                                          deadband_rad=0,
+                                          quantization_rad=0.006,
+                                          rate_limit_rad_s=1.0)
+                m.step([0.0, 0.0, 0.0], 0.0)
+                q = m.step([goal, 0.0, 0.0], 0.01)[0]
+                self.assertLessEqual(abs(q), 0.01 + 1e-12)
+                self.assertAlmostEqual(q / 0.006, round(q / 0.006),
+                                       places=9)
+
+
 class TestNonFiniteGuards(unittest.TestCase):
     """Issue #58: one NaN must not saturate torque / poison the integral."""
 
