@@ -1,7 +1,10 @@
 """Static FILE_MAP contract (Delta #445). Agent 16, 2026-12-26 EET."""
-import pathlib,re
+import pathlib,re,hashlib
 T=(pathlib.Path(__file__).resolve().parents[1]/"FILE_MAP.md").read_text()
 def test_contract():
+    _b=(pathlib.Path(__file__).resolve().parents[1]/"FILE_MAP.md").read_bytes()
+    assert len(_b)==12172, len(_b)
+    assert hashlib.sha256(_b).hexdigest()=="c00e5c3a7e5aad3658b2c3d9da9c1a50c73f6cfb373c188ad1cb5b8f163945fa"
     for s in ["Issue #31","قراءة أسماء الملفات والتوثيق فقط، دون تشغيل أي كود","agent15-file-map",
       "668459454d1f55ad2810207f7ee0ed28f1777977","قائمة غير مقصوصة","Agent 15 · 2026-12-24 (Cairo)",
       "علامة «مستنتج من الاسم» تعني أن التوثيق المقروء لا يشرح الملف",
