@@ -45,3 +45,23 @@ def test_no_upgraded_wording():
                    "corrections applied", "simulation verified by this audit",
                    "findings fixed", "now current", "verified by this audit"]:
         assert phrase not in low, phrase
+
+
+def test_proposed_table_and_limits():
+    t = _t()
+    assert "جدول التصحيح المقترح" in t  # proposed-correction table
+    assert "حدود هذا الفحص" in t        # limits section
+    assert "مقترحات لصاحب الملفات المشتركة" in t  # proposals for owner
+    assert "لا يعدّل أي ملف موجود" in t  # modifies no existing file
+    # 10 proposed rows numbered in table
+    for i in range(1, 11):
+        assert f"| {i} |" in t, i
+
+
+def test_forbidden_variants_broad():
+    low = _t().lower()
+    for phrase in ["fixed", "applied", "ratified", "current for today",
+                   "verified by simulation", "simulation verified",
+                   "audit current", "corrections done", "all corrected",
+                   "now fixed", "has been fixed", "were applied"]:
+        assert phrase not in low, phrase
