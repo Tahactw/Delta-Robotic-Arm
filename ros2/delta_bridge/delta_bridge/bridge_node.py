@@ -8,9 +8,11 @@ unit-tested). Topics:
                                 later stage, stated plainly)
             /delta/suction_cmd  std_msgs/String (cube model name, ''=release)
             /delta/phase_cmd    std_msgs/String (log phase label)
+            /delta/estop        std_msgs/Bool (latched e-stop, #153)
   gz out  : /delta/joint_cmd    gz.msgs.Vector3d   (DeltaControl plugin)
             /delta/suction      gz.msgs.StringMsg
             /delta/phase        gz.msgs.StringMsg
+            /delta/estop        gz.msgs.Boolean
 Invalid commands are dropped with a warning, never forwarded.
 Requires ROS2 Jazzy + Gazebo Harmonic (gz.transport13 / gz.msgs10);
 imports are deferred so conversions/tests run without either stack.
@@ -22,8 +24,9 @@ from .conversions import (joint_cmd_vector3d, phase_cmd, suction_cmd,
 def main(args=None):
     import rclpy
     from rclpy.node import Node
-    from std_msgs.msg import Float64MultiArray, String
+    from std_msgs.msg import Bool, Float64MultiArray, String
     from trajectory_msgs.msg import JointTrajectory
+    from gz.msgs10.boolean_pb2 import Boolean
     from gz.msgs10.stringmsg_pb2 import StringMsg
     from gz.msgs10.vector3d_pb2 import Vector3d
     from gz.transport13 import Node as GzNode
@@ -35,6 +38,7 @@ def main(args=None):
             self.pub_q = gz.advertise("/delta/joint_cmd", Vector3d)
             self.pub_suction = gz.advertise("/delta/suction", StringMsg)
             self.pub_phase = gz.advertise("/delta/phase", StringMsg)
+            self.pub_estop = gz.advertise("/delta/estop", Boolean)
             self.create_subscription(Float64MultiArray, "/delta/joint_cmd",
                                      self.on_joint_cmd, 10)
             self.create_subscription(JointTrajectory, "/delta/trajectory",
@@ -43,6 +47,7 @@ def main(args=None):
                                      self.on_suction, 10)
             self.create_subscription(String, "/delta/phase_cmd",
                                      self.on_phase, 10)
+            self.create_subscription(Bool, "/delta/estop", self.on_estop, 10)
             self.get_logger().info("delta_bridge up: ROS2 -> gz /delta/*")
 
         def _send_q(self, q):
@@ -82,6 +87,10 @@ def main(args=None):
                 self.pub_phase.publish(m)
             except ValueError as e:
                 self.get_logger().warning(f"dropped phase_cmd: {e}")
+
+        def on_estop(self, msg):
+            m = Boolean(); m.data = bool(msg.data); self.pub_estop.publish(m)
+            self.get_logger().warning(f"estop={m.data}")
 
     rclpy.init(args=args)
     node = DeltaBridge()
