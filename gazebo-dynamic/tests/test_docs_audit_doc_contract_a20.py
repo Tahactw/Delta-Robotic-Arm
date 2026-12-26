@@ -208,3 +208,17 @@ def test_forbidden_category_v10():
     ]
     for p in patterns:
         assert not re.search(p, low), p
+
+
+def test_forbidden_category_v11():
+    import re
+    low = _t().lower()
+    patterns = [
+        r"\b(?:wonderful|superb|outstanding|brilliant|ideal|optimal|fantastic|amazing|acceptable|satisfactory|approved)\b",
+        r"(?:audit|document|corrections|proposals|findings|everything)\W+(?:\w+\W+){0,4}(?:complete|finished|done)",
+        r"(?:الفحص|التدقيق|المستند|النتائج|المقترحات|التصحيحات|كل شيء)\W+(?:\S+\W+){0,3}(?:ممتاز|ممتازة|مثالي|مثالية|رائع|رائعة|مقبول|مقبولة)",
+        r"(?:اكتمال|الاكتمال)\W+(?:\S+\W+){0,3}(?:النتائج|المشاكل|كل شيء)",
+        r"(?:النتائج|المشاكل|كل شيء)\W+(?:\S+\W+){0,3}(?:اكتمال|الاكتمال)",
+    ]
+    for p in patterns:
+        assert not re.search(p, low), p
