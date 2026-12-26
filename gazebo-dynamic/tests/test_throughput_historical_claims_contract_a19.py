@@ -272,6 +272,14 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
             r"plugin[^\n]{0,60}put together",
             r"hardcoded[^\n]{0,60}up to date",
             r"16/20[^\n]{0,60}counts again",
+            r"13\.0[^\n]{0,60}\bapplicable\b",
+            r"(switch|put)[^\n]{0,60}(failed|withdrawn)[^\n]{0,60}into service",
+            r"(crash|sigabrt)[^\n]{0,60}\bsettled\b",
+            r"force mode[^\n]{0,40}go-to",
+            r"--force[^\n]{0,40}preferred route",
+            r"agent 3[^\n]{0,60}(fresh|new) figures",
+            r"preflight[^\n]{0,40}gets gazebo going",
+            r"plugin[^\n]{0,60}pieced together",
         ):
             self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
