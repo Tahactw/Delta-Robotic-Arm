@@ -40,13 +40,12 @@ def errors(cfg_text, sdf_text):
     chk("config sdf", (sdf_el.get("version"), t(cfg, "sdf")),
         ("1.10", "model.sdf"))
     chk("author", t(cfg, "author/name"), "Dash — Squad 1 Leader")
-    desc = t(cfg, "description") or ""
-    for s in ["meshes tessellated from STEP solids",
-              "anchors measured from the STEP",
-              "3 actuated revolute joints",
-              "6 universal-jointed forearm rods"]:
-        if s not in desc:
-            errs.append(f"description missing: {s}")
+    chk("description", t(cfg, "description"),
+        "Delta robot built from the STEP assembly (Delta X 1.STEP): "
+        "meshes tessellated from STEP solids (static frame/MainBox/"
+        "gearboxes/steppers, Outer Arms, OuterArm1 rods, MovingBase), "
+        "anchors measured from the STEP, 3 actuated revolute joints, "
+        "6 universal-jointed forearm rods.")
     chk("sdf version", root.get("version"), "1.10")
     models = root.findall("model"); chk("models", len(models), 1)
     if not models:
@@ -95,6 +94,11 @@ class DeltaFixedModel(unittest.TestCase):
 
     def test_mutations_fail(self):
         self.assertTrue(errors(self.cfg.replace("3.0.0", "3.0.1"), self.sdf))
+        for mut in ["Dynamics measured and verified.", "Verified dynamics.",
+                    "Measured performance confirmed.",
+                    "Simulation verified."]:
+            self.assertTrue(errors(self.cfg.replace(
+                "</description>", f" {mut}</description>"), self.sdf), mut)
         for old, new in [
                 ('<sdf version="1.10">', '<sdf version="1.9">'),
                 ("<self_collide>false</self_collide>",
