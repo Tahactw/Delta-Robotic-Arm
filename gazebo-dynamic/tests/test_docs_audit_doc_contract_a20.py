@@ -96,3 +96,14 @@ def test_forbidden_variants_final():
                    "adopted", "updated for today", "updated-for-today",
                    "matches", "updated"]:
         assert phrase not in low, phrase
+
+
+def test_forbidden_variants_v4():
+    low = _t().lower()
+    for phrase in ["in-effect", "in effect", "taken-effect", "taken effect",
+                   "reflects-current-state", "reflects current state",
+                   "simulation-validated", "simulation validated",
+                   "verified-in-simulation", "verified in simulation",
+                   "findings-handled", "findings handled",
+                   "now-true-for-today", "now true for today"]:
+        assert phrase not in low, phrase
