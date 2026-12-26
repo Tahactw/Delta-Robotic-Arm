@@ -15,10 +15,10 @@ def test_contract():
         assert s in T, s
     for pat in [r"map is (current|up-to-date|complete)",r"inferred.*(confirmed|verified)",
       r"code was (opened|read|run)",r"simulation (was )?(run|verified)",r"generated files are present",
-      r"later files are already covered",r"الخريطة (حالية|محدثة|كاملة)",r"مستنتج.*(مؤكد|تم التحقق)"]:
+      r"later files are already covered",r"الخريطة (حالية|محدثة|كاملة)",r"مستنتج.*(مؤكد|تم التحقق)",
       r"(current|complete|up-to-date).{0,30}(map|tree)",r"(confirmed|verified).{0,30}inferred",
       r"(opened|read|ran).{0,20}code",r"sim(ulation)?.{0,20}(verified|run)",
-      r"generated.{0,20}(present|in tree)",r"later files.{0,20}covered",
+      r"generated.{0,20}(present|in tree)",r"later files.{0,20}covered"]:
         assert not re.search(pat,T,re.I), pat
 if __name__=="__main__":
     test_contract();print("PASS FILE_MAP contract")
