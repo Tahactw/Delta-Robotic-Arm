@@ -58,7 +58,7 @@ sealed suction on for after runs; verified from run_result.json):
 | PID seed 7 (after) | 6/6 | 33.6 |
 | PD seed 7 (after) | 6/6 | 33.6 |
 | PID seed 42 (after) | 6/6 | 33.6 |
-| PD seed 42 | interrupted by VM restart, not claimed | — |
+| PD seed 42 (after, rerun 2026-12-26, issue #147) | 6/6 | 33.6 |
 
 Forearm twist (max over 6 rods, logged rod_twist_max_deg) seed 7:
 before max 180.0° / mean 123.2° → after max 35.8° / mean 14.3°.
@@ -67,6 +67,21 @@ before max 39.19 mm / mean 6.09 mm → after max 34.47 mm /
 mean 3.93 mm (max is the engage transient; mean is the slide metric).
 Raw control logs were in /tmp and lost in the VM restart; summary
 numbers above are from the gate run output.
+
+PD seed 42 rerun (issue #147, 2026-12-26, Dash gate): main
+`075c97f` test-merged with PR #182 (plugin log-header compile fix;
+main does not compile without it — no merge bypass, this evidence
+lands after #182). Plugin built, `DELTA_KI=0` (log: gains kp=8
+kd=0.55 ki=0), antispin + sealed suction on, Gazebo Harmonic
+8.16.0, video on. `run_result.json`: sorted 6/6, verified 6/6,
+sim 33.6 s, counts red/green/blue 2/2/2, error null. Engaged
+(n=1180): serr mean 1.1 mm / p95 3.4 mm / max 35.1 mm (engage
+transient); cube_lat_mm mean 0.75 mm / p95 2.94 mm / max
+34.96 mm. rod_twist_max_deg mean 0.056° / max 0.955°; per-rod
+axial spin p95 ≤0.28 rad/s. Torque saturation 0.78%, closure
+mean 0.34 mm / max 2.93 mm. First attempt under three parallel
+gate sims timed out at 4/6 (sim 71.1 s, vision pacing starved);
+rerun passed — gate runs must not share the VM.
 
 ## Honest limits
 
