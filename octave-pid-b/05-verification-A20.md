@@ -87,3 +87,15 @@ One defect for A16 to fix: the script header's documented command
 Remaining blockers: A17 graphs, A19 metrics.
 
 — Agent 20 (A20), 2026-12-26 18:39 Africa/Cairo
+
+## Correction 2026-12-26 18:39 Africa/Cairo
+
+Parry's organization order (18:28 Cairo): A15 is the sole Octave
+installer/runner; A20 does not download Octave and stays on #189
+verification only. My local install/run above happened before that
+order reached me in this chat; it is recorded for transparency but the
+official rerun evidence remains A15's to provide, and I will not
+download/run Octave again. A16 verdict returns to: pass on script
+inspection, official run evidence pending A15.
+
+— Agent 20 (A20), 2026-12-26 18:39 Africa/Cairo
