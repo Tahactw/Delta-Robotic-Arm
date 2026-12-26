@@ -4,6 +4,7 @@ Exact bound phrases + forbidden-upgrade assertions (append mutation
 must fail). Read-only, no simulation, no invented numbers.
 """
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -58,19 +59,34 @@ class TestForearmSpinAuditDocContract(unittest.TestCase):
                       "tau_fit is an in-task envelope estimate (#109),\nnot a free-decay constant"):
             self.assertIn(token, self.txt)
 
-    def test_forbidden_upgrades(self):
-        for forbidden in ("thresholds are an approved gate",
-                          "thresholds passed the gate",
-                          "residual limit is met",
-                          "residual ≤0.1 rad/s is met",
-                          "sections below describe the current model",
-                          "pre-fix sections are the current model",
-                          "a new simulation was rerun for the audit",
-                          "simulation was rerun for this audit",
-                          "forearm spin explains lateral cube sliding",
-                          "spin explains lateral sliding"):
-            self.assertNotIn(forbidden, self.txt)
+    def test_6_of_6_rows_pinned(self):
+        for token in ("| 7 | 6/6 | 0.2748 mm | 2.704 mm | 0.987% |",
+                      "| 42 | 6/6 | 0.2797 mm | 2.902 mm | 0.984% |",
+                      "| PID seed7 final default | 6/6 |",
+                      "| PID seed42 final | 6/6 |",
+                      "| PD seed7 final | 6/6 |",
+                      "| PD seed42 final | 6/6 |"):
+            self.assertIn(token, self.txt)
 
+    def test_forbidden_upgrades(self):
+        low = self.txt.lower()
+        patterns = [
+            r"thresholds?[^.\n]{0,40}(approved|passed|pass)[^.\n]{0,20}gate",
+            r"(approved|passed)[^.\n]{0,20}gate[^.\n]{0,40}thresholds?",
+            r"residual[^.\n]{0,30}\b(is|now|was)\b[^.\n]{0,10}\bmet\b",
+            r"sections?[^.\n]{0,30}describe[^.\n]{0,20}current model",
+            r"pre-fix sections?[^.\n]{0,30}current model",
+            r"simulation was rerun",
+            r"reran (a |the )?simulation",
+            r"spin explains[^.\n]{0,40}sliding",
+            r"sliding[^.\n]{0,40}explained by[^.\n]{0,20}spin",
+        ]
+        # The doc's own negated bounds are allowed; strip exact negations.
+        scrubbed = low.replace("sliding is not explained by forearm spin", "")
+        scrubbed = scrubbed.replace("no simulation was rerun", "")
+        scrubbed = scrubbed.replace("residual ≤0.1 rad/s proposed is\nnot met", "")
+        for pat in patterns:
+            self.assertIsNone(re.search(pat, scrubbed), pat)
 
 if __name__ == "__main__":
     unittest.main()
