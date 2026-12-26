@@ -4,8 +4,10 @@ Thin shell only: all validation lives in conversions.py (stdlib,
 unit-tested). Topics:
   ROS2 in : /delta/joint_cmd    std_msgs/Float64MultiArray [q0,q1,q2]
             /delta/trajectory   trajectory_msgs/JointTrajectory
-                                (first point applied; streaming is a
-                                later stage, stated plainly)
+                                (all points executed in order at
+                                their time_from_start; a new
+                                trajectory/joint_cmd preempts pending
+                                points)
             /delta/suction_cmd  std_msgs/String (cube model name, ''=release)
             /delta/phase_cmd    std_msgs/String (log phase label)
   gz out  : /delta/joint_cmd    gz.msgs.Vector3d   (DeltaControl plugin)
@@ -15,11 +17,13 @@ Invalid commands are dropped with a warning, never forwarded.
 Requires ROS2 Jazzy + Gazebo Harmonic (gz.transport13 / gz.msgs10);
 imports are deferred so conversions/tests run without either stack.
 """
-from .conversions import (sanitize_label, trajectory_point_cmd,
+from .conversions import (sanitize_label, trajectory_schedule,
                           validate_joint_cmd)
 
 
 def main(args=None):
+    import threading
+
     import rclpy
     from rclpy.node import Node
     from std_msgs.msg import Float64MultiArray, String
@@ -31,6 +35,7 @@ def main(args=None):
     class DeltaBridge(Node):
         def __init__(self):
             super().__init__("delta_bridge")
+            self._timers = []
             gz = GzNode()
             self.pub_q = gz.advertise("/delta/joint_cmd", Vector3d)
             self.pub_suction = gz.advertise("/delta/suction", StringMsg)
@@ -50,21 +55,41 @@ def main(args=None):
             m.x, m.y, m.z = q
             self.pub_q.publish(m)
 
+        def _cancel_pending(self):
+            for timer in self._timers:
+                timer.cancel()
+            self._timers = []
+
         def on_joint_cmd(self, msg):
             try:
-                self._send_q(validate_joint_cmd(msg.data))
+                q = validate_joint_cmd(msg.data)
+                self._cancel_pending()
+                self._send_q(q)
             except ValueError as e:
                 self.get_logger().warning(f"dropped joint_cmd: {e}")
 
         def on_trajectory(self, msg):
-            if not msg.points:
-                self.get_logger().warning("dropped empty trajectory")
-                return
             try:
-                self._send_q(trajectory_point_cmd(
-                    msg.joint_names, msg.points[0].positions))
+                schedule = trajectory_schedule(
+                    msg.joint_names,
+                    [(pt.positions,
+                      pt.time_from_start.sec
+                      + pt.time_from_start.nanosec * 1e-9)
+                     for pt in msg.points])
             except ValueError as e:
                 self.get_logger().warning(f"dropped trajectory: {e}")
+                return
+            self._cancel_pending()
+            delay = 0.0
+            for step_delay, q in schedule:
+                delay += step_delay
+                if delay <= 0:
+                    self._send_q(q)
+                else:
+                    timer = threading.Timer(delay, self._send_q, [q])
+                    timer.daemon = True
+                    timer.start()
+                    self._timers.append(timer)
 
         def on_suction(self, msg):
             try:
