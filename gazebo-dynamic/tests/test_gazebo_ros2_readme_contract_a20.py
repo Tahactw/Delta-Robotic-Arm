@@ -54,3 +54,11 @@ def test_next_stages_future():
     assert "Next stages (need ROS2 Jazzy + gz_ros2_control installed):" in t
     assert "seed 7+42 gate" in t
     assert "E-stop" in t
+
+
+def test_no_upgraded_wording():
+    t = _t().lower()
+    for phrase in ["hardware present", "canonical", "next stages done",
+                   "runtime present", "hardware interface present",
+                   "already done", "now canonical"]:
+        assert phrase not in t, phrase
