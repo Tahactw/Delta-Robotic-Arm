@@ -6,9 +6,13 @@ proves, per seed: every commanded suction episode engaged (serr < 28 mm,
 the plugin latch threshold), no episode ended separated (serr >= 28 mm at
 release = drop proxy), and every cube ended sorted+verified in its box.
 Reports post-engagement serr (cup-target to cube-centre distance) mean/p95/
-max and excursions beyond 28 mm as slip/lag evidence. The log has no force
-or engaged-latch column, so force saturation cannot be measured directly;
-the spring-term proxy k*serr (k=180 N/m) vs the 8 N cap is labelled as such.
+max and excursions beyond 28 mm as slip/lag evidence. Prefer the
+engaged/suction_force_n columns when present (32-column log) for latch and
+force-saturation evidence; this gate still reports the spring-term proxy
+k*serr (k=180 N/m target/baseline law only) vs the 8 N cap, labelled as
+such. Merged plugin lateral k900/c30 is DEFECT #120 pending Option A
+alignment to 180/10 (Dash/A4); physical gate debt (compile + seed 7/42
+serr/lateral/engaged/force, sorted/verified 6/6) remains open.
 
 Exit codes: 0 = gate PASS, 1 = gate FAIL, 2 = no usable data.
 Stdlib only. Agent 16, Issue #74.
@@ -17,7 +21,7 @@ import argparse, csv, json, statistics, sys
 from pathlib import Path
 
 ENGAGE_MM = 28.0
-SPRING_K = 180.0   # N/m, plugin DeltaControl.cc
+SPRING_K = 180.0   # N/m, target/baseline law; merged lateral 900 is DEFECT #120
 CAP_N = 8.0        # suction force cap at validated 50 g default
 WEIGHT_N = 0.05 * 9.81
 
@@ -104,7 +108,7 @@ def main(argv=None):
     ok = all(r["pass"] for r in reports)
     print("RESULT:", "PASS adhesion held every episode, no drop proxy, all cubes placed"
           if ok else "FAIL see per-seed lines above")
-    print("NOTE: log has no force/engaged column; spring proxy excludes damping+gravity-comp vectors.")
+    print("NOTE: prefer engaged/suction_force_n columns when present (32-col log); spring proxy k=180 is target/baseline only, merged k900/c30 DEFECT #120, excludes damping+gravity-comp vectors.")
     return 0 if ok else 1
 
 if __name__ == "__main__":
