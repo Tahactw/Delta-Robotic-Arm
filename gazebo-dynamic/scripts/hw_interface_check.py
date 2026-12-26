@@ -29,6 +29,9 @@ def check(contract):
     for key, want in PID.items():
         if limits.get("pid", {}).get(key) != want:
             errors.append(f"pid.{key}={limits.get('pid', {}).get(key)} != validated {want}")
+    freeze = limits.get("pid", {}).get("integral_freeze_condition", "")
+    if "tau != u" not in freeze or "err*u > 0" not in freeze:
+        errors.append("pid.integral_freeze_condition missing exact freeze condition")
     suction = limits.get("suction", {})
     if suction.get("force_cap_n") != 8.0 or suction.get("engage_serr_m") != 0.028:
         errors.append("suction cap/engage mismatch vs plugin")
