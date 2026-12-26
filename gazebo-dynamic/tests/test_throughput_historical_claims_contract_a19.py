@@ -110,11 +110,23 @@ class TestThroughputHistoricalClaims(unittest.TestCase):
                        "claim is withdrawn", "never controller counters",
                        "without launching gazebo", "not compiled",
                        "no new measured\nnumbers are claimed here",
-                       "earlier `pickplace/` version of this\nwork is superseded"):
+                       "earlier `pickplace/` version of this\nwork is superseded",
+                       "past the old crash point) but verified only"):
             scrubbed = scrubbed.replace(phrase, "")
         self.assertIsNone(re.search(
             r"13\.0[^\n]{0,40}\b(valid|verified|recommended|current|passed)\b",
             scrubbed))
+        for pat in (
+            r"13\.0[^\n]{0,60}(can be used|use again|usable|صالحة|استخدم)",
+            r"(صالحة|استخدم)[^\n]{0,60}13\.0",
+            r"(failed|withdrawn)[^\n]{0,60}\b(use|production|recommended|current)\b",
+            r"\buse\b[^\n]{0,60}(failed|withdrawn)",
+            r"(crash|sigabrt)[^\n]{0,60}\b(measured|passed|verified)\b",
+            r"\b(measured|passed|verified)\b[^\n]{0,60}(crash|sigabrt)",
+            r"new measured numbers[^\n]{0,60}(produced|claimed|agent 3)",
+            r"(produced|claimed)[^\n]{0,60}new measured numbers",
+        ):
+            self.assertIsNone(re.search(pat, scrubbed), pat)
         for sentence in re.split(r"[.\n]", scrubbed):
             words = set(re.findall(r"[a-z0-9./-]+", sentence))
             if "13.0" in sentence and words & {"valid", "verified", "recommended", "current", "passed"}:
