@@ -4,7 +4,9 @@
   "source_of_truth": "current gazebo-dynamic code on main (plugin/DeltaControl.cc, scripts/main.py, scripts/control.py)",
   "signals": [
     {"name": "/delta/joint_cmd", "direction": "control_to_hardware", "type": "Vector3d (q0,q1,q2)", "unit": "rad", "rate_hz": 20, "note": "desired joint angles, published per 50 ms chunk; q=0 upper arm horizontal per kinematics convention"},
-    {"name": "/delta/suction", "direction": "control_to_hardware", "type": "StringMsg", "unit": "typed boolean engage/release at bridge; wire cube name or empty=release (#155)", "rate_hz": null, "note": "sim addressing only; real hardware needs a boolean/valve signal [يُستكمل: نوع مشغّل الشفط الحقيقي]"},
+    {"name": "/delta/suction", "direction": "control_to_hardware", "type": "StringMsg", "unit": "typed boolean engage/release at bridge; wire cube name or empty=release (#155)", "rate_hz": null, "note": "internal sim addressing only: cube name must never cross the hardware/ROS2 boundary; translation at the sim boundary only; gpio mock prep is not an approved interface"},
+    {"name": "suction_enable", "direction": "control_to_hardware", "type": "bool", "unit": "engage/release", "rate_hz": null, "note": "typed suction command (#155; A16 fold-in); cube name is internal sim addressing translated at the sim boundary only and must never cross the hardware/ROS2 boundary; gpio mock prep is not an approved interface; real actuator type [يُستكمل: نوع مشغّل الشفط الحقيقي]"},
+    {"name": "suction_holding", "direction": "hardware_to_control", "type": "bool", "unit": "holding/not holding", "rate_hz": null, "note": "typed suction feedback (#155; A16 fold-in); sim engaged latch is not hardware proof; real vacuum/engagement sensor [يُستكمل: حساس الانخراط/الفراغ الحقيقي]"},
     {"name": "/delta/phase", "direction": "control_to_hardware", "type": "StringMsg", "unit": "phase label", "rate_hz": null, "note": "logging/diagnostics only, not a safety signal"},
     {"name": "/model/conveyor/link/belt/track_cmd_vel", "direction": "control_to_hardware", "type": "Double", "unit": "m/s", "rate_hz": null, "note": "belt speed command, validated default 0.10 m/s"},
     {"name": "joint_position_feedback", "direction": "hardware_to_control", "type": "3x double (q0,q1,q2)", "unit": "rad", "rate_hz": null, "note": "sim: JointPosition component; real encoder type/resolution [يُستكمل: نوع الإنكودر ودقته]"},
@@ -31,5 +33,5 @@
     "power, wiring, driver, motor model beyond 0.52 N·m holding + 3:1: [يُستكمل: غير موثقة]"
   ],
   "log_columns": ["t", "q0", "q1", "q2", "tau0", "tau1", "tau2", "px", "py", "pz", "suction", "serr", "closure_mm", "phase", "qdes0", "qdes1", "qdes2", "track_err_rad", "saturated", "ff0", "ff1", "ff2", "rod_twist_max_deg", "cube_lat_mm", "engaged", "suction_force_n", "spin0", "spin1", "spin2", "spin3", "spin4", "spin5"],
-  "sim_real_boundary": "ROS2/hardware layer must preserve: joint_cmd rad @20Hz, torque cap 1.40, PID gains, suction engage semantics; replace cube-name suction addressing and ground-truth feedback with real sensors before hardware use."
+  "sim_real_boundary": "ROS2/hardware layer must preserve: joint_cmd rad @20Hz, torque cap 1.40, PID gains, suction_enable bool command and suction_holding bool feedback semantics; cube name is internal sim addressing, translated at the sim boundary only, and must never cross the hardware/ROS2 boundary; gpio mock prep is not an approved interface; replace ground-truth feedback with real sensors before hardware use."
 }
