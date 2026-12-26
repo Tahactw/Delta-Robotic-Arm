@@ -1,0 +1,76 @@
+"""Static contract test for gazebo-dynamic/FOREARM_SPIN_AUDIT.md (#426).
+
+Exact bound phrases + forbidden-upgrade assertions (append mutation
+must fail). Read-only, no simulation, no invented numbers.
+"""
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DOC = ROOT / "gazebo-dynamic" / "FOREARM_SPIN_AUDIT.md"
+
+
+class TestForearmSpinAuditDocContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.txt = DOC.read_text(encoding="utf-8")
+
+    def test_dated_audit_no_rerun(self):
+        for token in ("Independent verification by Agent 17, Cairo 2026-12-26",
+                      "Issue #71", "main `2cff88c3`",
+                      "No simulation was rerun",
+                      "seed evidence is from the existing seed 7/42 logs",
+                      "No shared model or\nplugin files were edited"):
+            self.assertIn(token, self.txt)
+
+    def test_status_pre_fix_bound(self):
+        for token in ("audit PR #79 and fix PR #88 merged",
+                      "integration PR #108 merged",
+                      "describe the pre-fix model at `2cff88c3` unless stated"):
+            self.assertIn(token, self.txt)
+
+    def test_diagnosis_bound(self):
+        for token in ("axial spin is an unconstrained, undamped DOF",
+                      "Spin alone\n  cannot push the platform or a held cube sideways",
+                      "lateral cube\n  sliding is not explained by forearm spin"):
+            self.assertIn(token, self.txt)
+
+    def test_pre_fix_seed_baselines_exact(self):
+        for token in ("seed7 closure\n0.2748/2.704 mm saturation 0.987%",
+                      "seed42 0.2797/2.902 mm 0.984%"):
+            self.assertIn(token, self.txt)
+
+    def test_fix_bound(self):
+        for token in ("4.702e-05 kg·m² (47.02×) before →",
+                      "1.0e-06 kg·m² (1.00×) after",
+                      "c = 1e-5", "`spin0..spin5` columns"):
+            self.assertIn(token, self.txt)
+
+    def test_retune_bound(self):
+        for token in ("antispin `c=0.00019`", "`k=0.01`, cap `0.02` unchanged",
+                      "`zeta=1.0`", "PID seed42 final", "PD seed42 final"):
+            self.assertIn(token, self.txt)
+
+    def test_honest_limits_proposed_not_gate(self):
+        for token in ("Spin\nthresholds in #109 are PROPOSED pending Dash/Remy, not gates",
+                      "residual ≤0.1 rad/s proposed is\nnot met (0.25–0.38) and remains proposed, not a gate",
+                      "run-to-run\nvariance under CPU contention is the same order as the retune effect",
+                      "tau_fit is an in-task envelope estimate (#109),\nnot a free-decay constant"):
+            self.assertIn(token, self.txt)
+
+    def test_forbidden_upgrades(self):
+        for forbidden in ("thresholds are an approved gate",
+                          "thresholds passed the gate",
+                          "residual limit is met",
+                          "residual ≤0.1 rad/s is met",
+                          "sections below describe the current model",
+                          "pre-fix sections are the current model",
+                          "a new simulation was rerun for the audit",
+                          "simulation was rerun for this audit",
+                          "forearm spin explains lateral cube sliding",
+                          "spin explains lateral sliding"):
+            self.assertNotIn(forbidden, self.txt)
+
+
+if __name__ == "__main__":
+    unittest.main()
