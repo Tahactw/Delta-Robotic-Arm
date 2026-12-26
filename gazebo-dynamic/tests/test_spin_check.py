@@ -108,6 +108,29 @@ class SpinCheckTests(unittest.TestCase):
         self.assertIn("non-finite/unparseable spin values", result["stop"])
         self.assertEqual(spin_check.main([str(self.path)]), 1)
 
+    def test_multifile_precedence_both_orders(self):
+        good = Path(self.tmp.name) / "good.csv"
+        stop = Path(self.tmp.name) / "stop.csv"
+        write_log(good, lambda t, j: 0.5)
+        write_log(stop, lambda t, j: 0.0)
+        self.assertEqual(spin_check.main([str(stop), "/nonexistent/x.csv"]), 2)
+        self.assertEqual(spin_check.main(["/nonexistent/x.csv", str(stop)]), 2)
+        self.assertEqual(spin_check.main([str(good), str(stop)]), 1)
+        self.assertEqual(spin_check.main([str(stop), str(good)]), 1)
+
+    def test_short_log_boundary(self):
+        write_log(self.path, lambda t, j: 0.5, n=9)
+        self.assertTrue(spin_check.analyse(str(self.path))["unusable"])
+        self.assertEqual(spin_check.main([str(self.path)]), 2)
+        write_log(self.path, lambda t, j: 0.5, n=10)
+        self.assertFalse(spin_check.analyse(str(self.path))["unusable"])
+        # Malformed rows reducing usable below 10 also unusable.
+        write_log(self.path, lambda t, j: 0.5, n=12,
+                  suction_fn=lambda t: "bad" if t < 0.03 else 0)
+        result = spin_check.analyse(str(self.path))
+        self.assertLess(result["rows"], 10)
+        self.assertTrue(result["unusable"])
+
     def test_missing_file_exit2(self):
         self.assertEqual(spin_check.main(["/nonexistent/log.csv"]), 2)
 
