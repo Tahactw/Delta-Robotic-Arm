@@ -35,6 +35,25 @@ class TestSuctionTightnessDocContract(unittest.TestCase):
         for token in ("9.10", "20.20", "0.19", "0.41", "#83"):
             self.assertIn(token, self.txt)
 
+    def test_83_exact_bound_phrases_no_upgrade(self):
+        # Exact analytic/model-only bound phrases from the doc.
+        for token in ("قبل/بعد تحليلي", "نموذج كتلة نقطية",
+                      "الأرقام التحليلية أدناه تصف القانون المستهدف فقط",
+                      "هذا تحليل نموذج لا بديل عن بوابة Gazebo"):
+            self.assertIn(token, self.txt)
+        # Upgraded wording must fail: analytic numbers are not measured.
+        for forbidden in ("Gazebo-measured", "measured in Gazebo",
+                          "بوابة Gazebo ناجحة للأرقام التحليلية"):
+            self.assertNotIn(forbidden, self.txt)
+
+    def test_defect_exact_bound_phrases_no_hardware_upgrade(self):
+        for token in ("وهو عيب مفتوح", "ولا تُستخدم قيم 900/30 كهاردوير",
+                      "الدين الفيزيائي مفتوح"):
+            self.assertIn(token, self.txt)
+        for forbidden in ("900/30 hardware", "hardware values 900/30",
+                          "قيم 900/30 كهاردوير معتمدة"):
+            self.assertNotIn(forbidden, self.txt)
+
     def test_defect_bound_explicit(self):
         for token in ("k=900/c=30", "#120/#124", "180/10",
                       "compile", "sorted/verified"):
