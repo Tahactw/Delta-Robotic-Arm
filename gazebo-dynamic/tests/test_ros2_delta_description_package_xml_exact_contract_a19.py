@@ -19,13 +19,13 @@ class TestDeltaDescriptionPackageXmlExactContract(unittest.TestCase):
         cls.lines = cls.data.decode("utf-8").splitlines()
 
     def test_exact_source_pin(self):
-        self.assertEqual(len(self.data), 481)
+        self.assertEqual(len(self.data), 932)
         self.assertEqual(
             hashlib.sha256(self.data).hexdigest(),
-            "ebfb73a92b392774119ebc73e9372e5fc2a2c72238b6db70d64d91e2e08756bb")
+            "4acbbbc172920b6efcef86492c3c113d444290607c35040515b34c348982351a")
 
     def test_structured_pins(self):
-        self.assertEqual(len(self.lines), 12)
+        self.assertEqual(len(self.lines), 20)
         self.assertEqual(self.lines[0], '<?xml version="1.0"?>')
         self.assertEqual(self.lines[-1], "</package>")
         root = ET.fromstring(self.data.decode("utf-8"))
@@ -33,13 +33,20 @@ class TestDeltaDescriptionPackageXmlExactContract(unittest.TestCase):
         self.assertEqual(root.get("format"), "3")
         self.assertEqual([c.tag for c in root], [
             "name", "version", "description", "maintainer", "license",
-            "buildtool_depend", "depend", "depend", "export"])
+            "buildtool_depend", "depend", "depend",
+            "exec_depend", "exec_depend", "exec_depend",
+            "exec_depend", "exec_depend", "export"])
         self.assertEqual(root.findtext("name"), "delta_description")
         self.assertEqual(root.findtext("version"), "0.1.0")
         self.assertEqual(root.findtext("license"), "Apache-2.0")
         self.assertEqual(root.findtext("buildtool_depend"), "ament_cmake")
         self.assertEqual([d.text for d in root.findall("depend")],
                          ["xacro", "robot_state_publisher"])
+        self.assertEqual([d.text for d in root.findall("exec_depend")],
+                         ["controller_manager", "gz_ros2_control",
+                          "joint_state_broadcaster",
+                          "joint_trajectory_controller",
+                          "mock_components"])
         self.assertEqual(root.findtext("export/build_type"), "ament_cmake")
 
 
