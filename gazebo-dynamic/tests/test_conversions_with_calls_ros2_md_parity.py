@@ -1,0 +1,17 @@
+import ast,os,re,unittest
+ROOT=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SRC=os.path.join(ROOT,"ros2/delta_bridge/delta_bridge/conversions.py")
+MD=os.path.join(ROOT,"gazebo-dynamic/ROS2.md")
+def problems(src_text,md):
+ p=[]; calls=[ast.unparse(i.context_expr) for n in ast.walk(ast.parse(src_text)) if isinstance(n,(ast.With,ast.AsyncWith)) for i in n.items]
+ if calls!=[]: p.append("with inventory")
+ if re.search(r"\bwith\b",md): p.append("md with anchor divergence")
+ return p
+class T(unittest.TestCase):
+ def test_parity(self):
+  self.assertEqual(problems(open(SRC).read(),open(MD).read()),[])
+ def test_mutations(self):
+  src,md=open(SRC).read(),open(MD).read()
+  self.assertTrue(problems(src+"\nwith lock(): pass\n",md))
+  self.assertTrue(problems(src,md+"\nwith lock\n"))
+if __name__=="__main__": unittest.main()
