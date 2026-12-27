@@ -54,7 +54,9 @@ class DeltaBridgePackaging(unittest.TestCase):
         # (r3 fix); imports remain deferred in bridge_node.
         exec_deps = {d.text for d in self.pkg.findall("exec_depend")}
         self.assertEqual(exec_deps, {"launch", "launch_ros",
-                                     "gz-msgs10", "gz-transport13"})
+                                     "gz-msgs10", "gz-transport13",
+                                     "ros_gz_bridge", "geometry_msgs",
+                                     "sensor_msgs", "rosgraph_msgs"})
         for mod in ("gz.msgs10", "gz.transport13"):
             self.assertIn(mod, self.node)
         self.assertIn("Jazzy", self.node)
