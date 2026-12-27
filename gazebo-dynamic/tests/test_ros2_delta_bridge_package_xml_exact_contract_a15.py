@@ -1,11 +1,15 @@
 """Static exact-pin contract ros2/delta_bridge/package.xml (#661)."""
-import hashlib, unittest
+import hashlib, unittest, xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "ros2" / "delta_bridge" / "package.xml"
 EXPECTED_SIZE = 498
 EXPECTED_SHA256 = "57870d312b535a72136de7f80d34672c5c4187900a564b35e1241f0304a33711"
 HEADINGS = ['<?xml version="1.0"?>', '<package format="3">', '  <name>delta_bridge</name>', '  <version>0.1.0</version>', '  <description>ROS2 to Gazebo transport bridge for the Delta robot (issue #85).</description>', '  <maintainer email="agent4@squad1">Agent 4, Squad 1</maintainer>', '  <license>Apache-2.0</license>', '  <buildtool_depend>ament_python</buildtool_depend>', '  <depend>rclpy</depend>', '  <depend>std_msgs</depend>', '  <depend>trajectory_msgs</depend>', '  <export><build_type>ament_python</build_type></export>', '</package>']
+
+ROOT_TAG = "package"
+ROOT_ATTRS = {"format": "3"}
+ELEMENTS = [("name","delta_bridge"),("version","0.1.0"),("description","ROS2 to Gazebo transport bridge for the Delta robot (issue #85)."),("maintainer","Agent 4, Squad 1"),("license","Apache-2.0"),("buildtool_depend","ament_python"),("depend","rclpy"),("depend","std_msgs"),("depend","trajectory_msgs"),("export",None)]
 def errors(text):
     errs=[]
     raw=text.encode()
@@ -14,6 +18,10 @@ def errors(text):
     if HEADINGS:
         heads=text.splitlines()
         if heads!=HEADINGS: errs.append(f"headings: {heads}")
+    try: root=ET.fromstring(text)
+    except Exception: errs.append("invalid xml"); return errs
+    if root.tag!=ROOT_TAG or root.attrib!=ROOT_ATTRS: errs.append("root")
+    if [(c.tag,(c.text or "").strip() or None) for c in root]!=ELEMENTS: errs.append("elements")
     return errs
 class Exact(unittest.TestCase):
     def setUp(self): self.text=SRC.read_text()
