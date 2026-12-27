@@ -1,3 +1,6 @@
+import glob
+import os
+
 from setuptools import find_packages, setup
 
 setup(
@@ -6,7 +9,9 @@ setup(
     packages=find_packages(),
     data_files=[("share/ament_index/resource_index/packages",
                  ["resource/delta_bridge"]),
-                ("share/delta_bridge", ["package.xml"])],
+                ("share/delta_bridge", ["package.xml"]),
+                (os.path.join("share", "delta_bridge", "launch"),
+                 glob.glob("launch/*.launch.py"))],
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="Agent 4, Squad 1",
