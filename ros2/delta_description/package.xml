@@ -8,5 +8,13 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>xacro</depend>
   <depend>robot_state_publisher</depend>
+  <!-- Runtime plugins/controllers referenced by delta.urdf.xacro
+       (gz_ros2_control sim, mock_components hw default) and
+       config/controllers.yaml (controller_manager + controller types). -->
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>gz_ros2_control</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>joint_trajectory_controller</exec_depend>
+  <exec_depend>mock_components</exec_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

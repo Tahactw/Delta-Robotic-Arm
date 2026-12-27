@@ -9,5 +9,16 @@
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
   <depend>trajectory_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <!-- Gazebo Harmonic system libraries (gz.msgs10 / gz.transport13
+       Python bindings imported deferred in bridge_node.py); provided
+       by the Harmonic install, not by a ROS package. -->
+  <exec_depend>gz-msgs10</exec_depend>
+  <exec_depend>gz-transport13</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
   <export><build_type>ament_python</build_type></export>
 </package>
