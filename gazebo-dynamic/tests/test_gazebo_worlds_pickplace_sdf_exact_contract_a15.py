@@ -1,5 +1,6 @@
 """Static exact-pin contract gazebo-dynamic/worlds/pickplace.sdf (#796)."""
 import hashlib, unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "gazebo-dynamic" / "worlds" / "pickplace.sdf"
@@ -18,6 +19,19 @@ def errors(text):
 class Exact(unittest.TestCase):
     def setUp(self): self.text=SRC.read_text()
     def test_contract(self): self.assertEqual(errors(self.text),[])
+    def test_xml_structure(self):
+        r=ET.fromstring(self.text)
+        self.assertEqual((r.tag,r.get("version")),("sdf","1.9"))
+        w=r.find("world"); self.assertEqual(w.get("name"),"delta_world")
+        ph=w.find("physics"); self.assertEqual((ph.get("name"),ph.get("type"),ph.findtext("max_step_size"),ph.findtext("real_time_factor")),("dart","dart","0.001","1.0"))
+        names=lambda t:[e.get("name") for e in r.findall(".//"+t)]
+        self.assertEqual(names("plugin"),["gz::sim::systems::Physics","gz::sim::systems::Sensors","gz::sim::systems::SceneBroadcaster","gz::sim::systems::UserCommands","gz::sim::systems::TrackController","DeltaControl"])
+        self.assertEqual(names("light"),["sun","fill","rim"])
+        self.assertEqual(names("model"),["ground","studio","conveyor","rail-1","rail1","box_red","box_green","box_blue","sort_table","delta_robot","cube_0_red","cube_1_green","cube_2_blue","cube_3_red","cube_4_green","cube_5_blue","main_cam","vision_cam","closeup_cam"])
+        self.assertEqual(len(r.findall(".//link")),31)  # actual file; issue said 30
+        self.assertEqual(names("joint"),["belt_fixed","frame_fixed","base_fixed","motor0","ball_e0_0","ball_e0_1","motor1","ball_e1_0","ball_e1_1","motor2","ball_e2_0","ball_e2_1"])
+        self.assertEqual((len(r.findall(".//visual")),len(r.findall(".//collision"))),(84,37))
+        self.assertEqual([e.findtext("topic") for e in r.findall(".//sensor")],["/main_cam","/vision_cam","/closeup_cam"])
     def test_mutations_fail(self):
         for app in ["Verified canonical.\n","تم التحقق.\n","extra line\n"]:
             self.assertTrue(errors(self.text+app),app)
