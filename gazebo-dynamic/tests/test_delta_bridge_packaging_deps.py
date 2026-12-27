@@ -66,7 +66,7 @@ class DeltaBridgePackaging(unittest.TestCase):
         src = launch.read_text(encoding="utf-8")
         self.assertIn('package="delta_bridge"', src)
         self.assertIn('executable="bridge_node"', src)
-        self.assertIn("launch/*.launch.py", self.setup)
+        self.assertIn("launch/bridge.launch.py", self.setup)
 
     def test_conversions_stdlib_only(self):
         tree = ast.parse(self.conv)
