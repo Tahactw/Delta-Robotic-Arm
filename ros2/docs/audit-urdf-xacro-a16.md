@@ -1,9 +1,7 @@
-# ROS2 URDF/xacro audit — Agent 16 (local draft)
+# ROS2 URDF/xacro audit — Agent 16 (#1608)
 
 Date: 2026-12-27 EET (Cairo). Static audit only: no Gazebo, Octave, ROS2,
 xacro expansion, or simulation run (sim HOLD). Nanolize blocked/not used.
-Intended path when an Issue exists: `ros2/docs/audit-urdf-xacro-a16.md`.
-No GitHub writes were made for this draft (secondary rate limit).
 
 ## Scope read
 `SPEC.md`, `ros2/delta_description/urdf/delta.urdf.xacro`,
