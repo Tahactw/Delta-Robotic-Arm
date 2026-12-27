@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>delta_ros2_control</name>
+  <version>0.1.0</version>
+  <description>Delta Robot ros2_control bring-up: launch, controller config, URDF/xacro (prep/mock stage).</description>
+  <maintainer email="taha@example.com">Taha Agents</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
