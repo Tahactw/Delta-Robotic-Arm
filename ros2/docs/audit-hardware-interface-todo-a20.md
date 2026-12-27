@@ -21,8 +21,11 @@ implementation, no shared-file edits. Sources read as text from main:
 - Limits in URDF: q −0.9..1.9 rad, effort 1.40 N·m, velocity 8.0 rad/s.
 - Bridge forwards validated commands to gz topics; invalid commands
   dropped with warning, never forwarded. Trajectory applies first
-  point only (streaming is a later stage). Belt command and joint
-  feedback topics are not bridged in this stage (README).
+  point only (streaming is a later stage). Belt command IS
+  bridged: bridge_node subscribes /delta/belt_cmd_vel and forwards
+  validated [-1,1] m/s to track_cmd_vel (verified in bridge_node.py;
+  README line saying otherwise is stale). Joint feedback topics
+  remain unbridged.
 
 ## TODO gaps (sim-to-real)
 
@@ -117,7 +120,9 @@ Unverified / TODO (owner → evidence that closes it):
   sim only (Team B → boolean/valve + sensor evidence).
 - Estop/watchdog/command timeout absent in contract safety list
   (Team A/B → demonstrated hardware behaviour).
-- Belt command + joint feedback not bridged (README)
-  (Team A → bridged topics + tests).
+- Belt command IS bridged (bridge_node /delta/belt_cmd_vel →
+  validated [-1,1] track_cmd_vel; README stale on this point).
+  Joint feedback remains unbridged
+  (Team A → bridged feedback topics + tests).
 - Suction law defect #120/#124 noted in contract: do not use
   900/30 for hardware (Dash/A4 alignment + seed gate owed).
