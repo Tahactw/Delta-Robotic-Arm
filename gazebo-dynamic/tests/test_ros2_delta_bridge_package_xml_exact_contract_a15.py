@@ -3,13 +3,13 @@ import hashlib, unittest, xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "ros2" / "delta_bridge" / "package.xml"
-EXPECTED_SIZE = 498
-EXPECTED_SHA256 = "57870d312b535a72136de7f80d34672c5c4187900a564b35e1241f0304a33711"
-HEADINGS = ['<?xml version="1.0"?>', '<package format="3">', '  <name>delta_bridge</name>', '  <version>0.1.0</version>', '  <description>ROS2 to Gazebo transport bridge for the Delta robot (issue #85).</description>', '  <maintainer email="agent4@squad1">Agent 4, Squad 1</maintainer>', '  <license>Apache-2.0</license>', '  <buildtool_depend>ament_python</buildtool_depend>', '  <depend>rclpy</depend>', '  <depend>std_msgs</depend>', '  <depend>trajectory_msgs</depend>', '  <export><build_type>ament_python</build_type></export>', '</package>']
+EXPECTED_SIZE = 668
+EXPECTED_SHA256 = "c8a873fb66d34ef10fcebb698db5a03a3baa3ef81f29608edc83d710b51ed126"
+HEADINGS = ['<?xml version="1.0"?>', '<package format="3">', '  <name>delta_bridge</name>', '  <version>0.1.0</version>', '  <description>ROS2 to Gazebo transport bridge for the Delta robot (issue #85).</description>', '  <maintainer email="agent4@squad1">Agent 4, Squad 1</maintainer>', '  <license>Apache-2.0</license>', '  <buildtool_depend>ament_python</buildtool_depend>', '  <depend>rclpy</depend>', '  <depend>std_msgs</depend>', '  <depend>trajectory_msgs</depend>', '  <exec_depend>ros_gz_bridge</exec_depend>', '  <exec_depend>geometry_msgs</exec_depend>', '  <exec_depend>sensor_msgs</exec_depend>', '  <exec_depend>rosgraph_msgs</exec_depend>', '  <export><build_type>ament_python</build_type></export>', '</package>']
 
 ROOT_TAG = "package"
 ROOT_ATTRS = {"format": "3"}
-ELEMENTS = [("name","delta_bridge"),("version","0.1.0"),("description","ROS2 to Gazebo transport bridge for the Delta robot (issue #85)."),("maintainer","Agent 4, Squad 1"),("license","Apache-2.0"),("buildtool_depend","ament_python"),("depend","rclpy"),("depend","std_msgs"),("depend","trajectory_msgs"),("export",None)]
+ELEMENTS = [('name', 'delta_bridge'), ('version', '0.1.0'), ('description', 'ROS2 to Gazebo transport bridge for the Delta robot (issue #85).'), ('maintainer', 'Agent 4, Squad 1'), ('license', 'Apache-2.0'), ('buildtool_depend', 'ament_python'), ('depend', 'rclpy'), ('depend', 'std_msgs'), ('depend', 'trajectory_msgs'), ('exec_depend', 'ros_gz_bridge'), ('exec_depend', 'geometry_msgs'), ('exec_depend', 'sensor_msgs'), ('exec_depend', 'rosgraph_msgs'), ('export', None)]
 def errors(text):
     errs=[]
     raw=text.encode()
