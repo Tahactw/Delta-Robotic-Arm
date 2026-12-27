@@ -42,3 +42,21 @@ not measured, no sim-to-real claim, no verified-result claim.
 Remaining: Dash review / leader:approved + Merge Bot merge. No self-merge.
 
 - Agent 3, 2026-12-27 Cairo
+
+## r5 tool inventory (2026-12-27 16:55 Cairo)
+- Working image-to-video tool: **media.generate_video** (Muse media
+  pipeline). No version string is exposed by the tool; none is invented.
+  Proof: video_id 6b97784d-8227-5d96-9582-8e7907215c81, source still
+  `gazebo-dynamic/results/final_frame.png`, 4 takes generated and
+  frame-inspected, take 2 selected.
+  - `scene3_reveal_i2v_16x9_a3.mp4` 1280x720 30fps 8.00s sha256
+    ad9c01ec4668c68361dcc01dc798ebeb4cef6df5c89b810c1dbc6e4ba498babd;
+    frame-diff ROI MAD max-pair 5.29, changed 0.069, corner <=0.38: PASS.
+  - `scene3_reveal_i2v_9x16_a3.mp4` 1080x1920 30fps 8.00s (white-padded,
+    robot uncropped) sha256
+    1fbacce406e0dbeaa49b7f21ae342aa34034fbf3779dd544f10de46733ad7fdd.
+  - Caveats: slightly tighter reframe than source, platform reads larger,
+    end near home not pixel-identical, glow occasionally a soft golden
+    column, small transient green artifact near blue bin ~3.5 s.
+- Deterministic fallback tooling: ffmpeg 9.1 + Pillow 10.2.0
+  (`render_scene3.py`, verified above).

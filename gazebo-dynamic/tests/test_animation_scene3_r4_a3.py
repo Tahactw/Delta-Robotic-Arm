@@ -20,6 +20,13 @@ class Scene3(unittest.TestCase):
         s=(A/"render_scene3.py").read_text()
         for a in ["def platform","BASE=","POFF=","carrying","libx264"]:
             self.assertIn(a,s)
+    def test_i2v_proof(self):
+        for name,sha in [("scene3_reveal_i2v_16x9_a3.mp4","ad9c01ec4668c68361dcc01dc798ebeb4cef6df5c89b810c1dbc6e4ba498babd"),
+                         ("scene3_reveal_i2v_9x16_a3.mp4","1fbacce406e0dbeaa49b7f21ae342aa34034fbf3779dd544f10de46733ad7fdd")]:
+            b=(A/name).read_bytes(); self.assertEqual(b[4:8],b"ftyp")
+            self.assertEqual(hashlib.sha256(b).hexdigest(),sha)
+        d=(A/"SCENE3_R4_EVIDENCE.md").read_text()
+        self.assertIn("media.generate_video",d); self.assertIn("ffmpeg 9.1",d)
     def test_mutation_fails(self):
         d=(A/"SCENE3_R4_EVIDENCE.md").read_text()
         self.assertNotIn("MAD 20.74",d.replace("MAD 20.74","MAD 0.00"))
