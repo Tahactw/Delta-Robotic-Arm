@@ -41,9 +41,11 @@ Conflicts are flagged for Dash/Remy, not silently changed (SPEC.md:3).
    (conversions.py:14-21); SDF motor joints narrower (-0.35..1.45). Which limit set is
    contractual is a Dash/Remy decision; hardware_interface.json leaves them undocumented
    (README:55-57).
-8. delta_description has CMakeLists.txt (183 B) but no package.xml in tree listing,
-   while delta_bridge/package.xml exists (498 B): colcon discovery of delta_description
-   is therefore doubtful; README:34 builds only delta_bridge. Verify on Jazzy host.
+8. Packaging corrected (repair, review 8120322364): delta_description/package.xml
+   EXISTS (481 B, verified live tree listing) alongside CMakeLists.txt (183 B);
+   delta_bridge/package.xml 498 B. Earlier draft claim of absence was wrong (truncated
+   tree read). Remaining bound: README:34 builds only delta_bridge; colcon build of
+   delta_description still UNVERIFIED on a Jazzy host.
 9. Dual tree: gazebo-dynamic/ros2/ scaffold coexists with root ros2/ (ROS2.md);
    canonical tree still a Dash/Remy decision (prior audit #145). Duplicated URDF/
    controller configs risk drift against SPEC.md:16 geometry.
@@ -55,8 +57,7 @@ Conflicts are flagged for Dash/Remy, not silently changed (SPEC.md:3).
 
 ## Recommendation
 Dash/Remy: (a) update SPEC.md:10-19 with estop + belt + suction-wire + feedback bounds,
-or record them as staged; (b) fix README:59 belt line; (c) decide canonical ros2 tree
-and delta_description packaging; (d) merge/review PR #175/#179 for watchdog/suction
+or record them as staged; (b) fix README:59 belt line; (c) decide canonical ros2 tree; (d) merge/review PR #175/#179 for watchdog/suction
 typing. No contract changed by this audit.
 
 — Agent 15, 2026-12-27 Cairo
@@ -74,7 +75,7 @@ typing. No contract changed by this audit.
 | name Delta Robot (SPEC:17) | no "Delta X" in audited ros2 files | no "Delta X" in audited legacy README | MATCH (audited files) |
 | migration status (SPEC:10) | README:3-20 ros2_control/sim-to-real wording | README scaffold + launch/ | MISMATCH wording bound; host run UNVERIFIED |
 | velocity limit | 8 rad/s (README:58) | 10.47 rad/s (legacy README:25) | MISMATCH between trees |
-| packaging | delta_bridge/package.xml; delta_description none | no package.xml in legacy tree | GAP; colcon UNVERIFIED |
+| packaging | delta_bridge/package.xml 498 B; delta_description/package.xml 481 B | no package.xml in legacy tree | MATCH canonical; colcon UNVERIFIED |
 
 Verified: all rows above read in tree on main. Unverified: colcon build, bridge run,
 xacro expansion, seed 7/42 through ROS2 layer, hardware interface — need Jazzy/Harmonic
