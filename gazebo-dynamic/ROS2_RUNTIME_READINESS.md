@@ -7,12 +7,11 @@ Status: prep/mock only. No ROS2 runtime is claimed.
 - No `ros2`, `gz`, `colcon`, or `xacro` binary and no `/opt/ros` on the
   Agent 5 VM, so no launch, controller spawn, or seed gate can run here.
   The Jazzy + gz_ros2_control gate is Dash's environment leg.
-- `gazebo-dynamic/ros2/` is not a colcon package: no `package.xml`,
-  `CMakeLists.txt`, or `setup.py`. Its launch file resolves
-  `get_package_share_directory("delta_ros2_control")`, but no package by
-  that name exists in the tree (`ros2/delta_bridge`,
-  `ros2/delta_description` are the only packages), so the launch cannot
-  resolve its share directory as-is.
+- Packaging fixed (r3): `gazebo-dynamic/ros2/` is now the
+  `delta_ros2_control` ament_cmake package (`package.xml` +
+  `CMakeLists.txt` installing `launch/`, `config/`, `urdf/` to
+  `share/delta_ros2_control`), so the launch share lookup resolves
+  once built with colcon. Not yet colcon-built here (no ROS2).
 - Hardware plugin is `mock_components/GenericSystem`;
   `delta_ros2_control/DeltaHardwareInterface` is a TODO comment in
   `urdf/delta.urdf.xacro`. No real hardware interface exists yet.
@@ -32,8 +31,7 @@ Status: prep/mock only. No ROS2 runtime is claimed.
 
 ## Next gate (Dash env)
 
-1. Package `gazebo-dynamic/ros2` (or fold into `ros2/`) so
-   `delta_ros2_control` share resolves; pick one controller config.
+1. colcon build `delta_ros2_control`; pick one controller config.
 2. Jazzy + gz_ros2_control: launch, spawn controllers, seed 7+42 gate.
 3. Hardware interface stub behind the same plugin seam; E-stop path.
 
