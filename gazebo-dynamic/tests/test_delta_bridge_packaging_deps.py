@@ -50,15 +50,25 @@ class DeltaBridgePackaging(unittest.TestCase):
         for mod in ("import rclpy", "from std_msgs.msg import",
                     "from trajectory_msgs.msg import"):
             self.assertIn(mod, self.node)
-        # Divergence pinned: Harmonic gz deps are system-provided,
-        # imported deferred, and NOT declared in package.xml.
+        # Harmonic gz deps declared as exec_depend system libraries
+        # (r3 fix); imports remain deferred in bridge_node.
+        exec_deps = {d.text for d in self.pkg.findall("exec_depend")}
+        self.assertEqual(exec_deps, {"launch", "launch_ros",
+                                     "gz-msgs10", "gz-transport13",
+                                     "ros_gz_bridge", "geometry_msgs",
+                                     "sensor_msgs", "rosgraph_msgs"})
         for mod in ("gz.msgs10", "gz.transport13"):
             self.assertIn(mod, self.node)
-            self.assertNotIn(mod.split(".")[0],
-                             {d.text for d in
-                              self.pkg.findall("depend")})
         self.assertIn("Jazzy", self.node)
         self.assertIn("Harmonic", self.node)
+
+    def test_launch_file(self):
+        launch = PKG / "launch" / "bridge.launch.py"
+        self.assertTrue(launch.exists())
+        src = launch.read_text(encoding="utf-8")
+        self.assertIn('package="delta_bridge"', src)
+        self.assertIn('executable="bridge_node"', src)
+        self.assertIn("launch/bridge.launch.py", self.setup)
 
     def test_conversions_stdlib_only(self):
         tree = ast.parse(self.conv)
