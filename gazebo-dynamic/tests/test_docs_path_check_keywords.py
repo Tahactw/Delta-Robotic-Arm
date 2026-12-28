@@ -1,17 +1,20 @@
-"""docs_path_check.py call keywords vs DOCS_AUDIT.md anchors parity (#1839)."""
-import ast
+"""docs_path_check.py keyword tokens vs DOCS_AUDIT.md anchors parity (#3223)."""
+import io
+import keyword
+import tokenize
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GD = ROOT / "gazebo-dynamic"
-KEYWORDS = [('doc.read_text', ['encoding', 'errors'])]
+KEYWORDS = ['import', 'from', 'import', 'def', 'for', 'in', 'if', 'not', 'in', 'or', 'in', 'or', 'in', 'or', 'continue', 'if', 'or', 'return', 'def', 'for', 'in', 'if', 'else', 'if', 'continue', 'if', 'not', 'or', 'return', 'def', 'None', 'if', 'is', 'None', 'else', 'for', 'in', 'or', 'for', 'in', 'for', 'in', 'if', 'else', 'return', 'if', 'else', 'if']
 
 
 def keywords(script):
-    return [(ast.unparse(n.func), [k.arg for k in n.keywords])
-            for n in ast.walk(ast.parse(script))
-            if isinstance(n, ast.Call) and n.keywords]
+    return [tok.string
+            for tok in tokenize.generate_tokens(
+                io.StringIO(script).readline)
+            if tok.type == tokenize.NAME and keyword.iskeyword(tok.string)]
 
 
 def errors(script, doc):
@@ -32,7 +35,7 @@ class Parity(unittest.TestCase):
         self.assertEqual(errors(self.s, self.d), [])
 
     def test_mutation_fails(self):
-        self.assertTrue(errors(self.s + "\nprint(1, sep='-')\n", self.d))
+        self.assertTrue(errors(self.s + "\npass\n", self.d))
 
 
 if __name__ == "__main__":
