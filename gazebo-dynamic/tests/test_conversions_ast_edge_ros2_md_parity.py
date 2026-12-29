@@ -1,0 +1,17 @@
+import ast,collections,os,re,unittest
+ROOT=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SRC=os.path.join(ROOT,"ros2/delta_bridge/delta_bridge/conversions.py")
+MD=os.path.join(ROOT,"gazebo-dynamic/ROS2.md")
+def problems(src_text,md):
+ p=[]; tree=ast.parse(src_text); edges=[(type(pn).__name__,type(c).__name__) for pn in ast.walk(tree) for c in ast.iter_child_nodes(pn)]
+ if (len(edges),sorted(collections.Counter(edges).items()))!=(640, [(('Assign', 'Call'), 7), (('Assign', 'Constant'), 3), (('Assign', 'List'), 1), (('Assign', 'Name'), 11), (('Assign', 'Tuple'), 6), (('Attribute', 'Load'), 4), (('Attribute', 'Name'), 4), (('BoolOp', 'And'), 1), (('BoolOp', 'Call'), 3), (('BoolOp', 'Compare'), 3), (('BoolOp', 'Or'), 4), (('BoolOp', 'UnaryOp'), 5), (('Call', 'Attribute'), 4), (('Call', 'Call'), 2), (('Call', 'Constant'), 1), (('Call', 'GeneratorExp'), 1), (('Call', 'JoinedStr'), 14), (('Call', 'ListComp'), 1), (('Call', 'Name'), 82), (('Call', 'Tuple'), 3), (('Call', 'UnaryOp'), 1), (('Call', 'keyword'), 2), (('Compare', 'Call'), 6), (('Compare', 'Constant'), 4), (('Compare', 'Eq'), 1), (('Compare', 'Gt'), 1), (('Compare', 'In'), 1), (('Compare', 'Lt'), 1), (('Compare', 'LtE'), 4), (('Compare', 'Name'), 8), (('Compare', 'NotEq'), 2), (('Dict', 'Constant'), 3), (('Dict', 'Name'), 3), (('ExceptHandler', 'Name'), 1), (('ExceptHandler', 'Raise'), 1), (('Expr', 'Call'), 1), (('Expr', 'Constant'), 9), (('For', 'Assign'), 1), (('For', 'Call'), 1), (('For', 'Expr'), 1), (('For', 'If'), 3), (('For', 'Tuple'), 1), (('FormattedValue', 'Call'), 1), (('FormattedValue', 'Name'), 22), (('FunctionDef', 'Assign'), 6), (('FunctionDef', 'Expr'), 8), (('FunctionDef', 'For'), 1), (('FunctionDef', 'If'), 11), (('FunctionDef', 'Return'), 8), (('FunctionDef', 'Try'), 1), (('FunctionDef', 'arguments'), 8), (('GeneratorExp', 'BoolOp'), 1), (('GeneratorExp', 'comprehension'), 1), (('If', 'BoolOp'), 4), (('If', 'Call'), 1), (('If', 'Compare'), 3), (('If', 'Raise'), 14), (('If', 'UnaryOp'), 6), (('Import', 'alias'), 1), (('JoinedStr', 'Constant'), 23), (('JoinedStr', 'FormattedValue'), 23), (('List', 'Load'), 1), (('ListComp', 'Subscript'), 1), (('ListComp', 'comprehension'), 1), (('Module', 'Assign'), 6), (('Module', 'Expr'), 1), (('Module', 'FunctionDef'), 8), (('Module', 'Import'), 1), (('Name', 'Load'), 135), (('Name', 'Store'), 22), (('Raise', 'Call'), 15), (('Return', 'Call'), 5), (('Return', 'Dict'), 1), (('Return', 'Name'), 2), (('Subscript', 'Load'), 1), (('Subscript', 'Name'), 2), (('Try', 'Assign'), 1), (('Try', 'ExceptHandler'), 1), (('Tuple', 'Constant'), 5), (('Tuple', 'Load'), 6), (('Tuple', 'Name'), 15), (('Tuple', 'Store'), 4), (('Tuple', 'UnaryOp'), 2), (('UnaryOp', 'Call'), 7), (('UnaryOp', 'Compare'), 2), (('UnaryOp', 'Constant'), 2), (('UnaryOp', 'Name'), 3), (('UnaryOp', 'Not'), 11), (('UnaryOp', 'USub'), 3), (('arguments', 'Constant'), 1), (('arguments', 'arg'), 10), (('comprehension', 'Name'), 4), (('keyword', 'Constant'), 2)]): p.append("ast-edge inventory")
+ if re.search(r"\bast-edge\b",md): p.append("md ast-edge anchor divergence")
+ return p
+class T(unittest.TestCase):
+ def test_parity(self):
+  self.assertEqual(problems(open(SRC).read(),open(MD).read()),[])
+ def test_mutations(self):
+  src,md=open(SRC).read(),open(MD).read()
+  self.assertTrue(problems(src+"\nzz=1\n",md))
+  self.assertTrue(problems(src,md+"\nast-edge\n"))
+if __name__=="__main__": unittest.main()
