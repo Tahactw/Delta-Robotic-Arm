@@ -24,6 +24,6 @@ class IdZipf(unittest.TestCase):
     def test_doc_anchor(self):
         self.assertIn("main.py", self.doc)
     def test_total(self):
-        self.assertEqual(sum(self.counts.values()), 55868)
+        self.assertEqual(sum(k * v for k, v in self.counts.items()), 55868)
 if __name__ == "__main__":
     unittest.main()
