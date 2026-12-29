@@ -1,0 +1,20 @@
+import collections,io,keyword,os,re,tokenize,unittest
+ROOT=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SRC=os.path.join(ROOT,"gazebo-dynamic/scripts/ros2_verify.py")
+MD=os.path.join(ROOT,"gazebo-dynamic/ROS2_VERIFY.md")
+def problems(src_text,md):
+ p=[]; toks=list(tokenize.generate_tokens(io.StringIO(src_text).readline)); grams=[]
+ for t in toks:
+  if t.type==tokenize.NAME and not keyword.iskeyword(t.string): grams += [t.string[i:i+2] for i in range(len(t.string)-1)]
+ c=collections.Counter(grams)
+ if (len(grams),len(c),max(c.values()),sorted(c.items()))!=(1821, 263, 48, [('2_', 4), ('AC', 4), ('AM', 2), ('AR', 4), ('Ar', 1), ('BE', 4), ('BL', 5), ('BS', 4), ('CR', 4), ('CT', 13), ('D_', 9), ('De', 1), ('Di', 1), ('EC', 9), ('ED', 20), ('EQ', 11), ('ES', 4), ('EX', 9), ('Er', 2), ('FA', 4), ('FF', 2), ('FI', 2), ('IB', 4), ('IF', 4), ('IR', 11), ('IS', 5), ('IX', 2), ('JS', 1), ('LI', 5), ('ME', 2), ('NA', 2), ('ND', 1), ('ON', 1), ('OS', 5), ('PE', 9), ('PU', 5), ('Pa', 10), ('QU', 11), ('RE', 22), ('RI', 4), ('RO', 4), ('RT', 4), ('S2', 4), ('SC', 4), ('SE', 1), ('SH', 5), ('SO', 1), ('SU', 6), ('TE', 9), ('TI', 4), ('T_', 4), ('Te', 1), ('UB', 9), ('UF', 2), ('UI', 11), ('XE', 2), ('XP', 9), ('_A', 4), ('_N', 2), ('_P', 5), ('_S', 6), ('__', 8), ('_a', 3), ('_d', 1), ('_e', 2), ('_f', 4), ('_h', 4), ('_n', 1), ('_o', 1), ('_s', 2), ('_t', 8), ('ac', 10), ('ad', 12), ('ai', 10), ('al', 3), ('am', 5), ('an', 2), ('ap', 16), ('ar', 48), ('as', 7), ('at', 20), ('au', 1), ('ba', 5), ('be', 3), ('bl', 3), ('bo', 3), ('bs', 3), ('c_', 1), ('ca', 2), ('ce', 3), ('ch', 7), ('ck', 5), ('cl', 4), ('co', 8), ('cr', 4), ('ct', 10), ('cu', 3), ('d_', 5), ('da', 3), ('dd', 2), ('de', 3), ('df', 4), ('di', 3), ('dl', 3), ('do', 4), ('ds', 5), ('eE', 1), ('e_', 6), ('ea', 11), ('ec', 9), ('ed', 21), ('ee', 5), ('ef', 1), ('el', 22), ('em', 5), ('en', 28), ('ep', 3), ('er', 34), ('es', 12), ('et', 7), ('ex', 12), ('f_', 3), ('fa', 10), ('ff', 1), ('fi', 10), ('fu', 1), ('ge', 4), ('gi', 2), ('gl', 1), ('gp', 2), ('gs', 18), ('gu', 3), ('he', 10), ('hi', 4), ('hl', 1), ('hu', 4), ('ib', 4), ('if', 4), ('il', 15), ('in', 41), ('io', 3), ('ip', 1), ('ir', 2), ('is', 17), ('it', 8), ('iv', 1), ('ix', 1), ('js', 3), ('kd', 1), ('l_', 4), ('la', 4), ('le', 11), ('lf', 3), ('li', 12), ('ll', 3), ('lo', 4), ('lp', 2), ('lt', 1), ('lu', 7), ('lv', 1), ('ma', 5), ('me', 11), ('mi', 4), ('mk', 1), ('mp', 7), ('ms', 2), ('n_', 2), ('na', 5), ('nc', 2), ('nd', 20), ('ne', 3), ('ng', 21), ('ni', 15), ('nk', 1), ('nl', 1), ('nn', 1), ('no', 1), ('ns', 1), ('nt', 20), ('ny', 1), ('oa', 1), ('ob', 1), ('oc', 4), ('od', 3), ('ok', 10), ('ol', 4), ('on', 8), ('oo', 18), ('op', 3), ('or', 44), ('ot', 16), ('ow', 2), ('pa', 21), ('pe', 19), ('pf', 2), ('pl', 7), ('po', 1), ('pp', 16), ('pr', 7), ('pt', 1), ('pu', 3), ('py', 3), ('ra', 3), ('rc', 6), ('re', 48), ('rg', 14), ('ri', 12), ('rk', 4), ('rn', 15), ('ro', 44), ('rr', 29), ('rs', 31), ('rt', 16), ('ru', 2), ('ry', 2), ('s_', 2), ('sc', 4), ('sd', 4), ('se', 23), ('sh', 9), ('si', 4), ('so', 13), ('ss', 4), ('st', 30), ('su', 4), ('sw', 2), ('sy', 4), ('tP', 1), ('t_', 3), ('ta', 5), ('te', 26), ('th', 20), ('ti', 12), ('tm', 4), ('to', 2), ('tr', 17), ('ts', 13), ('tu', 3), ('ty', 1), ('ub', 6), ('uf', 1), ('ug', 2), ('ul', 1), ('um', 6), ('un', 3), ('up', 2), ('ur', 6), ('ut', 5), ('ve', 2), ('wa', 15), ('we', 2), ('wi', 2), ('wo', 4), ('wr', 1), ('xc', 2), ('xi', 2), ('xp', 2), ('xt', 6), ('yD', 1), ('yf', 1), ('yp', 1), ('ys', 4), ('yt', 2)]): p.append("identifier-bigram inventory")
+ if re.search(r"\bidentifier-bigram\b",md): p.append("md identifier-bigram anchor divergence")
+ return p
+class T(unittest.TestCase):
+ def test_parity(self):
+  self.assertEqual(problems(open(SRC).read(),open(MD).read()),[])
+ def test_mutations(self):
+  src,md=open(SRC).read(),open(MD).read()
+  self.assertTrue(problems(src+"\nzz=1\n",md))
+  self.assertTrue(problems(src,md+"\nidentifier-bigram\n"))
+if __name__=="__main__": unittest.main()
