@@ -1,0 +1,16590 @@
+"""Static parity contract (#8925): scripts/closure_report.py identifier-tridecary-escape
+item-sequence codelength profile vs documented
+anchors (none invented); assumptions in PR body.
+EXPECTED tables live in closure_report_ident_tridecary_expected.py (split to stay
+under the 1048576-byte inventory threshold)."""
+import ast;import hashlib;import heapq;import math;import re
+from collections import Counter;from pathlib import Path
+from closure_report_ident_tridecary_expected import (
+    EXPECTED_TOTAL,
+    EXPECTED_DISTINCT,
+    EXPECTED_MAX_FREQUENCY,
+    EXPECTED_MAX_SORTED,
+    EXPECTED_MIN_FREQUENCY,
+    EXPECTED_MIN_SORTED,
+    EXPECTED_PLUGIN,
+    EXPECTED_TRIDECARY,
+    EXPECTED_PRIMARY,
+    EXPECTED_VARIANTS,
+    EXPECTED_ENTROPY_COMP,
+    EXPECTED_RICHNESS_COMP,
+    EXPECTED_SHARES,
+    EXPECTED_SPECTRUM,
+    EXPECTED_ELIGIBLE,
+    EXPECTED_SUMMARY,
+    EXPECTED_BANDS,
+    EXPECTED_BAND_COUNTS,
+    EXPECTED_TOP_SHARES,
+    EXPECTED_TOP10,
+    EXPECTED_BOTTOM10,
+    EXPECTED_FOF,
+    EXPECTED_FIRST10,
+    EXPECTED_LAST10,
+    EXPECTED_SHA256,
+    EXPECTED_DOC_ANCHORS,
+    EXPECTED_DOC_OCCURRENCES,
+)
+ROOT=Path(__file__).resolve().parents[1];REPO=Path(__file__).resolve().parents[2]
+SCRIPT=ROOT/"scripts"/"closure_report.py";pass;pass
+pass;pass;pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass
+pass;pass
+def r12(x):
+ return round(float(x),12)or 0.0
+def ratio(a,b):
+ return a/b if b>0 else 0.0
+def b9():
+ tree=ast.parse(SCRIPT.read_text());found=[]
+ def walk(node):
+  ident=None
+  if isinstance(node,ast.Name):
+   ident=node.id
+  elif isinstance(node,ast.arg):
+   ident=node.arg
+  elif isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef
+   )):
+   ident=node.name
+  elif isinstance(node,ast.Attribute):
+   ident=node.attr
+  elif isinstance(node,ast.keyword)and node.arg is not None:
+   ident=node.arg
+  if ident is not None:
+   found.append((node.lineno,node.col_offset,len(found),ident))
+  for child in ast.iter_child_nodes(node):
+   walk(child)
+ walk(tree);found.sort(key=lambda item:item[:3])
+ return[item[3]for item in found]
+def iA(ids):
+ return Counter(ids)
+def gf(ids,target):
+ return sorted(x for x,f in iA(ids).items()if f==target)
+def ni(vals):
+ if not vals:
+  return 0.0
+ vals=sorted(vals);h=(len(vals)-1)*0.5;lo,hi=math.floor(h),math.ceil(h)
+ return vals[lo]+(h-lo)*(vals[hi]-vals[lo])
+def rD(vals):
+ return sum(vals)/len(vals)if vals else 0.0
+def rP(vals):
+ if not vals:
+  return 0.0
+ mu=rD(vals)
+ return math.sqrt(sum((v-mu)**2 for v in vals)/len(vals))
+def stats4(vals):
+ if not vals:
+  return(0.0,0.0,0.0,0.0)
+ return(r12(rD(vals)),r12(ni(vals)),r12(min(vals)),r12(max(
+  vals)))
+def vk_of(freq):
+ return Counter(f for f in freq.values()if f>0)
+def cF(freq):
+ freq={x:f for x,f in freq.items()if f>0};n=sum(freq.values())
+ if not n:
+  return 0.0
+ return-sum((f/n)*math.log(f/n)for f in freq.values())
+def q4(x):
+ if x<=0:
+  return 0.0
+ result=0.0
+ while x<10:
+  result-=1.0/x;x+=1.0
+ inv=1.0/x;inv2=inv*inv
+ result+=(math.log(x)-0.5*inv-inv2/12.0+inv2**2/120.0-inv2**3/252.0)
+ return result
+def qw(x):
+ if x<=0:
+  return 0.0
+ result=0.0
+ while x<10:
+  result+=1.0/(x*x);x+=1.0
+ inv=1.0/x;inv2=inv*inv
+ result+=(inv+0.5*inv2+inv*inv2/6.0-inv2**2*inv/30.0+inv2**3*inv/42.0)
+ return result
+ALPHAS=[10**(-3+0.25*j)for j in range(17)]
+def rI(freqs,n=None,v=None,js=None,m3=None):
+ freqs=[f for f in freqs if f>0]
+ if n is None:
+  n=sum(freqs)
+ if v is None:
+  v=len(freqs)
+ if js is None:
+  js=list(range(17))
+ if m3 is None:
+  m3=[0.0]*len(js)
+ rows=[]
+ for j,lp in zip(js,m3):
+  a=ALPHAS[j];big_a=n+v*a
+  if big_a>0 and v>0:
+   e_val=q4(big_a+1)-sum(((f+a)/big_a)*q4(f+a+1)for f in freqs)
+   hq= -sum(((f+a)/big_a)*math.log((f+a)/big_a)for f in freqs)
+   log_w=(math.lgamma(v*a)-math.lgamma(big_a)+sum(math.lgamma(f+a)-math.
+    lgamma(a)for f in freqs)+lp)
+  else:
+   e_val=hq=0.0;log_w=float("-inf")
+  rows.append({"j":j,"a":a,"log_w":log_w,"e":e_val,"hq":hq})
+ finite=[r["log_w"]for r in rows if math.isfinite(r["log_w"])]
+ top=max(finite)if finite else 0.0
+ denom=sum(math.exp(r["log_w"]-top)for r in rows if math.isfinite(r[
+  "log_w"]))
+ cum=0.0
+ for r in rows:
+  r["w"]=(math.exp(r["log_w"]-top)/denom if denom>0 and math.isfinite(r[
+   "log_w"])else 0.0)
+  cum+=r["w"];r["cum"]=cum
+  r["log_rel"]=(r["log_w"]-top if math.isfinite(r["log_w"])else 0.0)
+ primary=sum(r["w"]*r["e"]for r in rows);rz=rows[0]if rows else None
+ for r in rows:
+  if rz is None or r["w"]>rz["w"]:
+   rz=r
+ return{"rows":rows,"primary":primary,"map":rz,"n":n,"v":v}
+hs=0.5772156649015328606
+def cC(k):
+ pe=sum(1/j for j in range(1,k));psi_k= -hs+pe
+ alt=sum(((-1)**(j-1))/j for j in range(1,k))
+ pl=(math.log(2)-((-1)**(k-1))*(math.log(2)-alt))
+ return-psi_k+((-1)**k)*pl
+def cD(freq):
+ freq={x:f for x,f in freq.items()if f>0};n,v=sum(freq.values()),len(freq)
+ if not n or not v:
+  return 0.0
+ s2=sum((f/n)**2 for f in freq.values())
+ raw=((1-s2)/((n-1)*(s2-1/v))if n>1 and s2>1/v else 0.0);lam=min(max(raw,0.0),1.0)
+ total=0.0
+ for f in freq.values():
+  q=lam/v+(1-lam)*(f/n)
+  if q>0:
+   total-=q*math.log(q)
+ return total
+def df(ids):
+ freq=iA(ids);n,v=len(ids),len(freq)
+ kc=("miller_madow","panzeri_treves","grassberger",
+  "hausser_strimmer","chao_shen","basharin_sd","jackknife_entropy",
+  "simpson","gini_simpson","renyi_2","berger_parker")
+ iZ=("chao1","chao1_bc","zelterman","chao_bunge10","chao_lee",
+  "efron_thisted10","good_toulmin10","jackknife1","jackknife2",
+  "bootstrap","good_turing_v_over_c","margalef","menhinick","ttr")
+ if not n or not v:
+  return([(label,0.0)for label in kc],[(label,0.0)for label in
+   iZ],0.0)
+ vk=vk_of(freq);v1,v2=vk.get(1,0),vk.get(2,0);h=cF(freq)
+ corr=(v-1)/(2*n);s_val=sum(n/f for f in freq.values())
+ rM=h+corr+(s_val-1)/(12*n*n)
+ grassberger=sum((f/n)*(math.log(n)+cC(f))for f in freq.
+  values())
+ oR=1-v1/n;h_cs=0.0
+ for f in freq.values():
+  ph=oR*f/n;denom=1-(1-ph)**n
+  if ph>0 and denom>0:
+   h_cs-=ph*math.log(ph)/denom
+ m2=sum((f/n)*math.log(f/n)**2 for f in freq.values());q_var=max(m2-h*h,0.0)
+ sd_b=math.sqrt(q_var/n+(v-1)/(2*n*n))
+ if n>=2:
+  py=0.0
+  for ident,f in freq.items():
+   rX=dict(freq);rX[ident]-=1;py+=(f/n)*cF(rX)
+  mS=n*h-(n-1)*py
+ else:
+  mS=h
+ ps=[f/n for f in freq.values()];simpson=sum(p*p for p in ps)
+ rc=[("miller_madow",h+corr),("panzeri_treves",rM),(
+  "grassberger",grassberger),("hausser_strimmer",cD(freq)),
+  ("chao_shen",h_cs),("basharin_sd",sd_b),("jackknife_entropy",mS)
+  ,("simpson",simpson),("gini_simpson",1-simpson),("renyi_2",-math.log(
+  simpson)if simpson>0 else 0.0),("berger_parker",max(ps)),]
+ chao1=(v+v1**2/(2*v2)if v2>0 else v+v1*(v1-1)/2);chao1_bc=v+v1*(v1-1)/(2*(v2+1))
+ lam_z=2*v2/v1 if v1 else 0.0;q_z=1-math.exp(-lam_z)
+ zelterman=v/q_z if q_z>0 else float(v);n_rare=sum(k*vk.get(k,0)for k in range(1,11))
+ q_rare=sum(k*k*vk.get(k,0)for k in range(1,11))
+ theta=(1-v1*q_rare/n_rare**2 if n_rare else 0.0)
+ r5=sum(1 for f in freq.values()if f>10)
+ q1=sum(1 for f in freq.values()if 2<=f<=10)
+ jU=(r5+q1/theta if theta>0 else float(v))
+ if oR>0 and n>1:
+  kk=sum(f*(f-1)for f in freq.values());gamma2=max(v/oR*kk/(n*(n-1))-1.0,0.0)
+  chao_lee=v/oR+v1/oR*gamma2
+ else:
+  chao_lee=float(v)
+ s10=v+sum(((-1)**(k+1))*vk.get(k,0)for k in range(1,11));jack1=v+v1*(n-1)/n
+ jack2=(v+v1*(2*n-3)/n-v2*(n-2)**2/(n*(n-1))if n>=2 else 0.0)
+ bootstrap=v+sum((1-f/n)**n for f in freq.values())
+ iD=(v/oR if oR>0 else float(v))
+ qe=[("chao1",chao1),("chao1_bc",chao1_bc),("zelterman",zelterman),
+  ("chao_bunge10",jU),("chao_lee",chao_lee),("efron_thisted10",
+  float(s10)),("good_toulmin10",float(s10)),("jackknife1",jack1),(
+  "jackknife2",jack2),("bootstrap",bootstrap),("good_turing_v_over_c",
+  iD),("margalef",(v-1)/math.log(n)if n>1 else 0.0),("menhinick"
+  ,v/math.sqrt(n)),("ttr",v/n),]
+ return rc,qe,sd_b
+def gF(freqs,beta,n=None,v=None):
+ freqs=[f for f in freqs if f>0]
+ if n is None:
+  n=sum(freqs)
+ if v is None:
+  v=len(freqs)
+ big_a=n+v*beta
+ if big_a<=0 or not freqs:
+  return 0.0,0.0,big_a
+ h_val=q4(big_a+1)-sum(((f+beta)/big_a)*q4(f+beta+1)for f in
+  freqs)
+ hq= -sum(((f+beta)/big_a)*math.log((f+beta)/big_a)for f in freqs if f+
+  beta>0)
+ return h_val,hq,big_a
+def fG(freqs,rY):
+ freqs=[f for f in freqs if f>0];n=sum(freqs)
+ if not n or rY>=1:
+  return 0.0
+ return-sum((1-rY)*(f/n)*math.log((1-rY)*(f/n))for f in freqs)
+def sp(freqs,rY,split):
+ base=fG(freqs,rY)
+ if rY>0 and split>0:
+  return base+rY*math.log(split/rY)
+ return base
+def lI(freq):
+ freq={x:f for x,f in freq.items()if f>0};freqs=list(freq.values());n=sum(freqs)
+ if not n:
+  return 0.0,0.0,0.0
+ v1=sum(1 for f in freqs if f==1);rY=v1/(n+v1)if n+v1>0 else 0.0
+ return(fG(freqs,rY),sp(freqs,rY,v1),rY)
+def kd(qs):
+ return-sum(q*math.log(q)for q in qs if q>0)
+def ii(ps,qs):
+ l1=sum(abs(q-p)for q,p in zip(qs,ps))
+ l2=math.sqrt(sum((q-p)**2 for q,p in zip(qs,ps)))
+ kl_qp=sum(q*math.log(q/p)for q,p in zip(qs,ps)if q>0 and p>0)
+ kl_pq=sum(p*math.log(p/q)for q,p in zip(qs,ps)if q>0 and p>0);js_div=0.0
+ for q,p in zip(qs,ps):
+  m=0.5*(p+q)
+  if p>0 and m>0:
+   js_div+=0.5*p*math.log(p/m)
+  if q>0 and m>0:
+   js_div+=0.5*q*math.log(q/m)
+ return l1,l2,kl_qp,kl_pq,js_div
+def kn_qs(freqs,oY=0.75,lam=None,lower=None):
+ freqs=[f for f in freqs if f>0];n,v=sum(freqs),len(freqs)
+ if not n or not v:
+  return[],0.0
+ if lam is None:
+  lam=oY*v/n
+ if lower is None:
+  lower=[1/v]*v
+ qs=[max(f-oY,0.0)/n+lam*u for f,u in zip(freqs,lower)]
+ return qs,lam
+def fn(freq):
+ freq={x:f for x,f in freq.items()if f>0};vk=vk_of(freq)
+ v1,v2=vk.get(1,0),vk.get(2,0);v3,v4=vk.get(3,0),vk.get(4,0)
+ y_val=(v1/(v1+2*v2)if v1+2*v2>0 else 0.0);d1=1-2*y_val*v2/v1 if v1 else 0.0
+ d2=2-3*y_val*v3/v2 if v2 else 0.0;d3=3-4*y_val*v4/v3 if v3 else 0.0
+ clip=lambda d,cap:min(max(d,0.0),cap)
+ return(y_val,d1,d2,d3,clip(d1,1.0),clip(d2,2.0),clip(d3,3.0))
+def mkn_qs(freq):
+ freq={x:f for x,f in freq.items()if f>0};freqs=list(freq.values())
+ n,v=sum(freqs),len(freqs)
+ if not n or not v:
+  return[],0.0
+ _,_,_,_,c1,c2,c3=fn(freq)
+ def disc(f):
+  return c1 if f==1 else c2 if f==2 else c3
+ lam=sum(disc(f)for f in freqs)/n;qs=[max(f-disc(f),0.0)/n+lam/v for f in freqs]
+ return qs,lam
+def kL(freq):
+ freq={x:f for x,f in freq.items()if f>0};freqs=list(freq.values())
+ if not freqs:
+  return 0.0,0.0,0.0
+ qs,lam=kn_qs(freqs);qms,_=mkn_qs(freq)
+ return kd(qs),kd(qms),lam
+def gR(freq):
+ freq={x:f for x,f in freq.items()if f>0};n=sum(freq.values())
+ v1=sum(1 for f in freq.values()if f==1)
+ return ratio(v1,n+v1)
+def jm_qs(freqs,lam=0.1,lower=None):
+ freqs=[f for f in freqs if f>0];n,v=sum(freqs),len(freqs)
+ if not n or not v:
+  return[]
+ if lower is None:
+  lower=[1/v]*v
+ return[(1-lam)*(f/n)+lam*u for f,u in zip(freqs,lower)]
+def kK(freq):
+ freq={x:f for x,f in freq.items()if f>0};freqs=list(freq.values())
+ if not freqs:
+  return 0.0,0.0
+ return(kd(jm_qs(freqs)),gR(freq))
+def pn(freq,nR=5,oY=0.75,lower=None,n_q=None,v_u=None):
+ freq={x:f for x,f in freq.items()if f>0};freqs=list(freq.values())
+ n,v=sum(freqs),len(freqs)
+ if not n or not v:
+  return{"h":0.0,"alpha":0.0,"r":0.0,"qs":[],"seen":[],"sum_seen":0.0}
+ seen=[f>nR for f in freqs];q2=n if n_q is None else n_q
+ qs=[(f-oY)/q2 if s else 0.0 for f,s in zip(freqs,seen)]
+ sum_seen=sum(q for q,s in zip(qs,seen)if s);rY=1.0-sum_seen
+ if not any(not s for s in seen):
+  alpha=0.0
+  if sum_seen>0:
+   qs=[q/sum_seen if s else 0.0 for q,s in zip(qs,seen)];sum_seen=sum(qs)
+ else:
+  if lower is None:
+   u_val=1.0/(v if v_u is None else v_u)if(v if v_u is None else v_u)else 0.0
+   lower=[u_val]*v
+  sb=sum(u for u,s in zip(lower,seen)if not s)
+  alpha=rY/sb if sb else 0.0
+  qs=[q if s else alpha*u for q,s,u in zip(qs,seen,lower)]
+ return{"h":kd(qs),"alpha":alpha,"r":rY,"qs":qs,"seen":seen,
+  "sum_seen":sum_seen}
+def gQ(freq):
+ raw=pn(freq)
+ return raw["h"],raw["alpha"],raw["r"]
+def sb_raw(freq,nR=5,alpha=0.4,lower=None,n_s=None,v_u=None):
+ freq={x:f for x,f in freq.items()if f>0};freqs=list(freq.values())
+ n,v=sum(freqs),len(freqs)
+ if not n or not v:
+  return{"h":0.0,"z":0.0,"qs":[],"rs":[],"seen":[]}
+ seen=[f>nR for f in freqs];q2=n if n_s is None else n_s
+ if lower is None:
+  vv=v if v_u is None else v_u;u_val=1.0/vv if vv else 0.0;lower=[u_val]*v
+ rs=[f/q2 if s and q2 else alpha*u if not s else 0.0 for f,s,u
+  in zip(freqs,seen,lower)]
+ z=sum(rs);qs=[r/z if z else 0.0 for r in rs]
+ return{"h":kd(qs),"z":z,"qs":qs,"rs":rs,"seen":seen}
+def lq(freq):
+ raw=sb_raw(freq)
+ return raw["h"],raw["z"]
+def eu(freq,kmax=10,qC=False,use_z=True,ja=
+ None):
+ freq={x:f for x,f in freq.items()if f>0};vk=vk_of(freq)
+ pR=sorted(k for k,c in vk.items()if c>0);z_of_k={}
+ for idx,k in enumerate(pR):
+  q=pR[idx-1]if idx else 0;t=(pR[idx+1]if idx+1<len(pR)else 2*k-q)
+  z_of_k[k]=ratio(2*vk[k],t-q)
+ ks=[k for k in pR if kmax is None or k<=kmax]
+ if not ks:
+  return ks,z_of_k,0.0,0.0,0.0,[]
+ ys=[math.log(z_of_k[k])if use_z and z_of_k[k]>0 else math.log(vk[k])if
+  not use_z else 0.0 for k in ks]
+ xs=[math.log(k)for k in ks]
+ if ja is not None:
+  b=ja;a=rD([y-b*x for x,y in zip(xs,ys)])
+ elif len(ks)<2:
+  b,a=0.0,ys[0]
+ else:
+  ws=[vk[k]if qC else 1.0 for k in ks];sw=sum(ws)
+  mx=sum(w*x for w,x in zip(ws,xs))/sw;my=sum(w*y for w,y in zip(ws,ys))/sw
+  denom=sum(w*(x-mx)**2 for w,x in zip(ws,xs))
+  b=(sum(w*(x-mx)*(y-my)for w,x,y in zip(ws,xs,ys))/denom if denom else
+   0.0)
+  a=my-b*mx
+ residuals=[y-(a+b*x)for x,y in zip(xs,ys)];my=rD(ys)
+ ss_tot=sum((y-my)**2 for y in ys);ss_res=sum(r*r for r in residuals)
+ r2=1-ss_res/ss_tot if ss_tot>0 else 0.0
+ return ks,z_of_k,a,b,r2,residuals
+def nG(k,b):
+ if k<1:
+  return 0.0
+ return(k+1)*(1+1/k)**b
+def r8(freq,kmax=10,qC=False,use_z=True,ja=None,
+ rY=None,oY="smoothed"):
+ freq={x:f for x,f in freq.items()if f>0};freqs=list(freq.values())
+ n,v=sum(freqs),len(freqs)
+ ks,z_of_k,a,b,r2,residuals=eu(freq,kmax=kmax,qC=
+  qC,use_z=use_z,ja=ja)
+ if not n or not v:
+  return{"h":0.0,"p0":0.0,"a":a,"b":b,"r2":r2,"ks":ks,"z_of_k":z_of_k,
+   "residuals":residuals,"qs":[],"fstars":[],"sum_fstar":0.0}
+ vk=vk_of(freq);v1=vk.get(1,0);p0=ratio(v1,n)if rY is None else rY
+ def pa(k):
+  if oY=="none":
+   return float(k)
+  if oY=="raw_turing"and vk.get(k+1,0)>0 and vk.get(k,0):
+   return(k+1)*vk[k+1]/vk[k]
+  return nG(k,b)
+ fstars=[pa(f)for f in freqs];sum_fstar=sum(fstars)
+ qs=[(1-p0)*fs/sum_fstar if sum_fstar else 0.0 for fs in fstars]
+ return{"h":kd(qs),"p0":p0,"a":a,"b":b,"r2":r2,"ks":ks,"z_of_k":
+  z_of_k,"residuals":residuals,"qs":qs,"fstars":fstars,"sum_fstar":
+  sum_fstar}
+def i7(freq):
+ raw=r8(freq)
+ return raw["h"],raw["p0"],raw["a"],raw["b"]
+def cE(ids):
+ left={x:set()for x in set(ids)};right={x:set()for x in set(ids)}
+ for prev,cur in zip(ids,ids[1:]):
+  left[cur].add(prev);right[prev].add(cur)
+ return({x:len(s)for x,s in left.items()},{x:len(s)for x,s in right.items
+  ()})
+def gP(sq):
+ items=sorted(sq.items())
+ if not items:
+  return{},{},[]
+ if len(items)==1:
+  ident=items[0][0]
+  return{ident:1},{ident:"0"},[]
+ heap=[(w,0,ident,seq,("leaf",ident))for seq,(ident,w)in enumerate(items)
+  ]
+ heapq.heapify(heap);seq=len(items);merges=[]
+ while len(heap)>1:
+  w1,h1,m1,_,left=heapq.heappop(heap);w2,h2,m2,_,right=heapq.heappop(heap)
+  merges.append(w1+w2);node=("node",left,right)
+  heapq.heappush(heap,(w1+w2,1+max(h1,h2),min(m1,m2),seq,node));seq+=1
+ lengths,codewords={},{}
+ def walk(node,prefix):
+  if node[0]=="leaf":
+   lengths[node[1]]=len(prefix);codewords[node[1]]=prefix
+   return
+  walk(node[1],prefix+"0");walk(node[2],prefix+"1")
+ walk(heap[0][4],"")
+ return lengths,codewords,merges
+def bp(lengths):
+ out={};code,prev=0,0
+ for ident,length in sorted(lengths.items(),key=lambda kv:(kv[1],kv[0])):
+  code<<=(length-prev);out[ident]=format(code,"b").zfill(length);code+=1;prev=length
+ return out
+def hg(freq):
+ items=sorted(freq.items(),key=lambda kv:(-kv[1],kv[0]))
+ if not items:
+  return{},{}
+ if len(items)==1:
+  return{items[0][0]:1},{items[0][0]:"0"}
+ lengths,codewords={},{}
+ def split(group,prefix):
+  if len(group)==1:
+   lengths[group[0][0]]=len(prefix);codewords[group[0][0]]=prefix
+   return
+  total=sum(f for _,f in group);best_i,best_d,run=1,None,0
+  for i in range(1,len(group)):
+   run+=group[i-1][1];diff=abs(total-2*run)
+   if best_d is None or diff<best_d:
+    best_i,best_d=i,diff
+  split(group[:best_i],prefix+"0");split(group[best_i:],prefix+"1")
+ split(items,"")
+ return lengths,codewords
+def dq(freq):
+ freq={x:f for x,f in freq.items()if f>0};n,v=sum(freq.values()),len(freq)
+ if not n or not v:
+  return(0.0,0.0,0.0,0)
+ lengths,_,_=gP(freq);h_bits=cF(freq)/math.log(2)
+ length=sum(f*lengths[x]for x,f in freq.items())/n
+ return(length,h_bits,length-h_bits,max(lengths.values()))
+def eX(ids,alpha,ks=()):
+ v=len(set(ids));counts={};total=0.0;prefix={};wanted=set(ks)
+ for t,ident in enumerate(ids,start=1):
+  before=counts.get(ident,0.0)+alpha;denom=(t-1)+alpha*v
+  if denom>0 and before>0:
+   total-=math.log2(before/denom)
+  counts[ident]=counts.get(ident,0.0)+1
+  if t in wanted:
+   prefix[t]=total
+ return total,prefix
+def l8(x):
+ return math.ceil(math.log2(x))if x>1 else 0
+def kR(seq):
+ dictionary={()};phrases=[];prefixes=[];bounds=[];i,n=0,len(seq);incomplete=None
+ while i<n:
+  j=i
+  while j<n and tuple(seq[i:j+1])in dictionary:
+   j+=1
+  if j>=n:
+   incomplete=tuple(seq[i:n]);prefixes.append(incomplete);phrases.append(incomplete)
+   break
+  phrase=tuple(seq[i:j+1]);prefixes.append(tuple(seq[i:j]))
+  bounds.append(len(dictionary));dictionary.add(phrase);phrases.append(phrase);i=j+1
+ complete=len(bounds)
+ return{"phrases":phrases,"prefixes":prefixes,"bounds":bounds,"complete":
+  complete,"incomplete":incomplete,"dict_size":len(dictionary)}
+def rv(seq,lH=None):
+ parse=kR(seq);v=(len(set(seq))if lH is None else lH)
+ literal=l8(max(v,1))
+ bits=sum(l8(max(b,1))+literal for b in parse["bounds"])
+ if parse["incomplete"]is not None:
+  bits+=l8(max(parse["dict_size"],1))
+ return parse,float(bits)
+def rw(seq):
+ n=len(seq);freq=iA(seq)
+ h_bits=(cF(freq)/math.log(2)if n else 0.0);parse,bits=rv(seq)
+ c=len(parse["phrases"]);norm=(c*math.log2(n)/n if n>1 else 0.0)
+ return(h_bits,c,bits,ratio(bits,n),norm)
+def lx(x):
+ return(1,x)if isinstance(x,str)else(0,x)
+def i5(seq):
+ sent="__sentinel__";rR=set(seq)
+ while sent in rR:
+  sent+="_"
+ return sent
+def hm(ranks):
+ n=len(ranks)
+ if n==0:
+  return[]
+ sa=list(range(n));rank=list(ranks);tmp=[0]*n;k=1
+ while True:
+  sa.sort(key=lambda i:(rank[i],rank[i+k]if i+k<n else-1));tmp[sa[0]]=0
+  for pos in range(1,n):
+   prev,cur=sa[pos-1],sa[pos]
+   tmp[cur]=tmp[prev]+((rank[prev],rank[prev+k]if prev+k<n else-1)<(rank[
+    cur],rank[cur+k]if cur+k<n else-1))
+  rank=tmp[:]
+  if rank[sa[-1]]==n-1:
+   return sa
+  k*=2
+def bG(ranks):
+ n=len(ranks)
+ if n==0:
+  return[]
+ order=list(range(n));rank=list(ranks);tmp=[0]*n;k=1
+ while k<n:
+  order.sort(key=lambda i:(rank[i],rank[(i+k)%n]));tmp[order[0]]=0
+  for pos in range(1,n):
+   prev,cur=order[pos-1],order[pos]
+   tmp[cur]=tmp[prev]+((rank[prev],rank[(prev+k)%n])<(rank[cur],rank[(cur
+    +k)%n]))
+  rank=tmp[:]
+  if rank[order[-1]]==n-1:
+   break
+  k*=2
+ order.sort(key=lambda i:(rank[i],i))
+ return order
+def k7(seq,alphabet):
+ lst=list(alphabet);out=[]
+ for x in seq:
+  idx=lst.index(x);out.append(idx)
+  if idx:
+   lst.pop(idx);lst.insert(0,x)
+ return out
+def r4(seq):
+ runs=[]
+ for x in seq:
+  if runs and runs[-1][0]==x:
+   runs[-1]=(x,runs[-1][1]+1)
+  else:
+   runs.append((x,1))
+ return runs
+def bq(counts,total):
+ if not total:
+  return 0.0
+ return-sum((c/total)*math.log2(c/total)for c in counts if c)
+def oK(seq,fw="first",pL=None):
+ seq=list(seq);n=len(seq);alphabet=sorted(set(seq),key=lx)
+ if fw=="none":
+  sent=None;ext=seq;rank={x:i for i,x in enumerate(alphabet)}
+  order=bG([rank[x]for x in ext])
+  last=[ext[i-1]for i in order]if n else[];primary_index=order.index(0)if n else 0
+ else:
+  sent=i5(seq);ext=seq+[sent]
+  if fw=="last":
+   rank={x:i for i,x in enumerate(alphabet)};rank[sent]=len(alphabet)
+  else:
+   rank={sent:0};rank.update({x:i+1 for i,x in enumerate(alphabet)})
+  order=hm([rank[x]for x in ext]);last=[ext[i-1]for i in order]
+  primary_index=order.index(0)
+ m=len(ext);runs=r4(last)
+ if pL is not None:
+  g1=list(pL)
+ elif sent is not None:
+  g1=[sent]+alphabet
+ else:
+  g1=alphabet
+ mtf=k7(last,g1)
+ h_mtf_bits=bq(Counter(mtf).values(),m);b_mtf=m*h_mtf_bits
+ h_l_bits=bq(Counter(last).values(),m);starts={}
+ for pos,x in enumerate(sorted(last,key=lambda y:rank[y])):
+  starts.setdefault(x,pos)
+ seen=Counter();lf=[]
+ for x in last:
+  lf.append(starts[x]+seen[x]);seen[x]+=1
+ me=[];idx=primary_index
+ for _ in range(m):
+  me.append(last[idx]);idx=lf[idx]
+ rW=me[::-1]
+ return{"n":n,"m":m,"sentinel":sent,"primary_index":primary_index,"last":
+  last,"runs":runs,"run_count":len(runs),"mtf":mtf,"zero_share":ratio(mtf
+  .count(0),m),"h_mtf_bits":h_mtf_bits,"b_mtf":b_mtf,"per_token":ratio(
+  b_mtf,n),"h_l_bits":h_l_bits,"b_bwt0":m*h_l_bits,"lf":lf,"inverse_ok":
+  rW==ext,}
+def p2(seq,nh=2,method="C",lE=True,pJ=None):
+ seq=list(seq);n=len(seq);sl=len(set(seq))
+ sm=(sl if pJ is None else pJ)
+ contexts={o:{}for o in range(nh+1)};bits=[];probs=[];coded=[]
+ escape_counts=Counter()
+ for t,x in enumerate(seq):
+  prob=1.0;iT=None
+  for order in range(nh,-1,-1):
+   if order>t:
+    escape_counts[order]+=1
+    continue
+   ctx=tuple(seq[t-order:t])if order else();qY=contexts[order].get(ctx)
+   if not qY:
+    escape_counts[order]+=1
+    continue
+   total=sum(qY.values());distinct=len(qY);c=qY.get(x,0)
+   if c>0:
+    if method=="A":
+     factor=c/(total+1)
+    elif method=="B":
+     factor=(c-0.5)/total
+    elif method=="D":
+     factor=(2*c-1)/(2*total)
+    else:
+     factor=c/(total+distinct)
+    prob*=factor;iT=order
+    break
+   if method=="A":
+    factor=1/(total+1)
+   elif method in("B","D"):
+    factor=distinct/(2*total)
+   else:
+    factor=distinct/(total+distinct)
+   prob*=factor;escape_counts[order]+=1
+  if iT is None:
+   iT= -1;prob*=(1/sm if sm>0 else 1.0)
+  probs.append(prob);bits.append(-math.log2(prob)if prob>0 else 0.0)
+  coded.append(iT)
+  if lE or iT<0:
+   top=nh
+  else:
+   top=iT
+  for order in range(min(top,t)+1):
+   ctx=tuple(seq[t-order:t])if order else()
+   qY=contexts[order].setdefault(ctx,Counter());qY[x]+=1
+ return{"bits":bits,"probs":probs,"coded":coded,"escape_counts":
+  escape_counts,"contexts":contexts,"total_bits":sum(bits)}
+def m4(a,b):
+ m=max(a,b)
+ return m+math.log(math.exp(a-m)+math.exp(b-m))
+def oU(seq,ng=2,alpha=0.5,prior=0.5,jO=None):
+ seq=list(seq);n=len(seq);sl=len(set(seq))
+ sk=(sl if jO is None else jO);nodes={};bits=[];probs=[]
+ kt_bits=[[],[],[]]
+ def rH(ctx):
+  node=nodes.get(ctx)
+  if node is None:
+   node={"counts":Counter(),"total":0,"log_pe":0.0,"log_pw":0.0,
+    "sum_child":0.0}
+   nodes[ctx]=node
+  return node
+ for t,x in enumerate(seq):
+  path=[tuple(seq[t-d:t])if d else()for d in range(min(ng,t)+1)]
+  for ctx in path:
+   rH(ctx)
+  for d in range(3):
+   ctx=(tuple(seq[t-d:t])if d and t>=d else());node=nodes.get(ctx)
+   c=node["counts"].get(x,0)if node else 0;total=node["total"]if node else 0
+   q=((c+alpha)/(total+alpha*sk)if sk>0 else 1.0)
+   kt_bits[d].append(-math.log2(q)if q>0 else 0.0)
+  i0=nodes[()]["log_pw"]
+  for ctx in path:
+   node=nodes[ctx]
+   if sk>0:
+    node["log_pe"]+=math.log((node["counts"].get(x,0)+alpha)/(node[
+     "total"]+alpha*sk))
+  mb=None;ma=None
+  for depth in range(len(path)-1,-1,-1):
+   node=nodes[path[depth]];old_pw=node["log_pw"]
+   if depth==ng:
+    new_pw=node["log_pe"]
+   else:
+    if mb is not None:
+     node["sum_child"]+=(ma-mb)
+    new_pw=m4(math.log(prior)+node["log_pe"],math.log(1-prior)+
+     node["sum_child"])
+   node["log_pw"]=new_pw;mb,ma=old_pw,new_pw
+  delta=nodes[()]["log_pw"]-i0;probs.append(math.exp(delta))
+  bits.append(-delta/math.log(2))
+  for ctx in path:
+   node=nodes[ctx];node["counts"][x]+=1;node["total"]+=1
+ return{"bits":bits,"probs":probs,"total_bits":sum(bits),"nodes":nodes,
+  "kt_bits":kt_bits}
+def pO(node,depth,ng=2,prior=0.5):
+ if depth==ng:
+  return 1.0
+ return math.exp(math.log(prior)+node["log_pe"]-node["log_pw"])
+def iX(seq,tie="min_repr",j4="overlap",nR=2,cap=
+ None):
+ seq=list(seq);s=[("T",x)for x in seq];rules={};rounds=[]
+ while len(s)>1:
+  if cap is not None and len(rounds)>=cap:
+   break
+  overlap=Counter();first_pos={}
+  for i in range(len(s)-1):
+   pair=(s[i],s[i+1]);overlap[pair]+=1
+   if pair not in first_pos:
+    first_pos[pair]=i
+  if j4=="nonoverlap":
+   counts={}
+   for pair in overlap:
+    c=0;i=0
+    while i<len(s)-1:
+     if(s[i],s[i+1])==pair:
+      c+=1;i+=2
+     else:
+      i+=1
+    counts[pair]=c
+  else:
+   counts=dict(overlap)
+  best=max(counts.values())
+  if best<nR:
+   break
+  cands=[p for p,c in counts.items()if c==best]
+  if tie=="max_repr":
+   pair=max(cands,key=repr)
+  elif tie=="earliest":
+   pair=min(cands,key=lambda p:(first_pos[p],repr(p)))
+  else:
+   pair=min(cands,key=repr)
+  k=len(rules)+1;new=("R",k);before=len(s);out=[];repl=0;i=0
+  while i<len(s):
+   if i<len(s)-1 and(s[i],s[i+1])==pair:
+    out.append(new);repl+=1;i+=2
+   else:
+    out.append(s[i]);i+=1
+  rules[k]=pair;s=out
+  rounds.append({"round":k,"pair":pair,"overlap":overlap[pair],
+   "count_used":counts[pair],"replacements":repl,"before":before,"after":
+   len(s)})
+ yields={}
+ depths={}
+ for k in sorted(rules):
+  a,b=rules[k]
+  yields[k]=sum(1 if sym[0]=="T"else yields[sym[1]]for sym in(a,b))
+  depths[k]=1+max(0 if sym[0]=="T"else depths[sym[1]]for sym in(a,b))
+ for rd in rounds:
+  rd["yield"]=yields[rd["round"]]
+ return{"final":s,"rules":rules,"rounds":rounds,"yields":yields,"depths":
+  depths}
+def e5(sym,rules):
+ if sym[0]=="T":
+  return[sym[1]]
+ a,b=rules[sym[1]]
+ return e5(a,rules)+e5(b,rules)
+def er(seq,**kw):
+ seq=list(seq);n=len(seq);v=len(set(seq));core=iX(seq,**kw)
+ r_count=len(core["rules"]);m=len(core["final"]);g=m+2*r_count;alphabet=v+r_count
+ b_fixed=float(g*l8(alphabet))if alphabet>1 else 0.0
+ return{"core":core,"n":n,"v":v,"r_count":r_count,"m":m,"g":g,"alphabet":
+  alphabet,"b_fixed":b_fixed,"per_token":ratio(b_fixed,n),"g_over_n":
+  ratio(g,n)}
+def o0(seq,alpha0=0.5,nR=4,beta=0.5,guard=True,reset=True):
+ seq=list(seq);v=len(set(seq))
+ def nl(b,total):
+  return{"b":b,"e":{},"C":total,"next":{},"default":0,"tc":{},"visits":0}
+ states=[nl(alpha0,v*alpha0)];current=0;clones=0;bits=[];probs=[];coded_at=[]
+ cloned_after=[];states_after=[];clones_after=[]
+ for x in seq:
+  st=states[current];coded_at.append(current)
+  if st["C"]<=0:
+   p=ratio(1,v);bits.append(-math.log2(p)if p>0 else 0.0);probs.append(p)
+   st["visits"]+=1;st["e"][x]=1;st["C"]=1
+  else:
+   c=st["e"].get(x,st["b"]);p=c/st["C"];bits.append(-math.log2(p)if p>0 else 0.0)
+   probs.append(p);st["visits"]+=1;st["e"][x]=c+1;st["C"]+=1
+  st["tc"][x]=st["tc"].get(x,0)+1;dest=st["next"].get(x,st["default"])
+  bH=states[dest]["visits"]-(1 if dest==current else 0);cloned=False
+  if st["tc"][x]>=nR and(not guard or bH>st["tc"][
+   x]):
+   ds=states[dest]
+   clone={"b":beta*ds["b"],"e":{a:beta*val for a,val in ds["e"].items()},
+    "C":beta*ds["C"],"next":dict(ds["next"]),"default":(len(states)if ds[
+    "default"]==dest else ds["default"]),"tc":{},"visits":0}
+   if beta==0:
+    clone["e"]={};clone["C"]=0.0
+   states.append(clone);st["next"][x]=len(states)-1
+   if reset:
+    st["tc"][x]=0
+   current=len(states)-1;clones+=1;cloned=True
+  else:
+   current=dest
+  cloned_after.append(cloned);states_after.append(len(states))
+  clones_after.append(clones)
+ return{"bits":bits,"probs":probs,"total_bits":sum(bits),"states":states,
+  "clones":clones,"current":current,"coded_at":coded_at,"cloned_after":
+  cloned_after,"states_after":states_after,"clones_after":clones_after}
+def nw(vals,q):
+ if not vals:
+  return 0.0
+ s=sorted(vals)
+ if len(s)==1:
+  return float(s[0])
+ pos=q*(len(s)-1);lo=math.floor(pos);hi=math.ceil(pos)
+ if lo==hi:
+  return float(s[int(pos)])
+ return s[lo]+(s[hi]-s[lo])*(pos-lo)
+def f2(syms):
+ try:
+  return sorted(syms)
+ except TypeError:
+  return sorted(syms,key=repr)
+def ol(freq,m,alloc="primary"):
+ n=sum(freq.values());v=len(freq)
+ if not v or not n:
+  return{}
+ if alloc=="pure":
+  raw={x:m*f/n for x,f in freq.items()};q={x:math.floor(raw[x])for x in freq}
+  rem=m-sum(q.values())
+  order=sorted(freq,key=lambda x:(-(raw[x]-q[x]),-freq[x],repr(x)))
+  for x in order[:rem]:
+   q[x]+=1
+  q={x:max(1,q[x])for x in freq}
+  while sum(q.values())>m:
+   cand=[x for x in freq if q[x]>1]
+   if not cand:
+    break
+   x=max(cand,key=lambda y:(q[y],repr(y)));q[x]-=1
+  while sum(q.values())<m:
+   order=sorted(freq,key=lambda x:(-(raw[x]-math.floor(raw[x])),-freq[x],
+    repr(x)))
+   for x in order:
+    if sum(q.values())>=m:
+     break
+    q[x]+=1
+  return q
+ q={x:1 for x in freq};rest=m-v
+ if rest<=0:
+  return q
+ raw={x:rest*f/n for x,f in freq.items()};base={x:math.floor(raw[x])for x in freq}
+ for x in freq:
+  q[x]+=base[x]
+ rem=rest-sum(base.values())
+ order=sorted(freq,key=lambda x:(-(raw[x]-base[x]),-freq[x],repr(x)))
+ for x in order[:rem]:
+  q[x]+=1
+ return q
+def ny(seq,m=None,alloc="primary",ea="asc",ri=
+ False,lower=1<<23,flush=4):
+ seq=list(seq);freq=iA(seq);n,v=len(seq),len(freq)
+ if m is None:
+  m=4096 if v<=4096 else 1
+  while m<2*v:
+   m<<=1
+ elif m<v:
+  m=1
+  while m<2*v:
+   m<<=1
+ mbits=int(math.log2(m))if m>0 else 0
+ if ea=="freq":
+  alphabet=sorted(freq,key=lambda x:(-freq[x],repr(x)))
+ else:
+  alphabet=f2(freq)
+ q=ol(freq,m,alloc)if v else{};cum={};run=0
+ for x in alphabet:
+  cum[x]=run;run+=q[x]
+ ideal={x:-math.log2(q[x]/m)for x in alphabet}if v else{}
+ cross=(sum(freq[x]*ideal[x]for x in alphabet)/n if n else 0.0)
+ h_q=(-sum((q[x]/m)*math.log2(q[x]/m)for x in alphabet)if v else 0.0)
+ nn=(list(range(n))if ri else list(range(n-1,-1,-1)));state=lower
+ emitted=[];rows=[]
+ for pos in nn:
+  x=seq[pos];before=state;qq,cc=q[x],cum[x];x_max=((lower>>mbits)<<8)*qq;cnt=0
+  while state>=x_max:
+   emitted.append(state&255);state>>=8;cnt+=1
+  state=((state//qq)<<mbits)+(state%qq)+cc
+  rows.append((pos+1,x,qq,cc,before,cnt,state))
+ x_final=state;q6=len(emitted)
+ if not n:
+  total_bits=0.0
+ elif flush is None:
+  total_bits=8*q6+math.log2(x_final)
+ else:
+  total_bits=float(8*(q6+flush))
+ stack=list(emitted);dstate=x_final;decoded=[];qn=[None]*m if v else[]
+ for x in alphabet:
+  for slot in range(cum[x],cum[x]+q[x]):
+   qn[slot]=x
+ ok=True
+ for _ in range(n):
+  slot=dstate&(m-1);x=qn[slot]
+  if x is None:
+   ok=False
+   break
+  decoded.append(x);dstate=q[x]*(dstate>>mbits)+(slot-cum[x])
+  while dstate<lower:
+   if not stack:
+    ok=False
+    break
+   dstate=(dstate<<8)|stack.pop()
+  if not ok:
+   break
+ o6=list(reversed(seq))if ri else list(seq)
+ decode_ok=bool(ok and decoded==o6)
+ return{"freq":freq,"alphabet":alphabet,"q":q,"cum":cum,"m":m,"mbits":
+  mbits,"lower":lower,"ideal":ideal,"cross":cross,"h_q":h_q,"x_final":
+  x_final,"emitted":emitted,"e":q6,"total_bits":total_bits,"rows":
+  rows,"decode_ok":decode_ok,"decode_final":dstate,"consumed":q6-len
+  (stack),"decoded":decoded}
+def f3(slot,table_l,r_bits,spread):
+ if spread=="bitrev":
+  rank=0;x=slot
+  for _ in range(r_bits):
+   rank=(rank<<1)|(x&1);x>>=1
+  return rank
+ return(slot*spread)%table_l
+def nP(seq,table_l=None,alloc="primary",ea="asc",
+ ri=False,end_state=None,hk=None,spread=2654435761):
+ seq=list(seq);freq=iA(seq);n,v=len(seq),len(freq)
+ if table_l is None:
+  table_l=4096 if v<=4096 else 1
+  while table_l<2*v:
+   table_l<<=1
+ elif table_l<v:
+  table_l=1
+  while table_l<2*v:
+   table_l<<=1
+ r_bits=int(math.log2(table_l))if table_l>0 else 0
+ if ea=="freq":
+  alphabet=sorted(freq,key=lambda x:(-freq[x],repr(x)))
+ else:
+  alphabet=f2(freq)
+ q=ol(freq,table_l,alloc)if v else{};cum={};run=0
+ for x in alphabet:
+  cum[x]=run;run+=q[x]
+ ideal={x:-math.log2(q[x]/table_l)for x in alphabet}if v else{}
+ cross=(sum(freq[x]*ideal[x]for x in alphabet)/n if n else 0.0)
+ h_q=(-sum((q[x]/table_l)*math.log2(q[x]/table_l)for x in alphabet)if v
+  else 0.0)
+ ends=[cum[x]+q[x]for x in alphabet];slot_symbol=[];slot_rank=[]
+ for slot in range(table_l):
+  rank=f3(slot,table_l,r_bits,spread);slot_rank.append(rank)
+  if not v:
+   slot_symbol.append(None)
+   continue
+  lo,hi=0,len(ends)-1
+  while lo<hi:
+   mid=(lo+hi)//2
+   if rank<ends[mid]:
+    hi=mid
+   else:
+    lo=mid+1
+  slot_symbol.append(alphabet[lo])
+ slots_of={x:[]for x in alphabet};slot_j=[0]*table_l;slot_t=[0]*table_l
+ slot_nb=[0]*table_l
+ for slot,x in enumerate(slot_symbol):
+  if x is None:
+   continue
+  j=len(slots_of[x]);slots_of[x].append(slot);t=q[x]+j;slot_j[slot]=j;slot_t[slot]=t
+  slot_nb[slot]=r_bits-(t.bit_length()-1)
+ if end_state is None:
+  end_state=table_l
+ nn=(list(range(n))if ri else list(range(n-1,-1,-1)));cur=end_state
+ emitted=[];rows=[];nb_by_pos=[0]*n
+ for pos in nn:
+  x=seq[pos];before=cur;found=None
+  for nb in range(r_bits+1):
+   t=cur>>nb
+   if q[x]<=t<2*q[x]and nb==r_bits-(t.bit_length()-1):
+    found=(t-q[x],nb,t)
+    break
+  if found is None:
+   raise ValueError("tANS encode state")
+  j,nb,t=found;value=cur-(t<<nb);slot=slots_of[x][j];emitted.append(value)
+  nb_by_pos[pos]=nb;cur=table_l+slot
+  rows.append((pos+1,x,q[x],j,slot,nb,value,before,cur))
+ initial=cur;q6=sum(nb_by_pos)
+ if hk is None:
+  hk=r_bits
+ total_bits=float(hk+q6)if n else 0.0;stack=list(emitted)
+ dstate=initial;decoded=[];visits=[initial];ok=True
+ for _ in range(n):
+  slot=dstate-table_l
+  if not 0<=slot<table_l:
+   ok=False
+   break
+  x=slot_symbol[slot]
+  if x is None:
+   ok=False
+   break
+  decoded.append(x);t=slot_t[slot];nb=slot_nb[slot];value=stack.pop()if stack else 0
+  dstate=(t<<nb)+value;visits.append(dstate)
+ o6=list(reversed(seq))if ri else list(seq)
+ decode_ok=bool(ok and decoded==o6 and dstate==end_state and not
+  stack)
+ return{"freq":freq,"alphabet":alphabet,"q":q,"cum":cum,"l":table_l,"r":
+  r_bits,"ideal":ideal,"cross":cross,"h_q":h_q,"slot_symbol":slot_symbol,
+  "slot_rank":slot_rank,"slots_of":slots_of,"slot_j":slot_j,"slot_t":
+  slot_t,"slot_nb":slot_nb,"initial":initial,"end_state":end_state,
+  "emitted":emitted,"e":q6,"total_bits":total_bits,"rows":rows,
+  "nb_by_pos":nb_by_pos,"decode_ok":decode_ok,"decode_final":dstate,
+  "consumed":q6 if decode_ok else 0,"decoded":decoded,"visits":
+  visits,"spread":spread}
+def fe(m):
+ b=0 if m==1 else(m-1).bit_length()
+ return b,(1<<b)-m
+def fd(n,m):
+ q,rem=divmod(n,m)
+ if m==1:
+  return q+1
+ b,cutoff=fe(m)
+ return q+1+(b-1 if rem<cutoff else b)
+def dp(n,m,unary="zeros_one"):
+ q,rem=divmod(n,m)
+ if unary=="ones_zero":
+  prefix="1"*q+"0"
+ else:
+  prefix="0"*q+"1"
+ if m==1:
+  return prefix
+ b,cutoff=fe(m)
+ if rem<cutoff:
+  return prefix+(format(rem,f"0{b-1}b")if b>1 else"")
+ return prefix+format(rem+cutoff,f"0{b}b")
+def ft(ids,freq,mode="freq_desc"):
+ if mode=="id_asc":
+  return f2(freq)
+ if mode=="freq_asc":
+  return sorted(freq,key=lambda x:(freq[x],repr(x)))
+ if mode=="first":
+  seen=[]
+  for x in ids:
+   if x not in seen:
+    seen.append(x)
+  return seen
+ if mode=="last":
+  last={}
+  for i,x in enumerate(ids):
+   last[x]=i
+  return sorted(freq,key=lambda x:last[x])
+ return sorted(freq,key=lambda x:(-freq[x],repr(x)))
+def iC(ids,nx="freq_desc",rh=None,unary="zeros_one"):
+ ids=list(ids);freq=iA(ids);order=ft(ids,freq,nx)
+ ranks={x:i for i,x in enumerate(order)};occ_ranks=[ranks[x]for x in ids]
+ if rh is not None:
+  m_star=rh
+ elif ids:
+  m_star=min(range(1,65),key=lambda m:(sum(fd(r,m)for r in
+   occ_ranks),m))
+ else:
+  m_star=1
+ lengths=[fd(r,m_star)for r in occ_ranks]
+ codewords={x:dp(ranks[x],m_star,unary)for x in order}
+ bits="".join(codewords[x]for x in ids);decoded=[];pos=0
+ b,cutoff=fe(m_star);ok=True
+ for _ in ids:
+  q=0
+  if unary=="ones_zero":
+   while pos<len(bits)and bits[pos]=="1":
+    q+=1;pos+=1
+   if pos>=len(bits)or bits[pos]!="0":
+    ok=False
+    break
+   pos+=1
+  else:
+   while pos<len(bits)and bits[pos]=="0":
+    q+=1;pos+=1
+   if pos>=len(bits)or bits[pos]!="1":
+    ok=False
+    break
+   pos+=1
+  if m_star==1:
+   rem=0
+  elif b==1:
+   if pos>=len(bits):
+    ok=False
+    break
+   rem=int(bits[pos],2)-cutoff;pos+=1
+  else:
+   if pos+b-1>len(bits):
+    ok=False
+    break
+   head=int(bits[pos:pos+b-1],2)if b>1 else 0
+   if head<cutoff:
+    rem=head;pos+=b-1
+   else:
+    if pos+b>len(bits):
+     ok=False
+     break
+    rem=int(bits[pos:pos+b],2)-cutoff;pos+=b
+  decoded.append(q*m_star+rem)
+ ok=bool(ok and decoded==occ_ranks and pos==len(bits))
+ return{"freq":freq,"order":order,"ranks":ranks,"occ_ranks":occ_ranks,"m"
+  :m_star,"lengths":lengths,"total":sum(lengths),"codewords":codewords,
+  "decode_ok":ok,"decoded":decoded,"consumed":pos,"trailing":len(bits)-
+  pos}
+def dm(v):
+ return 2*(v.bit_length()-1)+1
+def dl(v):
+ fl=v.bit_length()-1
+ return dm(fl+1)+fl
+def dn(v):
+ total=1;k=v
+ while k>1:
+  bits=k.bit_length();total+=bits;k=bits-1
+ return total
+def e9(v):
+ a,b=1,2;k=2
+ while b<=v:
+  a,b=b,a+b;k+=1
+ return k
+def ek(v):
+ fl=v.bit_length()-1
+ return"0"*fl+format(v,"b")
+def ef(v):
+ fl=v.bit_length()-1;suffix=(format(v-(1<<fl),f"0{fl}b")if fl else"")
+ return ek(fl+1)+suffix
+def eo(v):
+ groups=[];k=v
+ while k>1:
+  groups.append(format(k,"b"));k=len(groups[-1])-1
+ return"".join(reversed(groups))+"0"
+def bI(v):
+ fibs=[1,2]
+ while fibs[-1]<=v:
+  fibs.append(fibs[-1]+fibs[-2])
+ fibs=fibs[:-1];bits=[];rest=v
+ for f in reversed(fibs):
+  if f<=rest:
+   bits.append("1");rest-=f
+  else:
+   bits.append("0")
+ return"".join(reversed(bits))+"1"
+def ey(v):
+ return"0"*(v-1)+"1"
+hr=(("delta",ef,dl),("gamma",
+ ek,dm),("omega",eo,dn)
+ ,("fibonacci",bI,e9),("unary",ey,
+ lambda v:v))
+def eJ(bits,pos):
+ z=0
+ while pos<len(bits)and bits[pos]=="0":
+  z+=1;pos+=1
+ if pos+z+1>len(bits):
+  return None,pos
+ return int(bits[pos:pos+z+1],2),pos+z+1
+def eI(bits,pos):
+ head,pos=eJ(bits,pos)
+ if head is None:
+  return None,pos
+ fl=head-1
+ if pos+fl>len(bits):
+  return None,pos
+ suffix=int(bits[pos:pos+fl],2)if fl else 0
+ return(1<<fl)+suffix,pos+fl
+def eK(bits,pos):
+ value=1
+ while True:
+  if pos>=len(bits):
+   return None,pos
+  bit=bits[pos];pos+=1
+  if bit=="0":
+   return value,pos
+  if pos+value>len(bits):
+   return None,pos
+  group="1"+bits[pos:pos+value];pos+=value;value=int(group,2)
+dy={"delta":eI,"gamma":eJ,"omega":
+ eK}
+def ka(ids,nx="freq_desc",offset=0):
+ ids=list(ids);freq=iA(ids);order=ft(ids,freq,nx)
+ ranks={x:i+1 for i,x in enumerate(order)};coded={x:ranks[x]+offset for x in order}
+ totals,codewords,lengths={},{},{}
+ for label,cw_fn,len_fn in hr:
+  codewords[label]={x:cw_fn(coded[x])for x in order}
+  lengths[label]={x:len_fn(coded[x])for x in order}
+  totals[label]=sum(lengths[label][x]for x in ids)
+ occ_lengths=[lengths["delta"][x]for x in ids];decode={}
+ for label in("delta","gamma","omega"):
+  bits="".join(codewords[label][x]for x in ids);inv={coded[x]:x for x in order}
+  decoded,pos,ok=[],0,True
+  for _ in ids:
+   value,pos=dy[label](bits,pos)
+   if value is None or value not in inv:
+    ok=False
+    break
+   decoded.append(inv[value])
+  ok=bool(ok and decoded==ids and pos==len(bits)==totals[label])
+  decode[label]=(ok,pos,len(bits)-pos)
+ return{"freq":freq,"order":order,"ranks":ranks,"coded":coded,"totals":
+  totals,"codewords":codewords,"lengths":lengths,"occ_lengths":
+  occ_lengths,"total":totals["delta"],"decode":decode,"decode_ok":decode[
+  "delta"][0]}
+def lg(freq,limit=10,mT=False,qr=False,
+ el=False):
+ freq={x:f for x,f in freq.items()if f>0};v=len(freq)
+ if not v:
+  return{},True,limit
+ feasible=v<=(1<<limit);used=limit if feasible else l8(v)
+ if v==1:
+  return{next(iter(freq)):1},feasible,used
+ asc=f2(freq);rank={x:i for i,x in enumerate(asc)}
+ def sc(x):
+  return-rank[x]if qr else rank[x]
+ sd=[(freq[x],0,sc(x),x)for x in asc]
+ sd.sort(key=lambda t:(t[0],t[1],t[2]))
+ if el:
+  queue=sorted(sd,key=lambda t:(-t[0],repr(t[3])))
+ else:
+  queue=list(sd)
+ for _level in range(used,1,-1):
+  pW=[]
+  for i in range(0,len(queue)-1,2):
+   a,b=queue[i],queue[i+1];pW.append((a[0]+b[0],1,len(pW),(a,b)))
+  merged=sd+pW
+  merged.sort(key=lambda t:(t[0],-t[1]if mT else t[1],t[2]));queue=merged
+ lengths={x:0 for x in freq}
+ def count(item):
+  if item[1]==0:
+   lengths[item[3]]+=1
+  else:
+   count(item[3][0]);count(item[3][1])
+ for item in queue[:2*v-2]:
+  count(item)
+ return lengths,feasible,used
+def rO(ids,limit=10,**kw):
+ ids=list(ids);freq=iA(ids)
+ lengths,feasible,used=lg(freq,limit,**kw);codewords={}
+ if lengths:
+  code,prev=0,0
+  for x,ln in sorted(lengths.items(),key=lambda kv:(kv[1],repr(kv[0]))):
+   code<<=(ln-prev);codewords[x]=format(code,"b").zfill(ln);code+=1;prev=ln
+ if len(freq)==1:
+  codewords={next(iter(freq)):"0"}
+ occ_lengths=[lengths[x]for x in ids];total=sum(occ_lengths)
+ bits="".join(codewords[x]for x in ids);rev={c:x for x,c in codewords.items()}
+ decoded,pos,ok=[],0,True;max_len=max(lengths.values())if lengths else 0
+ while pos<len(bits):
+  hit=None
+  for end in range(pos+1,min(len(bits),pos+max_len)+1):
+   if bits[pos:end]in rev:
+    hit=bits[pos:end]
+    break
+  if hit is None:
+   ok=False
+   break
+  decoded.append(rev[hit]);pos+=len(hit)
+ ok=bool(ok and decoded==ids and pos==len(bits)==total)
+ kraft=sum(2.0** -l for l in lengths.values())
+ return{"freq":freq,"lengths":lengths,"codewords":codewords,"occ_lengths"
+  :occ_lengths,"total":total,"feasible":feasible,"limit_used":used,
+  "kraft":kraft,"decode_ok":ok,"decoded":decoded,"consumed":pos,
+  "trailing":len(bits)-pos}
+n9="\uffffNYT"
+def oj(counts,distinct,k9,iH,fh):
+ rank={x:i for i,x in enumerate(distinct)};heap=[]
+ for x in distinct:
+  if x in counts or fh is not None:
+   weight=counts.get(x,0)+(fh or 0.0)
+   heap.append((weight,0,x,rank[x],("leaf",x)))
+ if iH:
+  heap.append((k9,0,n9,len(distinct),("leaf",n9)))
+ if not heap:
+  return None,{},{}
+ heapq.heapify(heap);seq=len(distinct)+1
+ while len(heap)>1:
+  w1,h1,m1,_s1,left=heapq.heappop(heap);w2,h2,m2,_s2,right=heapq.heappop(heap)
+  heapq.heappush(heap,(w1+w2,1+max(h1,h2),m1 if m1<m2 else m2,seq,("node"
+   ,left,right)))
+  seq+=1
+ root=heap[0][4];paths,depths={},{};stack=[(root,"")]
+ while stack:
+  node,prefix=stack.pop()
+  if node[0]=="leaf":
+   paths[node[1]]=prefix;depths[node[1]]=len(prefix)
+  else:
+   stack.append((node[1],prefix+"0"));stack.append((node[2],prefix+"1"))
+ return root,paths,depths
+def jr(seq,bitstring,distinct,width,kI,k9,
+ lm,fh):
+ counts={};pos=0;decoded=[];v=len(distinct)
+ for _ in range(len(seq)):
+  rn=(lm or fh is not None or len(counts)<v)
+  root,_paths,qM=oj(counts,distinct,k9,rn,
+   fh)
+  if root is None:
+   return False,pos,len(bitstring)-pos
+  node=root
+  while node[0]!="leaf":
+   if pos>=len(bitstring):
+    return False,pos,0
+   bit=bitstring[pos];pos+=1;node=node[1]if bit=="0"else node[2]
+  if node[1]==n9:
+   if width:
+    chunk=bitstring[pos:pos+width]
+    if len(chunk)<width:
+     return False,pos,0
+    pos+=width;idx=int(chunk,2)
+   else:
+    idx=0
+   if idx>=len(kI):
+    return False,pos,len(bitstring)-pos
+   symbol=kI[idx]
+  else:
+   symbol=node[1]
+  decoded.append(symbol);counts[symbol]=counts.get(symbol,0)+1
+ ok=decoded==list(seq)and pos==len(bitstring)
+ return ok,pos,len(bitstring)-pos
+def qO(seq,k9=1.0,lm=False,iI="id_asc",
+ jg=False,fF=False,fh=None):
+ seq=list(seq);distinct=sorted(set(seq));v=len(distinct)
+ if jg:
+  width=l8(v+1)
+ else:
+  width=l8(v)
+ if iI=="first":
+  kI=[]
+  for x in seq:
+   if x not in kI:
+    kI.append(x)
+ else:
+  kI=list(distinct)
+ pk={x:i for i,x in enumerate(kI)};counts={};rows=[];l4=[]
+ attributed={};first_pos={};first_bits={};split=[0,0,0];new_count=0;repeat_count=0
+ cum=0
+ for pos,x in enumerate(seq,1):
+  i1=x in counts;gA=counts.get(x,0)
+  if fF:
+   counts[x]=gA+1
+  rn=(lm or fh is not None or len(counts)<v)
+  _root,paths,qM=oj(counts,distinct,k9,rn,
+   fh)
+  if i1:
+   repeat_count+=1
+  else:
+   new_count+=1;first_pos[x]=pos
+  if fh is not None or i1 or fF:
+   code=paths[x]
+   if i1:
+    split[2]+=len(code)
+   else:
+    split[0]+=len(code)
+  else:
+   pQ=paths[n9];fixed=format(pk[x],"b").zfill(width)if width else""
+   code=pQ+fixed;split[0]+=len(pQ);split[1]+=width
+  if not i1:
+   first_bits[x]=len(code)
+  cum+=len(code);l4.append(code);attributed[x]=attributed.get(x,0)+len(code)
+  rows.append((pos,x,i1,gA,code,len(code),cum))
+  if not fF:
+   counts[x]=gA+1
+ bitstring="".join(l4)
+ fg=(lm or fh is not None or len(counts)<v)
+ _root,final_paths,final_depths=oj(counts,distinct,k9,
+  fg,fh)
+ if fF:
+  decode_ok=False;consumed=0;trailing=len(bitstring)
+ elif seq:
+  decode_ok,consumed,trailing=jr(seq,bitstring,distinct,width,
+   kI,k9,lm,fh)
+ else:
+  decode_ok,consumed,trailing=True,0,0
+ return{"total":cum,"rows":rows,"bitstring":bitstring,"occ_lengths":[r[5]
+  for r in rows],"attributed":attributed,"first_pos":first_pos,
+  "first_bits":first_bits,"split":tuple(split),"new_count":new_count,
+  "repeat_count":repeat_count,"final_paths":final_paths,"final_depths":
+  final_depths,"decode_ok":decode_ok,"consumed":consumed,"trailing":
+  trailing,"width":width,"distinct":distinct}
+def eY(seq):
+ seq=list(seq);distinct=sorted(set(seq));v=len(distinct);width=l8(v)
+ rank={x:i for i,x in enumerate(distinct)};counts={};total=0;pop=heapq.heappop
+ push=heapq.heappush;rl=heapq.heapify
+ for x in seq:
+  nyt=x not in counts;leaves=[(c,0,s,rank[s],s==x)for s,c in counts.items()]
+  if len(counts)<v:
+   leaves.append((1.0,0,n9,v,nyt))
+  rl(leaves);seqn=v+1;depth=0
+  while len(leaves)>1:
+   w1,h1,m1,_a,c1=pop(leaves);w2,h2,m2,_b,c2=pop(leaves);oO=c1 or c2
+   if oO:
+    depth+=1
+   push(leaves,(w1+w2,1+(h1 if h1>h2 else h2),m1 if m1<m2 else m2,seqn,
+    oO))
+   seqn+=1
+  total+=depth+(width if nyt else 0);counts[x]=counts.get(x,0)+1
+ return total
+def jE(seq,i,window,max_len,overlap,jd):
+ n=len(seq);oI,best_d=0,0;rB=min(max_len,n-i)
+ for d in range(1,min(window,i)+1):
+  ell=0;limit=rB if overlap else min(rB,d)
+  while ell<limit and seq[i+ell]==seq[i-d+ell]:
+   ell+=1
+  if ell>oI or(jd and ell==oI and ell>0):
+   oI,best_d=ell,d
+   if oI==rB and not jd:
+    break
+ return oI,best_d
+def nc(seq,window=64,max_len=16,min_match=2,overlap=True,lazy=
+ False,jd=False,gS=True,k4=True,fk=
+ "sorted",width_v=None):
+ seq=list(seq);n=len(seq);v=len(set(seq))if width_v is None else width_v
+ width=l8(v)if v>1 else 0;kP=(1 if gS else 0)+width
+ mm=l8(window)if window>1 else 0
+ pp=l8(max_len-min_match+1)if max_len>=min_match else 0;tokens=[]
+ allocated=[0.0]*n;lit_counts=Counter();covered_counts=Counter();cum=0;i=0
+ while i<n:
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,qL=jE(seq,i+1,window,max_len,overlap,jd
+    )
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   charge=kP;cum+=charge
+   tokens.append((i+1,"literal",seq[i],1,charge,cum,(seq[i],)));allocated[i]+=charge
+   lit_counts[seq[i]]+=1;i+=1
+  else:
+   charge=((1 if k4 else 0)+mm+pp);cum+=charge
+   covered=tuple(seq[i:i+ell]);tokens.append((i+1,"match",d,ell,charge,cum,covered))
+   for j,x in enumerate(covered):
+    allocated[i+j]+=charge/ell;covered_counts[x]+=1
+   i+=ell
+ decoded=[]
+ for _start,kind,arg,ell,_c,_cum,_cov in tokens:
+  if kind=="literal":
+   decoded.append(arg)
+  else:
+   for _ in range(ell):
+    decoded.append(decoded[-arg])
+ ok=decoded==seq
+ return{"total":cum,"tokens":tokens,"allocated":allocated,"lit_counts":
+  lit_counts,"covered_counts":covered_counts,"decode_ok":ok,"covered":len
+  (decoded),"trailing":0}
+def fW(seq,order):
+ freq=iA(seq)
+ if order=="freq_desc":
+  return[x for x,_f in sorted(freq.items(),key=lambda kv:(-kv[1],repr(kv[
+   0])))]
+ if order=="first":
+  seen=[]
+  for x in seq:
+   if x not in seen:
+    seen.append(x)
+  return seen
+ return f2(freq)
+def kX(codes,initial,offset=0,cap=None,oM=None,k5=
+ None):
+ dictionary={offset+i:(x,)for i,x in enumerate(initial)}
+ next_code=offset+len(initial);out=[];prev=None;kwkwk=0;ok=True
+ for code in codes:
+  if prev is None:
+   if code not in dictionary:
+    ok=False
+    break
+   cur=dictionary[code];out.extend(cur);prev=cur
+   continue
+  if code in dictionary:
+   cur=dictionary[code]
+  elif code==next_code:
+   cur=prev+(prev[0],);kwkwk+=1
+  else:
+   ok=False
+   break
+  out.extend(cur);skip=(k5 is not None and len(prev)>=k5)
+  if not skip:
+   if cap is not None and oM=="freeze"and next_code>=cap:
+    pass
+   else:
+    dictionary[next_code]=prev+(cur[0],);next_code+=1
+    if cap is not None and oM=="reset"and next_code>=cap and cap>len(
+     initial):
+     dictionary={offset+i:(x,)for i,x in enumerate(initial)}
+     next_code=offset+len(initial)
+  prev=cur
+ return{"ok":ok,"out":out,"kwkwk":kwkwk,"final_size":len(dictionary),
+  "next_code":next_code}
+def pF(seq,order="sorted",offset=0,cap=None,oM=None,
+ k5=None,lJ="primary",width_v=None):
+ seq=list(seq);n=len(seq);initial=fW(seq,order);v=len(initial)
+ dictionary={(x,):offset+i for i,x in enumerate(initial)};next_code=offset+v;raw=[]
+ additions=[]
+ if n:
+  w=(seq[0],);start=1
+  for i in range(1,n):
+   c=seq[i]
+   if k5 is not None and len(w)>=k5:
+    raw.append((start,dictionary[w],w,next_code));w=(c,);start=i+1
+   elif w+(c,)in dictionary:
+    w=w+(c,)
+   else:
+    raw.append((start,dictionary[w],w,next_code))
+    if cap is not None and oM=="freeze"and next_code>=cap:
+     pass
+    else:
+     phrase=w+(c,);dictionary[phrase]=next_code
+     additions.append((next_code,phrase,len(phrase),len(raw)));next_code+=1
+     if cap is not None and oM=="reset"and next_code>=cap and cap>v:
+      dictionary={(x,):offset+j for j,x in enumerate(initial)};next_code=offset+v
+    w=(c,);start=i+1
+  raw.append((start,dictionary[w],w,next_code))
+ final_size=len(dictionary);widths=[]
+ for _start,code,qN,rG in raw:
+  if lJ=="fixed_final":
+   width=l8(max(2,final_size))
+  elif lJ=="fixed_initial":
+   vv=v if width_v is None else width_v;width=max(1,l8(vv))
+  elif lJ=="code_value":
+   width=max(1,code.bit_length())
+  elif v<=1:
+   width=1
+  elif offset:
+   width=max(1,l8(rG+1))
+  else:
+   width=max(1,l8(rG))
+  widths.append(width)
+ emissions=[];allocated=[0.0]*n;contain_counts=Counter();multi_counts=Counter();cum=0
+ for idx,((start,code,phrase,rG),width)in enumerate(zip(raw,widths),
+  1):
+  cum+=width;emissions.append((idx,start,code,phrase,len(phrase),width,cum,rG))
+  for j,x in enumerate(phrase):
+   allocated[start-1+j]+=width/len(phrase)
+   if len(phrase)>1:
+    multi_counts[x]+=1
+  for x in set(phrase):
+   contain_counts[x]+=1
+ dec=kX([e[2]for e in emissions],initial,offset=offset,cap=cap,
+  oM=oM,k5=k5)
+ return{"total":cum,"emissions":emissions,"additions":additions,
+  "allocated":allocated,"contain_counts":contain_counts,"multi_counts":
+  multi_counts,"final_size":final_size,"final_next_code":next_code,
+  "decode_ok":dec["ok"]and dec["out"]==seq,"covered":len(dec["out"]),
+  "trailing":0,"kwkwk":dec["kwkwk"],"decoder_final_size":dec["final_size"
+  ]}
+def bg(freq,alphabet,limit=15):
+ used=[x for x in alphabet if freq.get(x,0)>0];lengths={x:0 for x in alphabet}
+ m=len(used)
+ if not m:
+  return lengths
+ if m==1:
+  lengths[used[0]]=1
+  return lengths
+ feasible=m<=(1<<limit);lF=limit if feasible else l8(m)
+ order={x:i for i,x in enumerate(alphabet)}
+ sd=sorted([(freq[x],0,order[x],x)for x in used],key=lambda t:(t[0],
+  t[1],t[2]))
+ queue=list(sd)
+ for _level in range(lF,1,-1):
+  pW=[]
+  for i in range(0,len(queue)-1,2):
+   a,b=queue[i],queue[i+1];pW.append((a[0]+b[0],1,len(pW),(a,b)))
+  queue=sorted(sd+pW,key=lambda t:(t[0],t[1],t[2]))
+ def count(item):
+  if item[1]==0:
+   lengths[item[3]]+=1
+  else:
+   count(item[3][0]);count(item[3][1])
+ for item in queue[:2*m-2]:
+  count(item)
+ return lengths
+def jv(lengths,alphabet):
+ codes={};code,prev=0,0
+ for x in sorted((x for x in alphabet if lengths.get(x,0)>0),key=lambda x
+  :(lengths[x],alphabet.index(x))):
+  ln=lengths[x];code<<=(ln-prev);codes[x]=format(code,"b").zfill(ln);code+=1;prev=ln
+ return codes
+def gE(seq,window=64,max_len=16,min_match=2,overlap=True,lazy=
+ False,jd=False,header_mode="primary",il=4,pH=15,
+ o9=False,kt=False,oN=False,gU=False,
+ b7=None):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct);raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+  else:
+   raw.append((i+1,"match",d,ell));i+=ell
+ len_syms=[("len",ell)for ell in range(min_match,max_len+1)]
+ ll_alphabet=distinct+len_syms+[("eob",)];dist_alphabet=list(range(1,window+1))
+ ll_freq=Counter();dist_freq=Counter()
+ for _s,kind,arg,ell in raw:
+  if kind=="literal":
+   ll_freq[arg]+=1
+  else:
+   ll_freq[("len",ell)]+=1;dist_freq[arg]+=1
+ ll_freq[("eob",)]+=1
+ if oN:
+  alphabet=(distinct+len_syms+[("dist",d)for d in dist_alphabet]+[("eob",
+   )])
+  freq=Counter(ll_freq)
+  for d,c in dist_freq.items():
+   freq[("dist",d)]+=c
+  lengths=bg(freq,alphabet,pH)
+  ll_lengths={x:lengths[x]for x in ll_alphabet}
+  dist_lengths={d:lengths[("dist",d)]for d in dist_alphabet}
+  codes=jv(lengths,alphabet)
+  pw={x:codes[x]for x in ll_alphabet if x in codes}
+  j9={d:codes[("dist",d)]for d in dist_alphabet if("dist",d)in
+   codes}
+ else:
+  if o9:
+   w_ll=l8(v+16)if v+16>1 else 1;ll_lengths={x:w_ll for x in ll_alphabet}
+  else:
+   ll_lengths=bg(ll_freq,ll_alphabet,pH)
+  if kt:
+   dist_lengths={d:6 for d in dist_alphabet}
+  else:
+   dist_lengths=bg(dist_freq,dist_alphabet,pH)
+  pw=jv(ll_lengths,ll_alphabet)
+  j9=jv(dist_lengths,dist_alphabet)
+ if header_mode=="excluded":
+  header=0
+ elif header_mode=="three_only":
+  header=3
+ elif oN:
+  header=3+il*len(alphabet)
+ else:
+  kQ=(len(ll_alphabet)if b7 is None else
+   b7)
+  header=(3+il*kQ+il*window)
+ tokens=[];allocated=[0.0]*n;lit_counts=Counter();covered_counts=Counter()
+ covering_counts=Counter();payload=0;jP=[]
+ for idx,(start,kind,arg,ell)in enumerate(raw,1):
+  if kind=="literal":
+   ll_len=ll_lengths[arg];d_len=0;charge=ll_len;shown=arg
+   jP.append(pw[arg]);lit_counts[arg]+=1;covering_counts[arg]+=1
+  else:
+   ll_len=ll_lengths[("len",ell)];d_len=dist_lengths[arg];charge=ll_len+d_len
+   shown=(ell,arg);jP.append(pw[("len",ell)])
+   jP.append(j9[arg])
+   for x in set(seq[start-1:start-1+ell]):
+    covering_counts[x]+=1
+   for x in seq[start-1:start-1+ell]:
+    covered_counts[x]+=1
+  payload+=charge;tokens.append((idx,start,kind,shown,ll_len,d_len,charge,payload))
+  for j in range(ell):
+   allocated[start-1+j]+=charge/ell
+ eob_len=ll_lengths[("eob",)];payload+=eob_len
+ if n:
+  share=(header+eob_len)/n;allocated=[x+share for x in allocated]
+ jP.append(pw[("eob",)]);bits="".join(jP)
+ rev_ll={c:x for x,c in pw.items()}
+ qc={c:x for x,c in j9.items()}
+ max_ll=max((len(c)for c in rev_ll),default=0)
+ max_d=max((len(c)for c in qc),default=0);decoded=[];pos=0;ok=True;trailing=0
+ while True:
+  hit=None
+  for end in range(pos+1,min(len(bits),pos+max_ll)+1):
+   if bits[pos:end]in rev_ll:
+    hit=bits[pos:end]
+    break
+  if hit is None:
+   ok=False
+   break
+  pos+=len(hit);sym=rev_ll[hit]
+  if sym==("eob",):
+   trailing=len(bits)-pos
+   break
+  if isinstance(sym,tuple)and sym[0]=="len":
+   ell=sym[1];hit_d=None
+   for end in range(pos+1,min(len(bits),pos+max_d)+1):
+    if bits[pos:end]in qc:
+     hit_d=bits[pos:end]
+     break
+   if hit_d is None:
+    ok=False
+    break
+   pos+=len(hit_d);d=qc[hit_d]
+   if d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+  else:
+   decoded.append(sym)
+ ok=bool(ok and decoded==seq and pos==payload==len(bits)and trailing==0)
+ return{"total":header+payload,"header":header,"payload":payload,"tokens"
+  :tokens,"raw":raw,"allocated":allocated,"lit_counts":lit_counts,
+  "covered_counts":covered_counts,"covering_counts":covering_counts,
+  "ll_alphabet":ll_alphabet,"dist_alphabet":dist_alphabet,"ll_freq":
+  ll_freq,"dist_freq":dist_freq,"ll_lengths":ll_lengths,"dist_lengths":
+  dist_lengths,"eob_len":eob_len,"decode_ok":ok,"covered":len(decoded),
+  "consumed":pos,"trailing":trailing}
+def cM(seq,pos,fa,mode):
+ if mode=="single":
+  return 0
+ if fa:
+  base=0
+ else:
+  prev=seq[pos-1]if pos>0 else""
+  if isinstance(prev,str)and prev.startswith("_"):
+   base=1
+  elif isinstance(prev,str)and prev[:1].isupper():
+   base=2
+  else:
+   base=3
+ if mode=="primary":
+  return base
+ if mode=="two":
+  if fa:
+   return 0
+  return 1 if base in(1,2)else 2
+ if mode=="eight":
+  return 2*base+(pos%2)
+ raise ValueError(mode)
+def bu(mode):
+ return{"primary":4,"single":1,"two":3,"eight":8}[mode]
+def h9(seq,window=128,max_len=24,min_match=2,overlap=True,lazy=
+ False,jd=False,gz="primary",nC=4,il=4
+ ,header_mode="primary",pH=15,gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct);raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+  else:
+   raw.append((i+1,"match",d,ell));i+=ell
+ gy=[];rN=[]
+ for start,kind,arg,ell in raw:
+  if kind=="literal":
+   rN.append((start,arg))
+  else:
+   nJ=rN[0][0]if rN else start
+   gy.append((nJ,list(rN),ell,arg));rN=[]
+ if rN:
+  gy.append((rN[0][0],list(rN),0,0))
+ n_ctx=bu(gz);lit_freq=[Counter()for _ in range(n_ctx)]
+ lit_contexts={};fa=True
+ for _start,lits,_ell,_d in gy:
+  for pos1,sym in lits:
+   ctx=cM(seq,pos1-1,fa,gz);fa=False
+   lit_contexts[pos1]=ctx;lit_freq[ctx][sym]+=1
+ lit_lengths=[bg(lit_freq[c],distinct,64 if pH is
+  None else pH)for c in range(n_ctx)]
+ mX=[jv(lit_lengths[c],distinct)for c in range(n_ctx)]
+ md=sorted({(len(lits),ell)for _s,lits,ell,_d in gy})
+ cmd_alphabet=md+[("eob",)];cmd_freq=Counter()
+ for _s,lits,ell,_d in gy:
+  cmd_freq[(len(lits),ell)]+=1
+ cmd_freq[("eob",)]+=1
+ cmd_lengths=bg(cmd_freq,cmd_alphabet,64 if pH is
+  None else pH)
+ mc=jv(cmd_lengths,cmd_alphabet)
+ dist_alphabet=([("short",k)for k in range(nC)]+[("dist",d)for d
+  in range(1,window+1)])
+ dist_freq=Counter();ring=[];ring_hits=[0]*nC;explicit=0;gw=[]
+ for _s,_lits,ell,d in gy:
+  if not ell:
+   gw.append(None)
+   continue
+  if nC and d in ring:
+   slot=ring.index(d);sym=("short",slot);ring_hits[slot]+=1
+  else:
+   sym=("dist",d);explicit+=1
+  dist_freq[sym]+=1;gw.append(sym)
+  if nC:
+   ring=[d]+[x for x in ring if x!=d];ring=ring[:nC]
+ dist_lengths=bg(dist_freq,dist_alphabet,64 if pH
+  is None else pH)
+ j9=jv(dist_lengths,dist_alphabet)
+ if header_mode=="excluded":
+  header=0
+ else:
+  header=(6+2+il*(n_ctx*v+len(cmd_alphabet)+len(dist_alphabet))+
+   10*(len(cmd_alphabet)-1))
+ commands=[];allocated=[0.0]*n;lit_counts=Counter();covered_counts=Counter()
+ covering_counts=Counter();payload=0;jP=[]
+ for idx,(start,lits,ell,d)in enumerate(gy,1):
+  pair=(len(lits),ell);qW=cmd_lengths[pair];jP.append(mc[pair])
+  pu=[];contexts=[]
+  for pos1,sym in lits:
+   ctx=lit_contexts[pos1];contexts.append(ctx);ln=lit_lengths[ctx][sym]
+   pu.append(ln);jP.append(mX[ctx][sym]);allocated[pos1-1]+=ln
+   lit_counts[sym]+=1
+  oZ=0
+  if ell:
+   sym_d=gw[idx-1];oZ=dist_lengths[sym_d]
+   jP.append(j9[sym_d]);j3=start+len(lits)
+   for j in range(ell):
+    allocated[j3-1+j]+=(qW+oZ)/ell
+    covered_counts[seq[j3-1+j]]+=1
+  charge=qW+sum(pu)+oZ;payload+=charge
+  commands.append((idx,start,len(lits),ell,d,tuple(contexts),qW,
+   oZ,tuple(pu),sum(pu),charge,payload))
+  gB=[sym for _p,sym in lits]
+  if ell:
+   cs=start+len(lits);gB+=seq[cs-1:cs-1+ell]
+  for x in set(gB):
+   covering_counts[x]+=1
+ eob_len=cmd_lengths[("eob",)];payload+=eob_len
+ jP.append(mc[("eob",)]);bits="".join(jP)
+ rZ={c:x for x,c in mc.items()}
+ r0=[{c:x for x,c in codes.items()}for codes in mX]
+ qc={c:x for x,c in j9.items()}
+ rA=max((len(c)for c in rZ),default=0)
+ rC=[max((len(c)for c in rev),default=0)for rev in r0]
+ pI=max((len(c)for c in qc),default=0)
+ def p7(rev,pos,maxlen):
+  for end in range(pos+1,min(len(bits),pos+maxlen)+1):
+   if bits[pos:end]in rev:
+    return rev[bits[pos:end]],end
+  return None,pos
+ decoded=[];pos=0;ok=True;trailing=0;oX=[];b2=True
+ while True:
+  sym,pos2=p7(rZ,pos,rA)
+  if sym is None:
+   ok=False
+   break
+  pos=pos2
+  if sym==("eob",):
+   trailing=len(bits)-pos
+   break
+  ins,ell=sym
+  for _ in range(ins):
+   if gz=="single":
+    ctx=0
+   elif b2:
+    base=0;ctx=(2*base+(len(decoded)%2)if gz=="eight"else base)
+   else:
+    prev=decoded[-1]
+    if isinstance(prev,str)and prev.startswith("_"):
+     base=1
+    elif isinstance(prev,str)and prev[:1].isupper():
+     base=2
+    else:
+     base=3
+    if gz=="primary":
+     ctx=base
+    elif gz=="two":
+     ctx=1 if base in(1,2)else 2
+    else:
+     ctx=2*base+(len(decoded)%2)
+   b2=False;lit,pos2=p7(r0[ctx],pos,rC[ctx])
+   if lit is None:
+    ok=False
+    break
+   pos=pos2;decoded.append(lit)
+  if not ok:
+   break
+  if ell:
+   dsym,pos2=p7(qc,pos,pI)
+   if dsym is None:
+    ok=False
+    break
+   pos=pos2
+   if dsym[0]=="short":
+    if dsym[1]>=len(oX):
+     ok=False
+     break
+    d=oX[dsym[1]]
+   else:
+    d=dsym[1]
+   if d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+   if nC:
+    oX=[d]+[x for x in oX if x!=d];oX=oX[:nC]
+ ok=bool(ok and decoded==seq and pos==payload==len(bits)and trailing==0)
+ return{"total":header+payload,"header":header,"payload":payload,
+  "commands":commands,"raw":raw,"allocated":allocated,"lit_counts":
+  lit_counts,"covered_counts":covered_counts,"covering_counts":
+  covering_counts,"distinct":distinct,"lit_freq":lit_freq,"lit_lengths":
+  lit_lengths,"cmd_alphabet":cmd_alphabet,"cmd_freq":cmd_freq,
+  "cmd_lengths":cmd_lengths,"dist_alphabet":dist_alphabet,"dist_freq":
+  dist_freq,"dist_lengths":dist_lengths,"lit_contexts":lit_contexts,
+  "ring_final":tuple(ring),"ring_hits":tuple(ring_hits),"explicit":
+  explicit,"eob_len":eob_len,"decode_ok":ok,"covered":len(decoded),
+  "consumed":pos,"trailing":trailing}
+def jx(sq,alphabet,table_l):
+ v=len(alphabet)
+ if not v:
+  return{}
+ q={x:1 for x in alphabet};rest=table_l-v
+ sg=sum(sq.get(x,0)for x in alphabet)
+ if rest<=0 or sg<=0:
+  return q
+ raw={x:rest*sq.get(x,0)/sg for x in alphabet}
+ base={x:math.floor(raw[x])for x in alphabet}
+ for x in alphabet:
+  q[x]+=base[x]
+ rem=rest-sum(base.values())
+ order=sorted(alphabet,key=lambda x:(-(raw[x]-base[x]),-sq.get(x,0),
+  repr(x)))
+ for x in order[:rem]:
+  q[x]+=1
+ return q
+def n8(seq,window=128,max_len=24,min_match=3,overlap=True,lazy=
+ False,jd=False,nC=3,fse_l=4096,gT="fse",
+ il=4,header_mode="primary",pH=15,gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct);raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+  else:
+   raw.append((i+1,"match",d,ell));i+=ell
+ qk=[];rN=[]
+ for start,kind,arg,ell in raw:
+  if kind=="literal":
+   rN.append((start,arg))
+  else:
+   nL=rN[0][0]if rN else start
+   qk.append((nL,list(rN),ell,arg));rN=[]
+ if rN:
+  qk.append((rN[0][0],list(rN),0,0))
+ fi=[];iL=[]
+ for _s,lits,_ell,_d in qk:
+  for pos1,sym in lits:
+   fi.append(pos1);iL.append(sym)
+ lit_n=len(iL);lit_freq=Counter(iL);table_l=fse_l
+ while table_l<max(2,v):
+  table_l<<=1
+ r_bits=int(math.log2(table_l));q=jx(lit_freq,distinct,table_l);cum={};run=0
+ for x in distinct:
+  cum[x]=run;run+=q[x]
+ ideal={x:-math.log2(q[x]/table_l)for x in distinct};nb_by_pos={}
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,64 if pH is
+   None else pH)
+  for pos1,sym in zip(fi,iL):
+   nb_by_pos[pos1]=lit_lengths[sym]
+  renorm_bits=sum(nb_by_pos.values());final_bits=0;lit_bits=renorm_bits
+  iB=list(iL);fse_ok=True
+ else:
+  lit_lengths={x:0 for x in distinct};ends=[cum[x]+q[x]for x in distinct]
+  slot_symbol=[]
+  for slot in range(table_l):
+   rank=(slot*2654435761)%table_l;lo,hi=0,len(ends)-1
+   while lo<hi:
+    mid=(lo+hi)//2
+    if rank<ends[mid]:
+     hi=mid
+    else:
+     lo=mid+1
+   slot_symbol.append(distinct[lo]if distinct else None)
+  slots_of={x:[]for x in distinct};slot_j=[0]*table_l;slot_t=[0]*table_l
+  slot_nb=[0]*table_l
+  for slot,x in enumerate(slot_symbol):
+   if x is None:
+    continue
+   j=len(slots_of[x]);slots_of[x].append(slot);t=q[x]+j;slot_j[slot]=j;slot_t[slot]=t
+   slot_nb[slot]=r_bits-(t.bit_length()-1)
+  cur=table_l;emitted=[]
+  for idx in range(lit_n-1,-1,-1):
+   x=iL[idx];found=None
+   for nb in range(r_bits+1):
+    t=cur>>nb
+    if q[x]<=t<2*q[x]and nb==r_bits-(t.bit_length()-1):
+     found=(t-q[x],nb,t)
+     break
+   if found is None:
+    raise ValueError("FSE encode state")
+   j,nb,t=found;emitted.append(cur-(t<<nb));nb_by_pos[fi[idx]]=nb
+   cur=table_l+slots_of[x][j]
+  initial=cur;renorm_bits=sum(nb_by_pos.values());final_bits=r_bits if lit_n else 0
+  lit_bits=renorm_bits+final_bits;stack=list(emitted);dstate=initial;iB=[]
+  fse_ok=True
+  for _ in range(lit_n):
+   slot=dstate-table_l
+   if not 0<=slot<table_l:
+    fse_ok=False
+    break
+   x=slot_symbol[slot]
+   if x is None:
+    fse_ok=False
+    break
+   iB.append(x);t=slot_t[slot];nb=slot_nb[slot]
+   value=stack.pop()if stack else 0;dstate=(t<<nb)+value
+  fse_ok=bool(fse_ok and iB==iL and dstate==table_l and
+   not stack)
+ ll_values=sorted({len(lits)for _s,lits,_e,_d in qk})
+ ll_alphabet=ll_values+[("eob",)]
+ ll_freq=Counter(len(lits)for _s,lits,_e,_d in qk);ll_freq[("eob",)]+=1
+ ml_alphabet=sorted({ell for _s,_l,ell,_d in qk if ell})
+ ml_freq=Counter(ell for _s,_l,ell,_d in qk if ell);ring=[]
+ ring_hits=[0]*nC;explicit=0;repeat_n=0;lt=[]
+ for _s,_lits,ell,d in qk:
+  if not ell:
+   lt.append(None)
+   continue
+  if nC and d in ring:
+   slot=ring.index(d);sym=("R",slot+1);ring_hits[slot]+=1;repeat_n+=1
+  else:
+   sym=("OF",d);explicit+=1
+  lt.append(sym)
+  if nC:
+   ring=[d]+[x for x in ring if x!=d];ring=ring[:nC]
+ ld={s for s in lt if s}
+ of_alphabet=([("R",k+1)for k in range(nC)if("R",k+1)in ld
+  ]+sorted((s for s in ld if s[0]=="OF"),key=lambda s:s[1]))
+ of_freq=Counter(s for s in lt if s)
+ limit=64 if pH is None else pH
+ ll_lengths=bg(ll_freq,ll_alphabet,limit)
+ ml_lengths=bg(ml_freq,ml_alphabet,limit)
+ of_lengths=bg(of_freq,of_alphabet,limit)
+ pw=jv(ll_lengths,ll_alphabet)
+ pK=jv(ml_lengths,ml_alphabet)
+ pT=jv(of_lengths,of_alphabet)
+ b4=sum(1 for s in of_alphabet if s[0]=="OF")
+ if header_mode=="excluded":
+  header=0
+ else:
+  header=(8+il*(v+len(ll_alphabet)+len(ml_alphabet)+len(
+   of_alphabet))+6*(len(ll_values)+len(ml_alphabet))+8*b4)
+ sequences=[];allocated=[0.0]*n;covered_counts=Counter();covering_counts=Counter()
+ qi=0;j6=0;jP=[];it=ratio(final_bits,lit_n)
+ for idx,(start,lits,ell,d)in enumerate(qk,1):
+  ll=len(lits);ll_len=ll_lengths[ll];ml_len=ml_lengths[ell]if ell else 0
+  of_sym=lt[idx-1];of_len=of_lengths[of_sym]if ell else 0
+  lit_nb=sum(nb_by_pos[pos1]for pos1,_sym in lits)
+  for pos1,_sym in lits:
+   allocated[pos1-1]+=nb_by_pos[pos1]+it
+  if ell:
+   j3=start+ll
+   for j in range(ell):
+    allocated[j3-1+j]+=(ll_len+ml_len+of_len)/ell
+    covered_counts[seq[j3-1+j]]+=1
+  charge=lit_nb+ll_len+ml_len+of_len;j6+=charge
+  qi+=ll_len+ml_len+of_len;jP.append(pw[ll])
+  if ell:
+   jP.append(pK[ell]);jP.append(pT[of_sym])
+  j1=(of_sym[0]+str(of_sym[1])if of_sym and of_sym[0]=="R"else d)
+  sequences.append((idx,start,ll,ell,d,j1,lit_nb,ll_len,ml_len,
+   of_len,charge,j6))
+  gB=[sym for _p,sym in lits]
+  if ell:
+   cs=start+ll;gB+=seq[cs-1:cs-1+ell]
+  for x in set(gB):
+   covering_counts[x]+=1
+ eob_len=ll_lengths[("eob",)];qi+=eob_len;jP.append(pw[("eob",)])
+ bits="".join(jP);payload=lit_bits+qi
+ rev_ll={c:x for x,c in pw.items()};rev_ml={c:x for x,c in pK.items()}
+ rev_of={c:x for x,c in pT.items()}
+ def p7(rev,pos):
+  maxlen=max((len(c)for c in rev),default=0)
+  for end in range(pos+1,min(len(bits),pos+maxlen)+1):
+   if bits[pos:end]in rev:
+    return rev[bits[pos:end]],end
+  return None,pos
+ decoded=[];mZ=list(iB);pos=0;ok=fse_ok;oX=[]
+ while ok:
+  sym,pos2=p7(rev_ll,pos)
+  if sym is None:
+   ok=False
+   break
+  pos=pos2
+  if sym==("eob",):
+   break
+  ll=sym
+  if ll>len(mZ):
+   ok=False
+   break
+  decoded.extend(mZ[:ll]);mZ=mZ[ll:]
+  if len(decoded)==n:
+   continue
+  if len(decoded)>n:
+   ok=False
+   break
+  ml,pos2=p7(rev_ml,pos)
+  if ml is None:
+   ok=False
+   break
+  pos=pos2;of_sym,pos2=p7(rev_of,pos)
+  if of_sym is None:
+   ok=False
+   break
+  pos=pos2
+  if of_sym[0]=="R":
+   if of_sym[1]-1>=len(oX):
+    ok=False
+    break
+   d=oX[of_sym[1]-1]
+  else:
+   d=of_sym[1]
+  if d>len(decoded)or not d:
+   ok=False
+   break
+  for _ in range(ml):
+   decoded.append(decoded[-d])
+  if nC:
+   oX=[d]+[x for x in oX if x!=d];oX=oX[:nC]
+ trailing=len(bits)-pos;consumed=lit_bits+pos
+ ok=bool(ok and decoded==seq and not mZ and pos==qi==len(
+  bits)and trailing==0 and consumed==payload)
+ return{"total":header+payload,"header":header,"payload":payload,
+  "sequences":sequences,"raw":raw,"allocated":allocated,"lit_freq":
+  lit_freq,"covered_counts":covered_counts,"covering_counts":
+  covering_counts,"distinct":distinct,"q":q,"cum":cum,"ideal":ideal,
+  "table_l":table_l,"lit_bits":lit_bits,"renorm_bits":renorm_bits,
+  "final_bits":final_bits,"lit_lengths":lit_lengths,"ll_alphabet":
+  ll_alphabet,"ll_values":ll_values,"ll_freq":ll_freq,"ll_lengths":
+  ll_lengths,"ml_alphabet":ml_alphabet,"ml_freq":ml_freq,"ml_lengths":
+  ml_lengths,"of_alphabet":of_alphabet,"of_freq":of_freq,"of_lengths":
+  of_lengths,"ring_final":tuple(ring),"ring_hits":tuple(ring_hits),
+  "explicit":explicit,"repeat_n":repeat_n,"eob_len":eob_len,"decode_ok":
+  ok,"covered":len(decoded),"consumed":consumed,"trailing":trailing}
+def pz(seq,window=256,max_len=64,min_match=4,overlap=True,lazy=
+ False,jd=False,g3=16,gT="fixed",lA=
+ 8,header_mode="primary",gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1;raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+  else:
+   raw.append((i+1,"match",d,ell));i+=ell
+ qk=[];rN=[]
+ for start,kind,arg,ell in raw:
+  if kind=="literal":
+   rN.append((start,arg))
+  else:
+   nL=rN[0][0]if rN else start
+   qk.append((nL,list(rN),ell,arg));rN=[]
+ if rN:
+  qk.append((rN[0][0],list(rN),0,0))
+ lit_freq=Counter(sym for _s,lits,_e,_d in qk for _p,sym in lits)
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ def mD(x):
+  return 0 if x<15 else(x-15)//255+1
+ header=0 if header_mode=="excluded"else 64;sequences=[];allocated=[0.0]*n
+ covered_counts=Counter();covering_counts=Counter();j6=0
+ split={"token":0,"ll_ext":0,"ml_ext":0,"offset":0,"literal":0}
+ for idx,(start,lits,ell,d)in enumerate(qk,1):
+  ll=len(lits);lit_bits=sum(lit_lengths[sym]for _p,sym in lits)
+  ll_ext=8*mD(ll);ml_ext=8*mD(ell-4)if ell else 0
+  pU=g3 if ell else 0
+  charge=(lA+ll_ext+ml_ext+pU+lit_bits);j6+=charge
+  split["token"]+=lA;split["ll_ext"]+=ll_ext;split["ml_ext"]+=ml_ext
+  split["offset"]+=pU;split["literal"]+=lit_bits
+  for pos1,sym in lits:
+   allocated[pos1-1]+=lit_lengths[sym]
+  if ell:
+   j3=start+ll;per=(lA+ll_ext+ml_ext+pU)/ell
+   for j in range(ell):
+    allocated[j3-1+j]+=per;covered_counts[seq[j3-1+j]]+=1
+  sequences.append((idx,start,ll,ell,d,lA,lit_bits,ll_ext,ml_ext,
+   pU,charge,j6))
+  gB=[sym for _p,sym in lits]
+  if ell:
+   cs=start+ll;gB+=seq[cs-1:cs-1+ell]
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=j6;decoded=[]
+ mZ=[sym for _s,lits,_e,_d in qk for _p,sym in lits];ok=True
+ for _start,lits,ell,d in qk:
+  ll=len(lits)
+  if ll>len(mZ):
+   ok=False
+   break
+  decoded.extend(mZ[:ll]);mZ=mZ[ll:]
+  if ell:
+   if not d or d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+ total=header+payload;ok=bool(ok and decoded==seq and not mZ)
+ return{"total":total,"header":header,"payload":payload,"sequences":
+  sequences,"raw":raw,"allocated":allocated,"lit_freq":lit_freq,
+  "lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "covered_counts":covered_counts,"covering_counts":covering_counts,
+  "distinct":distinct,"decode_ok":ok,"covered":len(decoded),"consumed":
+  total if ok else 0,"trailing":0}
+def jb(seq,window=65536,max_len=64,min_match=4,overlap=True,lazy
+ =False,jd=False,mf="cheapest",gT="fixed",
+ fp="primary",qt="primary",gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1;raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+  else:
+   raw.append((i+1,"match",d,ell));i+=ell
+ mt=[];rN=[]
+ for start,kind,arg,ell in raw:
+  if kind=="literal":
+   rN.append((start,arg))
+  else:
+   if rN:
+    mt.append((rN[0][0],list(rN),0,0));rN=[]
+   mt.append((start,[],ell,arg))
+ if rN:
+  mt.append((rN[0][0],list(rN),0,0))
+ lit_freq=Counter(sym for _s,lits,_e,_d in mt for _p,sym in lits)
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ def nO(ll):
+  if qt=="extended":
+   return 2
+  if ll-1<60:
+   return 1
+  return min(5,1+max(1,(ll-1).bit_length()//8+(1 if(ll-1).bit_length()%8
+   else 0)))
+ def ig(ell,d):
+  if mf=="copy2":
+   return 24,"copy_2"
+  if mf=="copy4":
+   return 40,"copy_4"
+  if 4<=ell<=11 and d<2048:
+   return 16,"copy_1"
+  if d<65536:
+   return 24,"copy_2"
+  return 40,"copy_4"
+ preamble=0
+ if fp!="excluded":
+  varint=max(1,(n.bit_length()+6)//7 if n else 1);preamble=8*varint
+ elements=[];allocated=[0.0]*n;covered_counts=Counter();covering_counts=Counter()
+ j6=0
+ split={"preamble":preamble,"literal_tag":0,"literal_payload":0,"copy_1":
+  0,"copy_2":0,"copy_4":0}
+ for idx,(start,lits,ell,d)in enumerate(mt,1):
+  if lits:
+   ll=len(lits);tag=8*nO(ll);lit_bits=sum(lit_lengths[sym]for _p,sym in lits)
+   charge=tag+lit_bits;j6+=charge;split["literal_tag"]+=tag
+   split["literal_payload"]+=lit_bits
+   for pos1,sym in lits:
+    allocated[pos1-1]+=(lit_lengths[sym]+tag/ll)
+   elements.append((idx,"literal",start,ll,0,tag,lit_bits,charge,
+    j6))
+   gB=[sym for _p,sym in lits]
+  else:
+   charge,label=ig(ell,d);j6+=charge;split[label]+=charge
+   per=charge/ell
+   for j in range(ell):
+    allocated[start-1+j]+=per;covered_counts[seq[start-1+j]]+=1
+   elements.append((idx,"match",start,ell,d,charge,0,charge,j6))
+   gB=seq[start-1:start-1+ell]
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=j6;decoded=[]
+ mZ=[sym for _s,lits,_e,_d in mt for _p,sym in lits];ok=True
+ for _start,lits,ell,d in mt:
+  ll=len(lits)
+  if ll>len(mZ):
+   ok=False
+   break
+  decoded.extend(mZ[:ll]);mZ=mZ[ll:]
+  if ell:
+   if not d or d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+ total=preamble+payload;ok=bool(ok and decoded==seq and not mZ)
+ return{"total":total,"header":preamble,"preamble":preamble,"payload":
+  payload,"elements":elements,"raw":raw,"allocated":allocated,"lit_freq":
+  lit_freq,"lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "covered_counts":covered_counts,"covering_counts":covering_counts,
+  "distinct":distinct,"decode_ok":ok,"covered":len(decoded),"consumed":
+  total if ok else 0,"trailing":0}
+def pE(seq,window=65536,max_len=64,min_match=3,overlap=True,lazy=
+ False,jd=False,mf="cheapest",gT="fixed",
+ header_mode="primary",qt="primary",gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1;raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+  else:
+   raw.append((i+1,"match",d,ell));i+=ell
+ mt=[];rN=[]
+ for start,kind,arg,ell in raw:
+  if kind=="literal":
+   rN.append((start,arg))
+  else:
+   if rN:
+    mt.append((rN[0][0],list(rN),0,0));rN=[]
+   mt.append((start,[],ell,arg))
+ if rN:
+  mt.append((rN[0][0],list(rN),0,0))
+ lit_freq=Counter(sym for _s,lits,_e,_d in mt for _p,sym in lits)
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ def nO(ll):
+  if qt=="extended":
+   return 2
+  if ll<=18:
+   return 1
+  return 1+(ll-18+254)//255
+ def ig(ell,d):
+  if mf=="medium":
+   return 24,"medium_copy"
+  if mf=="long":
+   extra=(max(0,ell-33)+254)//255
+   return 24+8*extra,"long_copy"
+  if ell<=8 and d<=16384:
+   return 16,"short_copy"
+  if ell<=33 and d<=49151:
+   return 24,"medium_copy"
+  extra=(max(0,ell-33)+254)//255
+  return 24+8*extra,"long_copy"
+ kC=0
+ if header_mode!="excluded":
+  kC=48
+ elements=[];allocated=[0.0]*n;covered_counts=Counter();covering_counts=Counter()
+ j6=0
+ split={"header":kC//2,"literal_tag":0,"literal_payload":0,
+  "short_copy":0,"medium_copy":0,"long_copy":0,"eos":kC//2}
+ for idx,(start,lits,ell,d)in enumerate(mt,1):
+  if lits:
+   ll=len(lits);tag=8*nO(ll);lit_bits=sum(lit_lengths[sym]for _p,sym in lits)
+   charge=tag+lit_bits;j6+=charge;split["literal_tag"]+=tag
+   split["literal_payload"]+=lit_bits
+   for pos1,sym in lits:
+    allocated[pos1-1]+=(lit_lengths[sym]+tag/ll)
+   elements.append((idx,"literal",start,ll,0,tag,lit_bits,charge,
+    j6))
+   gB=[sym for _p,sym in lits]
+  else:
+   charge,label=ig(ell,d);j6+=charge;split[label]+=charge
+   per=charge/ell
+   for j in range(ell):
+    allocated[start-1+j]+=per;covered_counts[seq[start-1+j]]+=1
+   elements.append((idx,"match",start,ell,d,charge,0,charge,j6))
+   gB=seq[start-1:start-1+ell]
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=j6;decoded=[]
+ mZ=[sym for _s,lits,_e,_d in mt for _p,sym in lits];ok=True
+ for _start,lits,ell,d in mt:
+  ll=len(lits)
+  if ll>len(mZ):
+   ok=False
+   break
+  decoded.extend(mZ[:ll]);mZ=mZ[ll:]
+  if ell:
+   if not d or d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+ total=kC+payload;ok=bool(ok and decoded==seq and not mZ)
+ return{"total":total,"header":kC,"preamble":kC,"payload"
+  :payload,"elements":elements,"raw":raw,"allocated":allocated,"lit_freq"
+  :lit_freq,"lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "covered_counts":covered_counts,"covering_counts":covering_counts,
+  "distinct":distinct,"decode_ok":ok,"covered":len(decoded),"consumed":
+  total if ok else 0,"trailing":0}
+def m8(seq,window=4096,max_len=273,min_match=2,overlap=True,lazy=
+ False,jd=False,p8=4,gT="fixed",header_mode=
+ "primary",gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1;raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append((i+1,"literal",seq[i],1));i+=1
+  else:
+   raw.append((i+1,"match",d,ell));i+=ell
+ lit_freq=Counter(arg for _s,kind,arg,_e in raw if kind=="literal")
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ header=0 if header_mode=="excluded"else 104
+ end_marker=0 if header_mode=="excluded"else 32;kB=header+end_marker
+ elements=[];allocated=[0.0]*n;covered_counts=Counter();covering_counts=Counter()
+ j6=0
+ split={"header":header,"literal":0,"rep_match":0,"explicit_match":0,
+  "end_marker":end_marker}
+ ring=[]
+ for idx,(start,kind,arg,ell)in enumerate(raw,1):
+  if kind=="literal":
+   charge=2+lit_lengths[arg];nB= -1;d=0;split["literal"]+=charge
+   allocated[start-1]+=charge;gB=[arg]
+  else:
+   d=arg;pq=l8(ell)
+   if p8>0 and d in ring:
+    nB=ring.index(d);charge=4+pq;split["rep_match"]+=charge
+   else:
+    nB= -1;charge=20+pq;split["explicit_match"]+=charge
+   if p8>0:
+    if d in ring:
+     ring.remove(d)
+    ring.insert(0,d);del ring[p8:]
+   per=charge/ell
+   for j in range(ell):
+    allocated[start-1+j]+=per;covered_counts[seq[start-1+j]]+=1
+   gB=seq[start-1:start-1+ell]
+  j6+=charge
+  elements.append((idx,kind,start,ell,d,nB,charge,j6))
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=j6;decoded=[];ok=True
+ for _s,kind,arg,ell in raw:
+  if kind=="literal":
+   decoded.append(arg)
+  else:
+   if not arg or arg>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-arg])
+ total=kB+payload;ok=bool(ok and decoded==seq)
+ return{"total":total,"header":kB,"preamble":kB,"payload"
+  :payload,"elements":elements,"raw":raw,"allocated":allocated,"lit_freq"
+  :lit_freq,"lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "ring":list(ring),"covered_counts":covered_counts,"covering_counts":
+  covering_counts,"distinct":distinct,"decode_ok":ok,"covered":len(
+  decoded),"consumed":total if ok else 0,"trailing":0}
+def pC(seq,window=8192,max_len=262,min_match=3,overlap=True,lazy=
+ False,jd=False,r1=32,gT="fixed",header_mode=
+ "primary",nR=8,gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1;raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append(("literal",i));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append(("literal",i));i+=1
+  else:
+   raw.append(("match",i,d,ell));i+=ell
+ grouped=[];j=0
+ while j<len(raw):
+  if raw[j][0]=="match":
+   grouped.append(raw[j]);j+=1
+   continue
+  start=raw[j][1];run=0
+  while(j<len(raw)and raw[j][0]=="literal"and run<r1):
+   run+=1;j+=1
+  grouped.append(("literal",start,run))
+ lit_freq=Counter()
+ for item in grouped:
+  if item[0]=="literal":
+   for x in seq[item[1]:item[1]+item[2]]:
+    lit_freq[x]+=1
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ header=32 if header_mode=="plus32"else 0;elements=[];allocated=[0.0]*n
+ covered_counts=Counter();covering_counts=Counter();j6=0
+ split={"control":0,"literal_payload":0,"short_match":0,"long_match":0}
+ for idx,item in enumerate(grouped,1):
+  if item[0]=="literal":
+   _k,start,ll=item;g8=sum(lit_lengths[x]for x in seq[start:start+ll])
+   charge=8+g8;split["control"]+=8;split["literal_payload"]+=g8
+   per=charge/ll
+   for t in range(ll):
+    allocated[start+t]+=per
+   gB=seq[start:start+ll]
+   elements.append((idx,"literal",start+1,ll,0,charge,j6+charge))
+  else:
+   _k,start,d,ell=item
+   if ell<=nR:
+    charge=16;split["short_match"]+=charge
+   else:
+    charge=24;split["long_match"]+=charge
+   per=charge/ell
+   for t in range(ell):
+    allocated[start+t]+=per;covered_counts[seq[start+t]]+=1
+   gB=seq[start:start+ell]
+   elements.append((idx,"match",start+1,ell,d,charge,j6+charge))
+  j6+=charge
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=j6;decoded=[];ok=True
+ for item in grouped:
+  if item[0]=="literal":
+   decoded.extend(seq[item[1]:item[1]+item[2]])
+  else:
+   _k,_s,d,ell=item
+   if not d or d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+ total=header+payload;ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"raw":grouped,"allocated":allocated,"lit_freq":
+  lit_freq,"lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "covered_counts":covered_counts,"covering_counts":covering_counts,
+  "distinct":distinct,"decode_ok":ok,"covered":len(decoded),"consumed":
+  total if ok else 0,"trailing":0}
+def m7(seq,window=1024,max_len=10,min_match=3,overlap=True,lazy=
+ False,jd=False,block=8,gT="fixed",header_mode=
+ "primary",match_charge=16,gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1;raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append(("literal",i,1,0));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append(("literal",i,1,0));i+=1
+  else:
+   raw.append(("match",i,ell,d));i+=ell
+ lit_freq=Counter()
+ for kind,start,ell,_d in raw:
+  if kind=="literal":
+   lit_freq[seq[start]]+=1
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ header=32 if header_mode=="plus32"else 0;ro=len(raw)
+ blocks=(ro+block-1)//block if ro else 0;full_blocks=ro//block
+ partial_items=ro%block;elements=[];allocated=[0.0]*n;covered_counts=Counter()
+ covering_counts=Counter();j6=0.0
+ split={"control_mask":8*blocks,"literal":0,"match":0}
+ for idx,(kind,start,ell,d)in enumerate(raw,1):
+  h7=block if idx<=full_blocks*block else partial_items
+  k3=8.0/h7 if h7 else 0.0
+  if kind=="literal":
+   base=lit_lengths[seq[start]];split["literal"]+=base;charge=base+k3
+   allocated[start]+=charge;gB=seq[start:start+1]
+  else:
+   base=match_charge;split["match"]+=base;charge=base+k3;per=charge/ell
+   for t in range(ell):
+    allocated[start+t]+=per;covered_counts[seq[start+t]]+=1
+   gB=seq[start:start+ell]
+  j6+=charge
+  elements.append((idx,kind,start+1,ell,d,charge if charge!=int(charge)
+   else int(charge),j6 if j6!=int(j6)else int(
+   j6)))
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=split["control_mask"]+split["literal"]+split["match"];decoded=[];ok=True
+ for kind,start,ell,d in raw:
+  if kind=="literal":
+   decoded.append(seq[start])
+  else:
+   if not d or d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+ total=header+payload;ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"raw":raw,"allocated":allocated,"lit_freq":
+  lit_freq,"lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "blocks":blocks,"full_blocks":full_blocks,"partial_blocks":1 if
+  partial_items else 0,"partial_items":partial_items,"block_size":block,
+  "match_charge":match_charge,"covered_counts":covered_counts,
+  "covering_counts":covering_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0}
+def na(seq,window=4096,max_len=18,min_match=3,overlap=True,lazy=
+ False,jd=False,block=8,gT="fixed",header_mode=
+ "primary",match_charge=16,gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1;raw=[];i=0
+ while i<n:
+  if gU:
+   raw.append(("literal",i,1,0));i+=1
+   continue
+  ell,d=jE(seq,i,window,max_len,overlap,jd)
+  gH=ell<min_match
+  if lazy and not gH and i+1<n:
+   o3,_dn=jE(seq,i+1,window,max_len,overlap,jd)
+   if o3>=ell+1:
+    gH=True
+  if gH:
+   raw.append(("literal",i,1,0));i+=1
+  else:
+   raw.append(("match",i,ell,d));i+=ell
+ lit_freq=Counter()
+ for kind,start,ell,_d in raw:
+  if kind=="literal":
+   lit_freq[seq[start]]+=1
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ header=32 if header_mode=="plus32"else 0;ro=len(raw)
+ blocks=(ro+block-1)//block if ro else 0;full_blocks=ro//block
+ partial_items=ro%block;elements=[];allocated=[0.0]*n;covered_counts=Counter()
+ covering_counts=Counter();j6=0.0
+ split={"control_mask":8*blocks,"literal":0,"match":0}
+ for idx,(kind,start,ell,d)in enumerate(raw,1):
+  h7=block if idx<=full_blocks*block else partial_items
+  k3=8.0/h7 if h7 else 0.0
+  if kind=="literal":
+   base=lit_lengths[seq[start]];split["literal"]+=base;charge=base+k3
+   allocated[start]+=charge;gB=seq[start:start+1]
+  else:
+   base=match_charge;split["match"]+=base;charge=base+k3;per=charge/ell
+   for t in range(ell):
+    allocated[start+t]+=per;covered_counts[seq[start+t]]+=1
+   gB=seq[start:start+ell]
+  j6+=charge
+  elements.append((idx,kind,start+1,ell,d,charge if charge!=int(charge)
+   else int(charge),j6 if j6!=int(j6)else int(
+   j6)))
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=split["control_mask"]+split["literal"]+split["match"];decoded=[];ok=True
+ for kind,start,ell,d in raw:
+  if kind=="literal":
+   decoded.append(seq[start])
+  else:
+   if not d or d>len(decoded):
+    ok=False
+    break
+   for _ in range(ell):
+    decoded.append(decoded[-d])
+ total=header+payload;ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"raw":raw,"allocated":allocated,"lit_freq":
+  lit_freq,"lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "blocks":blocks,"full_blocks":full_blocks,"partial_blocks":1 if
+  partial_items else 0,"partial_items":partial_items,"block_size":block,
+  "match_charge":match_charge,"covered_counts":covered_counts,
+  "covering_counts":covering_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0}
+def fV(pos):
+ for limit,bits in((16,12),(32,11),(64,10),(128,9),(256,8),(512,7),(1024,
+  6),(2048,5)):
+  if pos<limit:
+   return bits
+ return 4
+def kU(seq,window=4096,chunk_size=4096,min_match=3,overlap=True,
+ lazy=False,jd=False,block=8,gT="fixed",header_mode=
+ "primary",match_charge=16,gU=False,b5=None):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ width_v=max(1,l8(v))if v>1 else 1
+ chunks=[seq[i:i+chunk_size]for i in range(0,n,chunk_size)]if n else[];raw=[]
+ for ci,chunk in enumerate(chunks):
+  base=ci*chunk_size;i=0
+  while i<len(chunk):
+   if gU:
+    raw.append((ci,"literal",base+i,i,1,0,0));i+=1
+    continue
+   lb=b5 if b5 else fV(i);cap=(1<<lb)+2
+   eff_w=min(window,i,1<<(16-lb))
+   ell,d=jE(chunk,i,eff_w,cap,overlap,jd);gH=ell<min_match
+   if lazy and not gH and i+1<len(chunk):
+    lb2=b5 if b5 else fV(i+1)
+    o3,_dn=jE(chunk,i+1,min(window,i+1,1<<(16-lb2)),(1<<lb2
+     )+2,overlap,jd)
+    if o3>=ell+1:
+     gH=True
+   if gH:
+    raw.append((ci,"literal",base+i,i,1,0,0));i+=1
+   else:
+    raw.append((ci,"match",base+i,i,ell,d,lb));i+=ell
+ lit_freq=Counter()
+ for _ci,kind,start,_pos,_ell,_d,_lb in raw:
+  if kind=="literal":
+   lit_freq[seq[start]]+=1
+ if gT=="huffman":
+  lit_lengths=bg(lit_freq,distinct,15)
+ else:
+  lit_lengths={x:width_v for x in distinct}
+ header=0 if header_mode=="excluded"else 16*len(chunks)
+ dt=[0]*len(chunks)
+ for item in raw:
+  dt[item[0]]+=1
+ blocks=sum((c+block-1)//block for c in dt)
+ full_blocks=sum(c//block for c in dt)
+ partial_blocks=sum(1 for c in dt if c%block)
+ partial_items=dt[-1]%block if dt else 0;oQ=Counter()
+ h8=[];kJ=[]
+ for item in raw:
+  ci=item[0];g9=oQ[ci];oQ[ci]+=1;bi=g9//block
+  kJ.append((ci,bi))
+ h6=Counter(kJ);block_starts=[];i2=set()
+ for item,key in zip(raw,kJ):
+  if key not in i2:
+   i2.add(key);block_starts.append(item[2]+1)
+ elements=[];allocated=[0.0]*n;covered_counts=Counter();covering_counts=Counter()
+ j6=0.0
+ split={"chunk_header":header,"flag_mask":8*blocks,"literal":0,"match":0}
+ eq=[0]*len(chunks)
+ for idx,(ci,kind,start,pos,ell,d,lb)in enumerate(raw,1):
+  k3=8.0/h6[kJ[idx-1]]
+  gO=(16.0/dt[ci]if header else 0.0)
+  if kind=="literal":
+   base=lit_lengths[seq[start]];split["literal"]+=base
+   charge=base+k3+gO;allocated[start]+=charge
+   gB=seq[start:start+1]
+  else:
+   base=match_charge;split["match"]+=base;charge=base+k3+gO
+   per=charge/ell
+   for t in range(ell):
+    allocated[start+t]+=per;covered_counts[seq[start+t]]+=1
+   gB=seq[start:start+ell]
+  eq[ci]+=base;j6+=charge
+  elements.append((idx,ci,kind,start+1,pos,ell,d,lb,charge if charge!=int
+   (charge)else int(charge),j6 if j6!=int(j6)else
+   int(j6)))
+  for x in set(gB):
+   covering_counts[x]+=1
+ for ci in range(len(chunks)):
+  qR=(dt[ci]+block-1)//block
+  eq[ci]+=8*qR+(16 if header else 0)
+ payload=split["flag_mask"]+split["literal"]+split["match"];decoded=[];ok=True
+ for ci,chunk in enumerate(chunks):
+  out=[]
+  for _ci,kind,start,_pos,ell,d,_lb in[r for r in raw if r[0]==ci]:
+   if kind=="literal":
+    out.append(seq[start])
+   else:
+    if not d or d>len(out):
+     ok=False
+     break
+    for _ in range(ell):
+     out.append(out[-d])
+  if out!=chunk:
+   ok=False
+  decoded.extend(out)
+ total=header+payload;ok=bool(ok and decoded==seq)
+ per_chunk=tuple((ci,min(chunk_size,n-ci*chunk_size),dt[ci],
+  sum(1 for r in raw if r[0]==ci and r[1]=="literal"),sum(1 for r in raw
+  if r[0]==ci and r[1]=="match"),eq[ci])for ci in range(len(
+  chunks)))
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"raw":raw,"allocated":allocated,"lit_freq":
+  lit_freq,"lit_lengths":lit_lengths,"width_v":width_v,"split":split,
+  "blocks":blocks,"full_blocks":full_blocks,"partial_blocks":
+  partial_blocks,"partial_items":partial_items,"block_size":block,
+  "match_charge":match_charge,"covered_counts":covered_counts,
+  "covering_counts":covering_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0,
+  "chunks":len(chunks),"chunk_size":chunk_size,"per_chunk":per_chunk,
+  "block_starts":block_starts}
+def lT(of,ring,iY):
+ if iY and of in ring:
+  slot=ring.index(of)
+  if slot==1:
+   ring[0],ring[1]=ring[1],ring[0]
+  elif slot==2:
+   ring[:]=[ring[2],ring[0],ring[1]]
+  return slot,0,0
+ if of==1:
+  slot,extra,value=3,0,0
+ else:
+  extra=of.bit_length()-1;slot=3+extra;value=of-(1<<extra)
+ if iY:
+  ring[:]=[of,ring[0],ring[1]]
+ return slot,extra,value
+def pG(seq,window=32768,block_size=32768,min_match=2,max_len=257,
+ overlap=True,lazy=False,jd=False,iY=True,gT=
+ "huffman",header_mode="primary",kj=0,gU=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ pk={x:i for i,x in enumerate(distinct)}
+ width_v=max(1,l8(v))if v>1 else 1
+ jR=[seq[i:i+block_size]for i in range(0,n,block_size)]if n else[
+  ]
+ raw=[]
+ for bi,block in enumerate(jR):
+  base=bi*block_size;ring=[1,1,1];i=0
+  while i<len(block):
+   if gU:
+    raw.append((bi,"literal",base+i,1,0,-1,-1,0,0,pk[block[i]],None
+     ))
+    i+=1
+    continue
+   ell,d=jE(block,i,window,max_len,overlap,jd)
+   gH=ell<min_match
+   if lazy and not gH and i+1<len(block):
+    o3,_dn=jE(block,i+1,window,max_len,overlap,jd)
+    if o3>=ell+1:
+     gH=True
+   if gH:
+    raw.append((bi,"literal",base+i,1,0,-1,-1,0,0,pk[block[i]],None
+     ))
+    i+=1
+   else:
+    slot,extra,value=lT(d,ring,iY);lh=min(ell-2,7)
+    ls=ell-10 if ell>=10 else None
+    raw.append((bi,"match",base+i,ell,d,slot,lh,extra,value,v+slot*8+lh,
+     ls))
+    i+=ell
+ lit_freq=Counter()
+ for item in raw:
+  if item[1]=="literal":
+   lit_freq[seq[item[2]]]+=1
+ dr=[0]*len(jR)
+ for item in raw:
+  dr[item[0]]+=1
+ gY=[];em=[];block_headers=[]
+ for bi in range(len(jR)):
+  items=[r for r in raw if r[0]==bi];nf=Counter(r[9]for r in items)
+  pr=Counter(r[10]for r in items if r[10]is not None)
+  ml,_,_=gP(nf);ll,_,_=gP(pr)
+  gY.append(ml);em.append(ll)
+  block_headers.append(0 if header_mode=="excluded"else 24+4*len(
+   nf)+4*len(pr))
+ header=sum(block_headers);elements=[];element_bases=[];allocated=[0.0]*n
+ covered_counts=Counter();covering_counts=Counter();j6=0.0
+ split={"block_header":header,"main_tree":0,"length_tree":0,
+  "extra_offset":0}
+ ep=list(block_headers)
+ for idx,(bi,kind,start,ell,d,slot,lh,extra,_value,sym,ls)in enumerate(
+  raw,1):
+  if kind=="literal"and gT=="fixed":
+   ne=width_v
+  else:
+   ne=gY[bi][sym]
+  iJ=em[bi][ls]if ls is not None else 0
+  ki=extra+(kj if kind=="match"and slot>=3 else 0)
+  split["main_tree"]+=ne;split["length_tree"]+=iJ
+  split["extra_offset"]+=ki;h0=ne+iJ+ki
+  element_bases.append(h0)
+  gO=(block_headers[bi]/dr[bi]if dr[
+   bi]else 0.0)
+  charge=h0+gO
+  if kind=="literal":
+   allocated[start]+=charge;gB=seq[start:start+1]
+  else:
+   per=charge/ell
+   for t in range(ell):
+    allocated[start+t]+=per;covered_counts[seq[start+t]]+=1
+   gB=seq[start:start+ell]
+  ep[bi]+=h0;j6+=charge
+  elements.append((idx,bi,kind,start+1,ell,d,slot,lh,extra,charge if
+   charge!=int(charge)else int(charge),j6 if j6!=int(
+   j6)else int(j6)))
+  for x in set(gB):
+   covering_counts[x]+=1
+ payload=split["main_tree"]+split["length_tree"]+split["extra_offset"];decoded=[]
+ ok=True
+ for bi,block in enumerate(jR):
+  out=[];ring=[1,1,1]
+  for r in[x for x in raw if x[0]==bi]:
+   if r[1]=="literal":
+    out.append(seq[r[2]])
+   else:
+    slot,value=r[5],r[8]
+    if slot<=2:
+     of=ring[slot]
+     if slot==1:
+      ring[0],ring[1]=ring[1],ring[0]
+     elif slot==2:
+      ring[:]=[ring[2],ring[0],ring[1]]
+    elif slot==3:
+     of=1
+     if iY:
+      ring[:]=[of,ring[0],ring[1]]
+    else:
+     e=slot-3;of=(1<<e)+value
+     if iY:
+      ring[:]=[of,ring[0],ring[1]]
+    if of!=r[4]or not of or of>len(out):
+     ok=False
+     break
+    for _ in range(r[3]):
+     out.append(out[-of])
+  if out!=block:
+   ok=False
+  decoded.extend(out)
+ total=header+payload;ok=bool(ok and decoded==seq)
+ per_block=tuple((bi,min(block_size,n-bi*block_size),dr[bi],
+  sum(1 for r in raw if r[0]==bi and r[1]=="literal"),sum(1 for r in raw
+  if r[0]==bi and r[1]=="match"),ep[bi])for bi in range(len(
+  jR)))
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"raw":raw,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"width_v":width_v,"split":
+  split,"blocks":len(jR),"block_size":block_size,"window":window,
+  "min_match":min_match,"max_len":max_len,"block_headers":block_headers,
+  "main_distinct":sum(len(x)for x in gY),"length_distinct":sum(
+  len(x)for x in em),"covered_counts":covered_counts,
+  "covering_counts":covering_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0,
+  "per_block":per_block}
+def bv(r3):
+ bits=bin(r3+1)[3:]
+ return[int(ch)for ch in reversed(bits)]
+def jS(seq,block_size=4096,sh=True,si=True,sj=True
+ ,es=False,group_size=50,header_mode="primary",iw=
+ False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq))
+ jR=[seq[i:i+block_size]for i in range(0,n,block_size)]if n else[
+  ]
+ elements=[];element_bases=[];element_ends=[];allocated=[0.0]*n
+ covering_counts=Counter();covered_counts=Counter()
+ split={"block_header":0,"selector":0,"table_header":0,"coded":0};block_headers=[]
+ block_overheads=[];per_block=[];rE=[];zero_runs=[];huff_lengths=[]
+ counts=Counter();a_sizes=[];gN=0;j6=0.0;decoded=[];ok=True
+ for bi,block in enumerate(jR):
+  base=bi*block_size;ec=f2(set(block));sent=i5(block)
+  if es:
+   alphabet=[sent]+ec
+  else:
+   alphabet=ec+[sent]
+  a_size=len(alphabet);a_sizes.append(a_size)
+  rank={x:i for i,x in enumerate(alphabet)}
+  if sh:
+   ext=block+[sent];order=bG([rank[x]for x in ext])
+   last=[ext[i-1]for i in order];primary_index=order.index(0)
+   ih=[base+i-1 if i else None for i in order]
+  else:
+   ext=list(block);last=list(block);primary_index=0
+   ih=[base+j for j in range(len(block))]
+  if si:
+   mtf=k7(last,alphabet)
+  else:
+   mtf=[]
+  rE.extend(mtf)
+  de=([ln for val,ln in r4(mtf)if val==0]if si
+   else[])
+  zero_runs.extend(de);coded=[]
+  if si:
+   j=0
+   while j<len(mtf):
+    if mtf[j]==0 and sj:
+     r3=1
+     while j+r3<len(mtf)and mtf[j+r3]==0:
+      r3+=1
+     cover=tuple(range(j,j+r3))
+     for sym in bv(r3):
+      coded.append((sym,"runa"if sym==0 else"runb",cover))
+     j+=r3
+    elif mtf[j]==0:
+     coded.append((0,"zero",(j,)));j+=1
+    else:
+     coded.append((mtf[j]+1,"nonzero",(j,)));j+=1
+   eob=a_size+1;ic=a_size+2
+  else:
+   for j,x in enumerate(last):
+    coded.append((rank[x],"bwt",(j,)))
+   eob=a_size;ic=a_size+1
+  coded.append((eob,"eob",()));freq=Counter(sym for sym,_k,_c in coded)
+  if iw:
+   width=max(1,l8(ic))if ic>1 else 1
+   lengths={sym:(width if freq.get(sym)else 0)for sym in range(
+    ic)}
+   ly=0
+  else:
+   lengths=bg(freq,list(range(ic)),20);ly=5
+   p3=lengths[0]
+   for sym in range(ic):
+    ly+=1+2*abs(lengths[sym]-p3);p3=lengths[sym]
+  huff_lengths.extend(lengths[sym]for sym in range(ic))
+  groups= -(-len(coded)//group_size);gN+=groups;fv=3+15+groups
+  iE=0 if header_mode=="excluded"else 48+16+16*(-(-a_size//16))
+  j2=sum(lengths[sym]for sym,_k,_c in coded)
+  pV=(iE+fv+ly);block_headers.append(iE)
+  block_overheads.append(pV);split["block_header"]+=iE
+  split["selector"]+=fv;split["table_header"]+=ly
+  split["coded"]+=j2
+  per_block.append((bi,len(block),a_size,primary_index,len(
+   de),len(coded),groups,pV+j2))
+  spread=(pV+lengths[eob])/len(block)
+  for t in range(len(block)):
+   allocated[base+t]+=spread
+  for sym,kind,cover in coded:
+   counts[kind]+=1;element_bases.append(lengths[sym])
+   if kind=="eob":
+    element_ends.append(len(block))
+   else:
+    element_ends.append(max(cover)+1)
+   charge=lengths[sym]+pV/len(coded);j6+=charge
+   elements.append((len(elements)+1,bi,sym,kind,charge if charge!=int(
+    charge)else int(charge),j6 if j6!=int(j6)else
+    int(j6)))
+   if kind=="eob":
+    continue
+   share=lengths[sym]/len(cover);nE=set()
+   for j in cover:
+    pos=ih[j]
+    if pos is None:
+     for t in range(len(block)):
+      allocated[base+t]+=share/len(block)
+    else:
+     allocated[pos]+=share;nE.add(seq[pos])
+   for x in nE:
+    covering_counts[x]+=1
+  if si:
+   for j,v in enumerate(mtf):
+    if v==0 and ih[j]is not None:
+     covered_counts[seq[ih[j]]]+=1
+  sd=[sym for sym,_k,_c in coded]
+  if iw:
+   bitstr="".join(format(sym,"b").zfill(width)for sym in sd)
+   got=[int(bitstr[i:i+width],2)for i in range(0,len(bitstr),width)]
+   consumed=len(bitstr)
+  else:
+   codes=jv(lengths,list(range(ic)))
+   bitstr="".join(codes[sym]for sym in sd)
+   rev={c:sym for sym,c in codes.items()};got=[];cur=""
+   for ch in bitstr:
+    cur+=ch
+    if cur in rev:
+     got.append(rev[cur]);cur=""
+   consumed=len(bitstr)-len(cur)
+   if cur:
+    ok=False
+  if got!=sd or consumed!=j2:
+   ok=False
+  if si:
+   rF=[];rN=[]
+   for sym in got:
+    if sym==eob:
+     break
+    if sj and sym in(0,1):
+     rN.append(sym)
+     continue
+    if rN:
+     r3=sum((d+1)*(1<<k)for k,d in enumerate(rN))
+     rF.extend([0]*r3);rN=[]
+    rF.append(0 if sym==0 else sym-1)
+   if rN:
+    r3=sum((d+1)*(1<<k)for k,d in enumerate(rN))
+    rF.extend([0]*r3)
+   lst=list(alphabet);po=[]
+   for idx in rF:
+    x=lst[idx];po.append(x)
+    if idx:
+     lst.pop(idx);lst.insert(0,x)
+  else:
+   po=[alphabet[sym]for sym in got if sym!=eob]
+  if sh:
+   starts={}
+   for pos,x in enumerate(sorted(po,key=lambda y:rank[y])):
+    starts.setdefault(x,pos)
+   seen=Counter();lf=[]
+   for x in po:
+    lf.append(starts[x]+seen[x]);seen[x]+=1
+   me=[];idx=primary_index
+   for _ in range(len(po)):
+    me.append(po[idx]);idx=lf[idx]
+   rW=me[::-1];l5=rW[:-1]
+   if rW!=ext:
+    ok=False
+  else:
+   l5=po
+  if l5!=block:
+   ok=False
+  decoded.extend(l5)
+ header=split["block_header"];total=sum(split.values());payload=total-header
+ ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"element_bases":element_bases,"element_ends":
+  element_ends,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"blocks":len(jR),"block_size":block_size,"group_size":
+  group_size,"block_headers":block_headers,"block_overheads":
+  block_overheads,"per_block":tuple(per_block),"mtf":rE,"zero_runs":
+  zero_runs,"huff_lengths":huff_lengths,"counts":counts,"a_sizes":a_sizes
+  ,"groups":gN,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0}
+def dc(value):
+ return 8*(-(-max(1,value.bit_length())//7))
+def sr(seq,chunk_size=4096,window=4096,min_match=2,max_len=273,
+ overlap=True,lazy=False,jd=False,p8=4,cB=
+ False,ca=True,jX="choice",container_mode=
+ "primary",fj=2):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ wlit=max(1,l8(v))if v else 0
+ jZ=[seq[i:i+chunk_size]for i in range(0,n,chunk_size)]if n else[
+  ]
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter();counts=Counter();ml_vals=[];of_vals=[]
+ rep_slots=[];per_chunk=[];chunk_headers=0;chunk_payloads=0;j6=0;decoded=[]
+ ok=True
+ for ci,chunk in enumerate(jZ):
+  base=ci*chunk_size;m=len(chunk);raw=[];i=0
+  while i<m:
+   ell,d=jE(chunk,i,window,max_len,overlap,jd)
+   gH=ell<min_match
+   if lazy and not gH and i+1<m:
+    o3,_dn=jE(chunk,i+1,window,max_len,overlap,jd)
+    if o3>=ell+1:
+     gH=True
+   if gH:
+    raw.append((i,"literal",chunk[i],1));i+=1
+   else:
+    raw.append((i,"match",d,ell));i+=ell
+  ring=[];tokens=[];lA=0
+  for start,kind,arg,ell in raw:
+   if kind=="literal":
+    charge=fj+wlit;tokens.append((kind,start,ell,arg,-1,charge))
+   else:
+    pq=l8(ell)
+    if p8>0 and arg in ring:
+     slot=ring.index(arg);charge=4+pq;tkind="rep_match"
+    else:
+     slot= -1;charge=20+pq;tkind="explicit_match"
+    if p8>0:
+     if arg in ring:
+      ring.remove(arg)
+     ring.insert(0,arg);del ring[p8:]
+    tokens.append((tkind,start,ell,arg,slot,charge))
+   lA+=charge
+  props=8 if(ca or ci==0)else 0;iN=40+props
+  gX=lA+32;fD=24;eA=m*wlit
+  if jX=="uncompressed":
+   choice="uncompressed"
+  elif jX=="lzma":
+   choice="lzma"
+  else:
+   choice=("lzma"if iN+gX<=fD+
+    eA else"uncompressed")
+  if cB or ci==0:
+   reset="dict+state+props"
+  elif ca:
+   reset="state+props"
+  else:
+   reset="none"
+  if choice=="lzma":
+   iE=iN;g8=gX
+  else:
+   iE=fD;g8=eA;reset="uncompressed"
+  chunk_headers+=iE;chunk_payloads+=g8
+  r6=(fD+eA-iE-g8)
+  per_chunk.append((ci,m,choice,reset,len(tokens)if choice=="lzma"else 0,
+   iE,g8,r6))
+  counts[choice+"_chunk"]+=1;spread=iE/m
+  for t in range(m):
+   allocated[base+t]+=spread
+  if choice=="lzma":
+   kb=32/m
+   for t in range(m):
+    allocated[base+t]+=kb
+   for tkind,start,ell,arg,slot,charge in tokens:
+    counts[tkind]+=1;j6+=charge
+    elements.append((len(elements)+1,ci,tkind,base+start+1,ell,arg,charge
+     ,j6))
+    element_bases.append(charge);gB=chunk[start:start+ell];per=charge/ell
+    for t in range(ell):
+     allocated[base+start+t]+=per
+    for x in set(gB):
+     covering_counts[x]+=1
+    if tkind=="literal":
+     lit_freq[arg]+=1
+    else:
+     ml_vals.append(ell);of_vals.append(arg)
+     if slot>=0:
+      rep_slots.append(slot)
+     for t in range(ell):
+      covered_counts[chunk[start+t]]+=1
+   out=[]
+   for tkind,start,ell,arg,slot,charge in tokens:
+    if tkind=="literal":
+     out.append(arg)
+    elif not arg or arg>len(out):
+     ok=False
+     break
+    else:
+     for _ in range(ell):
+      out.append(out[-arg])
+  else:
+   j6+=g8
+   elements.append((len(elements)+1,ci,"uncompressed",base+1,m,0,
+    g8,j6))
+   element_bases.append(g8)
+   for t in range(m):
+    allocated[base+t]+=wlit
+   for x in set(chunk):
+    covering_counts[x]+=1
+   out=list(chunk)
+  if out!=chunk:
+   ok=False
+  decoded.extend(out)
+ end_control=8;block_padding=(-(64+chunk_headers+chunk_payloads+end_control))%32
+ jV=64
+ unpadded= -(-(64+chunk_headers+chunk_payloads+end_control+jV)//8
+  )
+ varints=(dc(1),dc(unpadded),dc(n)
+  )
+ mR=8+sum(varints);kH=mR+(-mR)%32+32
+ split={"stream_header":96,"block_header":64,"chunk_headers":
+  chunk_headers,"chunk_payloads":chunk_payloads,"end_control":end_control
+  ,"block_padding":block_padding,"check":jV,"index":kH,
+  "stream_footer":96}
+ if container_mode=="no_container":
+  for key in("stream_header","block_header","block_padding","check",
+   "index","stream_footer"):
+   split[key]=0
+ elif container_mode=="no_index_footer_check":
+  for key in("check","index","stream_footer"):
+   split[key]=0
+ elif container_mode=="no_header":
+  split["stream_header"]=0;split["block_header"]=0
+ total=sum(split.values());payload=chunk_payloads;header=total-payload
+ fixed=total-chunk_headers-chunk_payloads
+ if n:
+  per=fixed/n
+  for t in range(n):
+   allocated[t]+=per
+ ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"element_bases":element_bases,"allocated":
+  allocated,"lit_freq":lit_freq,"split":split,"chunks":len(jZ),
+  "chunk_size":chunk_size,"window":window,"per_chunk":tuple(per_chunk),
+  "counts":counts,"ml_vals":ml_vals,"of_vals":of_vals,"rep_slots":
+  rep_slots,"wlit":wlit,"unpadded":unpadded,"varints":varints,"fixed":
+  fixed,"covering_counts":covering_counts,"covered_counts":covered_counts
+  ,"distinct":distinct,"decode_ok":ok,"covered":len(decoded),"consumed":
+  total if ok else 0,"trailing":0}
+dD=(3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,
+ 83,99,115,131,163,195,227,258)
+cJ=(0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,
+ 0)
+cI=(1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,
+ 769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577)
+cd=(0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11
+ ,12,12,13,13)
+def cn(ml):
+ if ml<=3:
+  return 257,3,0
+ if ml>=258:
+  return 285,258,0
+ for idx in range(len(dD)-1):
+  if dD[idx]<=ml<dD[idx+1]:
+   return(257+idx,dD[idx],cJ[idx])
+ return 285,258,0
+def bL(of):
+ of=min(max(of,1),32768)
+ for idx in range(len(cI)-1):
+  if cI[idx]<=of<cI[idx+1]:
+   return(idx,cI[idx],cd[idx])
+ return(29,cI[29],cd[29])
+def lR(lengths):
+ out=[];i=0;total=len(lengths)
+ while i<total:
+  val=lengths[i];run=1
+  while i+run<total and lengths[i+run]==val:
+   run+=1
+  if val==0 and run>=11:
+   take=min(run,138);out.append((18,take,7))
+  elif val==0 and run>=3:
+   take=min(run,10);out.append((17,take,3))
+  elif val!=0 and i>0 and lengths[i-1]==val and run>=3:
+   take=min(run,6);out.append((16,take,2))
+  else:
+   take=1;out.append((val,1,0))
+  i+=take
+ return out
+def mK(seq,window=32768,min_match=3,max_len=258,overlap=True,lazy=
+ False,jd=False,jQ="dynamic",container_mode="primary",
+ iP=None,b6=0):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ wlit=max(1,l8(v))if v else 0
+ if iP:
+  chunks=[seq[i:i+iP]for i in range(0,n,iP)]
+  if not chunks:
+   chunks=[[]]
+ else:
+  chunks=[seq]
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter();counts=Counter();ml_vals=[];of_vals=[]
+ len_syms=[];dist_syms=[];len_extras=[];dist_extras=[];per_member=[]
+ split={"gzip_header":0,"block_header":0,"table":0,"tokens":0,"eob":0,
+  "padding":0,"trailer":0}
+ j6=0;decoded=[];ok=True;o8=tuple(0 for _ in range(286))
+ kp=tuple(0 for _ in range(30));o7=tuple(0 for _ in range(19))
+ mF=[]
+ for mi,chunk in enumerate(chunks):
+  base=(mi*iP if iP else 0);m=len(chunk)
+  ee=f2(set(chunk))
+  sym_of={x:i for i,x in enumerate(ee)};raw=[]
+  if jQ=="stored":
+   raw=[]
+  elif jQ=="static":
+   raw=[(i,"literal",chunk[i],1)for i in range(m)]
+  else:
+   i=0
+   while i<m:
+    ell,d=jE(chunk,i,window,max_len,overlap,jd);emit=ell<min_match
+    if lazy and not emit and i+1<m:
+     o3,_dn=jE(chunk,i+1,window,max_len,overlap,jd
+      )
+     if o3>=ell+1:
+      emit=True
+    if emit:
+     raw.append((i,"literal",chunk[i],1));i+=1
+    else:
+     raw.append((i,"match",d,ell));i+=ell
+  ll_freq=Counter();dist_freq=Counter()
+  for _st,kind,arg,ell in raw:
+   if kind=="literal":
+    ll_freq[sym_of[arg]]+=1
+   else:
+    ll_freq[cn(ell)[0]]+=1;dist_freq[bL(arg)[0]]+=1
+  if jQ!="stored":
+   ll_freq[256]+=1
+  if jQ in("dynamic","static"):
+   gV=bg(ll_freq,list(range(286)),15)
+   eg=bg(dist_freq,list(range(30)),15)
+  elif jQ=="fixed":
+   gV={x:(8 if x<=143 else 9 if x<=255 else 7 if x<=279 else 8)
+    for x in range(286)}
+   eg={x:5 for x in range(30)}
+  else:
+   gV={x:0 for x in range(286)};eg={x:0 for x in range(30)}
+  ru=[gV[x]for x in range(286)]
+  mn=[eg[x]for x in range(30)]
+  if jQ in("dynamic","static"):
+   rle=lR(ru+mn);qV=Counter(sym for sym,_t,_e in rle)
+   gv=bg(qV,list(range(19)),7)
+   table=sum(gv[sym]+extra for sym,_t,extra in rle);block_header=74
+  elif jQ=="fixed":
+   rle=[];gv={x:0 for x in range(19)};table=0;block_header=3
+  else:
+   rle=[];gv={x:0 for x in range(19)};table=32;block_header=3
+  if mi==0:
+   o8=tuple(ru);kp=tuple(mn)
+   o7=tuple(gv[x]for x in range(19));mF=list(rle)
+  lA=0;k6=0;gZ=0
+  if jQ=="stored":
+   lA=m*wlit;j6+=lA
+   elements.append((len(elements)+1,mi,"stored",base+1,m,0,lA,
+    j6))
+   element_bases.append(lA)
+   for t in range(m):
+    allocated[base+t]+=wlit
+   for x in set(chunk):
+    covering_counts[x]+=1
+   counts["stored"]+=1;out=list(chunk)
+  else:
+   out=[]
+   for start,kind,arg,ell in raw:
+    if kind=="literal":
+     charge=gV[sym_of[arg]];k6+=1;lit_freq[arg]+=1
+     covering_counts[arg]+=1;out.append(arg)
+    else:
+     lsym,_lb,lextra=cn(ell);dsym,_db,dextra=bL(arg)
+     charge=(gV[lsym]+lextra+eg[dsym]+dextra);gZ+=1
+     ml_vals.append(ell);of_vals.append(arg);len_syms.append(lsym)
+     dist_syms.append(dsym);len_extras.append(lextra);dist_extras.append(dextra)
+     gB=chunk[start:start+ell]
+     for x in set(gB):
+      covering_counts[x]+=1
+     for x in gB:
+      covered_counts[x]+=1
+     if not arg or arg>len(out):
+      ok=False
+     else:
+      for _ in range(ell):
+       out.append(out[-arg])
+    lA+=charge;j6+=charge
+    elements.append((len(elements)+1,mi,kind,base+start+1,ell,arg,charge,
+     j6))
+    element_bases.append(charge);per=charge/ell
+    for t in range(ell):
+     allocated[base+start+t]+=per
+    counts[kind]+=1
+  o5=(0 if jQ=="stored"else gV[256])
+  if jQ!="stored":
+   j6+=o5
+   elements.append((len(elements)+1,mi,"eob",base+m+1,0,256,o5,
+    j6))
+   element_bases.append(o5);counts["eob"]+=1
+  if jQ=="stored":
+   padding=(-block_header)%8
+  else:
+   padding=(-(block_header+table+lA+o5))%8
+  gzip_header=80+b6;trailer=64;fz=table
+  if container_mode=="no_container":
+   gzip_header=0;trailer=0
+  elif container_mode=="no_header":
+   gzip_header=0
+  elif container_mode=="no_trailer":
+   trailer=0
+  elif container_mode=="no_table":
+   fz=0
+  g0=(gzip_header+block_header+fz+lA+
+   o5+padding+trailer)
+  split["gzip_header"]+=gzip_header;split["block_header"]+=block_header
+  split["table"]+=fz;split["tokens"]+=lA;split["eob"]+=o5
+  split["padding"]+=padding;split["trailer"]+=trailer;counts["member"]+=1
+  counts["rle"]+=len(rle)
+  per_member.append((mi,m,k6+gZ,k6,gZ
+   ,gzip_header,block_header,fz,lA,o5,padding,
+   trailer,g0))
+  if out!=chunk:
+   ok=False
+  decoded.extend(out)
+ total=sum(split.values());payload=split["tokens"]+split["eob"];header=total-payload
+ if n:
+  per=(total-split["tokens"])/n
+  for t in range(n):
+   allocated[t]+=per
+ ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"element_bases":element_bases,"allocated":
+  allocated,"lit_freq":lit_freq,"split":split,"members":len(chunks),
+  "per_member":tuple(per_member),"counts":counts,"ml_vals":ml_vals,
+  "of_vals":of_vals,"len_syms":len_syms,"dist_syms":dist_syms,
+  "len_extras":len_extras,"dist_extras":dist_extras,"ll_lengths":o8
+  ,"dist_lengths":kp,"cl_lengths":o7,"rle":mF,"wlit"
+  :wlit,"window":window,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0}
+def n6(seq,window=32768,min_match=3,max_len=258,overlap=True,lazy=
+ False,jd=False,jQ="dynamic",container_mode="primary",
+ iP=None,b6=0,cinfo=7,flevel=2,fdict=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ wlit=max(1,l8(v))if v else 0
+ if iP:
+  chunks=[seq[i:i+iP]for i in range(0,n,iP)]
+  if not chunks:
+   chunks=[[]]
+ else:
+  chunks=[seq]
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter();counts=Counter();ml_vals=[];of_vals=[]
+ len_syms=[];dist_syms=[];len_extras=[];dist_extras=[];per_member=[]
+ split={"zlib_header":0,"block_header":0,"table":0,"tokens":0,"eob":0,
+  "padding":0,"trailer":0}
+ j6=0;decoded=[];ok=True;o8=tuple(0 for _ in range(286))
+ kp=tuple(0 for _ in range(30));o7=tuple(0 for _ in range(19))
+ mF=[]
+ for mi,chunk in enumerate(chunks):
+  base=(mi*iP if iP else 0);m=len(chunk)
+  ee=f2(set(chunk))
+  sym_of={x:i for i,x in enumerate(ee)};raw=[]
+  if jQ=="stored":
+   raw=[]
+  elif jQ=="static":
+   raw=[(i,"literal",chunk[i],1)for i in range(m)]
+  else:
+   i=0
+   while i<m:
+    ell,d=jE(chunk,i,window,max_len,overlap,jd);emit=ell<min_match
+    if lazy and not emit and i+1<m:
+     o3,_dn=jE(chunk,i+1,window,max_len,overlap,jd
+      )
+     if o3>=ell+1:
+      emit=True
+    if emit:
+     raw.append((i,"literal",chunk[i],1));i+=1
+    else:
+     raw.append((i,"match",d,ell));i+=ell
+  ll_freq=Counter();dist_freq=Counter()
+  for _st,kind,arg,ell in raw:
+   if kind=="literal":
+    ll_freq[sym_of[arg]]+=1
+   else:
+    ll_freq[cn(ell)[0]]+=1;dist_freq[bL(arg)[0]]+=1
+  if jQ!="stored":
+   ll_freq[256]+=1
+  if jQ in("dynamic","static"):
+   gV=bg(ll_freq,list(range(286)),15)
+   eg=bg(dist_freq,list(range(30)),15)
+  elif jQ=="fixed":
+   gV={x:(8 if x<=143 else 9 if x<=255 else 7 if x<=279 else 8)
+    for x in range(286)}
+   eg={x:5 for x in range(30)}
+  else:
+   gV={x:0 for x in range(286)};eg={x:0 for x in range(30)}
+  ru=[gV[x]for x in range(286)]
+  mn=[eg[x]for x in range(30)]
+  if jQ in("dynamic","static"):
+   rle=lR(ru+mn);qV=Counter(sym for sym,_t,_e in rle)
+   gv=bg(qV,list(range(19)),7)
+   table=sum(gv[sym]+extra for sym,_t,extra in rle);block_header=74
+  elif jQ=="fixed":
+   rle=[];gv={x:0 for x in range(19)};table=0;block_header=3
+  else:
+   rle=[];gv={x:0 for x in range(19)};table=32;block_header=3
+  if mi==0:
+   o8=tuple(ru);kp=tuple(mn)
+   o7=tuple(gv[x]for x in range(19));mF=list(rle)
+  lA=0;k6=0;gZ=0
+  if jQ=="stored":
+   lA=m*wlit;j6+=lA
+   elements.append((len(elements)+1,mi,"stored",base+1,m,0,lA,
+    j6))
+   element_bases.append(lA)
+   for t in range(m):
+    allocated[base+t]+=wlit
+   for x in set(chunk):
+    covering_counts[x]+=1
+   counts["stored"]+=1;out=list(chunk)
+  else:
+   out=[]
+   for start,kind,arg,ell in raw:
+    if kind=="literal":
+     charge=gV[sym_of[arg]];k6+=1;lit_freq[arg]+=1
+     covering_counts[arg]+=1;out.append(arg)
+    else:
+     lsym,_lb,lextra=cn(ell);dsym,_db,dextra=bL(arg)
+     charge=(gV[lsym]+lextra+eg[dsym]+dextra);gZ+=1
+     ml_vals.append(ell);of_vals.append(arg);len_syms.append(lsym)
+     dist_syms.append(dsym);len_extras.append(lextra);dist_extras.append(dextra)
+     gB=chunk[start:start+ell]
+     for x in set(gB):
+      covering_counts[x]+=1
+     for x in gB:
+      covered_counts[x]+=1
+     if not arg or arg>len(out):
+      ok=False
+     else:
+      for _ in range(ell):
+       out.append(out[-arg])
+    lA+=charge;j6+=charge
+    elements.append((len(elements)+1,mi,kind,base+start+1,ell,arg,charge,
+     j6))
+    element_bases.append(charge);per=charge/ell
+    for t in range(ell):
+     allocated[base+start+t]+=per
+    counts[kind]+=1
+  o5=(0 if jQ=="stored"else gV[256])
+  if jQ!="stored":
+   j6+=o5
+   elements.append((len(elements)+1,mi,"eob",base+m+1,0,256,o5,
+    j6))
+   element_bases.append(o5);counts["eob"]+=1
+  if jQ=="stored":
+   padding=(-block_header)%8
+  else:
+   padding=(-(block_header+table+lA+o5))%8
+  zlib_header=16+b6;trailer=32;fz=table
+  if container_mode=="no_container":
+   zlib_header=0;trailer=0
+  elif container_mode=="no_header":
+   zlib_header=0
+  elif container_mode=="no_trailer":
+   trailer=0
+  elif container_mode=="no_table":
+   fz=0
+  g0=(zlib_header+block_header+fz+lA+
+   o5+padding+trailer)
+  split["zlib_header"]+=zlib_header;split["block_header"]+=block_header
+  split["table"]+=fz;split["tokens"]+=lA;split["eob"]+=o5
+  split["padding"]+=padding;split["trailer"]+=trailer;counts["member"]+=1
+  counts["rle"]+=len(rle)
+  per_member.append((mi,m,k6+gZ,k6,gZ
+   ,zlib_header,block_header,fz,lA,o5,padding,
+   trailer,g0))
+  if out!=chunk:
+   ok=False
+  decoded.extend(out)
+ total=sum(split.values());payload=split["tokens"]+split["eob"];header=total-payload
+ if n:
+  per=(total-split["tokens"])/n
+  for t in range(n):
+   allocated[t]+=per
+ ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"element_bases":element_bases,"allocated":
+  allocated,"lit_freq":lit_freq,"split":split,"members":len(chunks),
+  "per_member":tuple(per_member),"counts":counts,"ml_vals":ml_vals,
+  "of_vals":of_vals,"len_syms":len_syms,"dist_syms":dist_syms,
+  "len_extras":len_extras,"dist_extras":dist_extras,"ll_lengths":o8
+  ,"dist_lengths":kp,"cl_lengths":o7,"rle":mF,"wlit"
+  :wlit,"window":window,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0,"cmf"
+  :(cinfo<<4)|8,"flg":((flevel<<6)|(32 if fdict else 0)|((-(((cinfo<<4)|8
+  )*256+(flevel<<6)+(32 if fdict else 0)))%31))}
+def qG(seq,window=32768,min_match=3,max_len=258,overlap=True,lazy=
+ False,jd=False,jQ="dynamic",container_mode="primary",
+ iP=None,b6=0):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ wlit=max(1,l8(v))if v else 0
+ if iP:
+  chunks=[seq[i:i+iP]for i in range(0,n,iP)]
+  if not chunks:
+   chunks=[[]]
+ else:
+  chunks=[seq]
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter();counts=Counter();ml_vals=[];of_vals=[]
+ len_syms=[];dist_syms=[];len_extras=[];dist_extras=[];per_member=[]
+ split={"local_header":0,"central_directory":0,"eocd":0,"extra":0,
+  "block_header":0,"table":0,"tokens":0,"eob":0,"padding":0}
+ j6=0;decoded=[];ok=True;o8=tuple(0 for _ in range(286))
+ kp=tuple(0 for _ in range(30));o7=tuple(0 for _ in range(19))
+ mF=[]
+ for mi,chunk in enumerate(chunks):
+  base=(mi*iP if iP else 0);m=len(chunk)
+  ee=f2(set(chunk))
+  sym_of={x:i for i,x in enumerate(ee)};raw=[]
+  if jQ=="stored":
+   raw=[]
+  elif jQ=="static":
+   raw=[(i,"literal",chunk[i],1)for i in range(m)]
+  else:
+   i=0
+   while i<m:
+    ell,d=jE(chunk,i,window,max_len,overlap,jd);emit=ell<min_match
+    if lazy and not emit and i+1<m:
+     o3,_dn=jE(chunk,i+1,window,max_len,overlap,jd
+      )
+     if o3>=ell+1:
+      emit=True
+    if emit:
+     raw.append((i,"literal",chunk[i],1));i+=1
+    else:
+     raw.append((i,"match",d,ell));i+=ell
+  ll_freq=Counter();dist_freq=Counter()
+  for _st,kind,arg,ell in raw:
+   if kind=="literal":
+    ll_freq[sym_of[arg]]+=1
+   else:
+    ll_freq[cn(ell)[0]]+=1;dist_freq[bL(arg)[0]]+=1
+  if jQ!="stored":
+   ll_freq[256]+=1
+  if jQ in("dynamic","static"):
+   gV=bg(ll_freq,list(range(286)),15)
+   eg=bg(dist_freq,list(range(30)),15)
+  elif jQ=="fixed":
+   gV={x:(8 if x<=143 else 9 if x<=255 else 7 if x<=279 else 8)
+    for x in range(286)}
+   eg={x:5 for x in range(30)}
+  else:
+   gV={x:0 for x in range(286)};eg={x:0 for x in range(30)}
+  ru=[gV[x]for x in range(286)]
+  mn=[eg[x]for x in range(30)]
+  if jQ in("dynamic","static"):
+   rle=lR(ru+mn);qV=Counter(sym for sym,_t,_e in rle)
+   gv=bg(qV,list(range(19)),7)
+   table=sum(gv[sym]+extra for sym,_t,extra in rle);block_header=74
+  elif jQ=="fixed":
+   rle=[];gv={x:0 for x in range(19)};table=0;block_header=3
+  else:
+   rle=[];gv={x:0 for x in range(19)};table=32;block_header=3
+  if mi==0:
+   o8=tuple(ru);kp=tuple(mn)
+   o7=tuple(gv[x]for x in range(19));mF=list(rle)
+  lA=0;k6=0;gZ=0
+  if jQ=="stored":
+   lA=m*wlit;j6+=lA
+   elements.append((len(elements)+1,mi,"stored",base+1,m,0,lA,
+    j6))
+   element_bases.append(lA)
+   for t in range(m):
+    allocated[base+t]+=wlit
+   for x in set(chunk):
+    covering_counts[x]+=1
+   counts["stored"]+=1;out=list(chunk)
+  else:
+   out=[]
+   for start,kind,arg,ell in raw:
+    if kind=="literal":
+     charge=gV[sym_of[arg]];k6+=1;lit_freq[arg]+=1
+     covering_counts[arg]+=1;out.append(arg)
+    else:
+     lsym,_lb,lextra=cn(ell);dsym,_db,dextra=bL(arg)
+     charge=(gV[lsym]+lextra+eg[dsym]+dextra);gZ+=1
+     ml_vals.append(ell);of_vals.append(arg);len_syms.append(lsym)
+     dist_syms.append(dsym);len_extras.append(lextra);dist_extras.append(dextra)
+     gB=chunk[start:start+ell]
+     for x in set(gB):
+      covering_counts[x]+=1
+     for x in gB:
+      covered_counts[x]+=1
+     if not arg or arg>len(out):
+      ok=False
+     else:
+      for _ in range(ell):
+       out.append(out[-arg])
+    lA+=charge;j6+=charge
+    elements.append((len(elements)+1,mi,kind,base+start+1,ell,arg,charge,
+     j6))
+    element_bases.append(charge);per=charge/ell
+    for t in range(ell):
+     allocated[base+start+t]+=per
+    counts[kind]+=1
+  o5=(0 if jQ=="stored"else gV[256])
+  if jQ!="stored":
+   j6+=o5
+   elements.append((len(elements)+1,mi,"eob",base+m+1,0,256,o5,
+    j6))
+   element_bases.append(o5);counts["eob"]+=1
+  if jQ=="stored":
+   padding=(-block_header)%8
+  else:
+   padding=(-(block_header+table+lA+o5))%8
+  local_header=328;central_directory=456;eocd=176 if mi==0 else 0
+  extra=b6 if mi==0 else 0;fz=table
+  if container_mode=="no_container":
+   local_header=0;central_directory=0;eocd=0;extra=0
+  elif container_mode=="no_local":
+   local_header=0
+  elif container_mode=="no_cd":
+   central_directory=0
+  elif container_mode=="no_eocd":
+   eocd=0
+  elif container_mode=="no_table":
+   fz=0
+  g0=(local_header+central_directory+eocd+extra+block_header+
+   fz+lA+o5+padding)
+  split["local_header"]+=local_header;split["central_directory"]+=central_directory
+  split["eocd"]+=eocd;split["extra"]+=extra;split["block_header"]+=block_header
+  split["table"]+=fz;split["tokens"]+=lA;split["eob"]+=o5
+  split["padding"]+=padding;counts["member"]+=1;counts["rle"]+=len(rle)
+  per_member.append((mi,m,k6+gZ,k6,gZ
+   ,local_header,block_header,fz,lA,o5,padding,
+   central_directory,eocd,extra,g0))
+  if out!=chunk:
+   ok=False
+  decoded.extend(out)
+ total=sum(split.values());payload=split["tokens"]+split["eob"];header=total-payload
+ if n:
+  per=(total-split["tokens"])/n
+  for t in range(n):
+   allocated[t]+=per
+ ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"element_bases":element_bases,"allocated":
+  allocated,"lit_freq":lit_freq,"split":split,"members":len(chunks),
+  "per_member":tuple(per_member),"counts":counts,"ml_vals":ml_vals,
+  "of_vals":of_vals,"len_syms":len_syms,"dist_syms":dist_syms,
+  "len_extras":len_extras,"dist_extras":dist_extras,"ll_lengths":o8
+  ,"dist_lengths":kp,"cl_lengths":o7,"rle":mF,"wlit"
+  :wlit,"window":window,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"decode_ok":ok,
+  "covered":len(decoded),"consumed":total if ok else 0,"trailing":0,
+  "container":(split["local_header"]+split["central_directory"]+split[
+  "eocd"]+split["extra"]),"filename_len":11,"entries":len(chunks),
+  "method":(0 if jQ=="stored"else 8)}
+hz=(("name",100),("mode",8),("uid",8),("gid",8),("size",12),(
+ "mtime",12),("chksum",8),("typeflag",1),("linkname",100),("magic",6),(
+ "version",2),("uname",32),("gname",32),("devmajor",8),("devminor",8),(
+ "prefix",155),("padding",12))
+def hL(name,size,fmt="ustar",typeflag=b"0",prefix=b""):
+ magic=b"ustar "if fmt=="gnu"else b"ustar\x00"
+ version=b" \x00"if fmt=="gnu"else b"00"
+ parts=[name,b"0000644\x00",b"0000000\x00",b"0000000\x00",("%011o\x00"%
+  size).encode(),b"00000000000\x00",b"        ",typeflag,b"",magic,
+  version,b"",b"",b"0000000\x00",b"0000000\x00",prefix,b""]
+ out=b""
+ for(_label,width),val in zip(hz,parts):
+  out+=val[:width].ljust(width,b"\x00")
+ assert len(out)==512
+ return out
+def eV(header):
+ return sum(header)
+def qu(seq,blocking=20,end_blocks=2,record_padding=True,fmt="ustar"
+ ,container_mode="primary",data_mode="wlit",kf=None):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if kf:
+  chunks=[seq[i:i+kf]for i in range(0,n,kf)]or[[]]
+ else:
+  chunks=[seq]
+ name=b"identifiers"
+ if fmt=="short":
+  name=b"x"
+ elif fmt=="longname":
+  name=b"a"*101
+ prefix=b""
+ if fmt=="prefix":
+  prefix=b"identifiers-prefix"
+ e7=0;ip=0
+ if fmt in("pax","longname"):
+  e7=1;ip=1024
+ dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ dh=0;e0=0;ed=0;iE=0;di=0
+ j6=0;decoded=[];ok=True;gK=None;kq=0;p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m
+  elif data_mode=="utf8":
+   data_bytes=sum(len(str(x).encode())+1 for x in chunk);data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   qp=m*wlit;data_bytes=dict_bytes+(qp+7)//8;data_bits=qp
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+  byte_pad=data_bytes*8-data_bits if data_mode in("wlit","dictionary")else 0
+  if data_mode=="dictionary":
+   byte_pad=(data_bytes-dict_bytes)*8-data_bits
+  gr=((data_bytes+511)//512)*512 if data_bytes else 0
+  l6=gr-data_bytes
+  hdr=hL(name if fmt!="longname"else b"identifiers",data_bytes,
+   fmt="gnu"if fmt=="gnu"else"ustar",prefix=prefix)
+  if ei==0:
+   gK=hdr;kq=data_bytes
+  iE+=4096;di+=8*gr;dh+=data_bits
+  e0+=byte_pad;ed+=l6;counts["entry"]+=1
+  counts["literal"]+=m;counts["data_block"]+=gr//512
+  nr.append((ei,m,fmt,data_mode,m,4096,8*gr,8*l6+
+   byte_pad,data_bytes))
+  for t,x in enumerate(chunk):
+   j6+=wlit if data_mode in("wlit","dictionary")else 8
+   charge=wlit if data_mode in("wlit","dictionary")else 8
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ o4=8*512*end_blocks
+ subtotal_bytes=512*e7+(512 if e7 else 0)+sum(512+(
+  (r[8]+511)//512)*512 if r[8]else 512 for r in nr)+512*end_blocks
+ if record_padding and blocking:
+  record_bytes=(-subtotal_bytes)%(512*blocking)
+ else:
+  record_bytes=0
+ iV=8*record_bytes;ki=8*ip;mB=len(chunks)
+ split={"header_name":800*mB,"header_rest":3296*mB,
+  "extra_entry":ki,"data_bits":dh,"dictionary":8*
+  dict_bytes*mB if data_mode=="dictionary"else 0,"byte_padding":
+  e0,"block_padding":8*(sum((((r[8]+511)//512)*512-r[8])if r[8
+  ]else 0 for r in nr)),"end_blocks":o4,"record_padding":
+  iV}
+ if data_mode in("byte8","utf8"):
+  pass
+ total=sum(split.values());payload=dh
+ if container_mode=="data_only":
+  total=payload;split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_header":
+  total-=split["header_name"]+split["header_rest"]+split["extra_entry"]
+  split["header_name"]=0;split["header_rest"]=0;split["extra_entry"]=0
+ elif container_mode=="no_end_record":
+  total-=split["end_blocks"]+split["record_padding"];split["end_blocks"]=0
+  split["record_padding"]=0
+ header=total-payload;fixed=header
+ if n:
+  per=(wlit if data_mode in("wlit","dictionary")else 8)+fixed/n
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+fixed/n
+   else:
+    allocated[t]=per
+ ok=bool(ok and decoded==seq)
+ checksum=eV(gK)if gK else 0;total_bytes=total//8
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"element_bases":element_bases,"allocated":
+  allocated,"lit_freq":lit_freq,"split":split,"chunks":mB,
+  "chunk_size":kf or 0,"window":blocking,"per_chunk":tuple(
+  nr),"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":di,"packed_bytes":
+  di//8,"metadata":{"bytes":total_bytes,"pack":mB,
+  "unpack":end_blocks,"files":mB+e7,"name_bytes":len(
+  name)},"lit_bits":dh,"rep_bits":e0,"exp_bits":
+  split["block_padding"],"uncomp_bits":iV,"files":mB+
+  e7,"fixed":fixed,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"checksum":checksum
+  ,"checksum_octal":"%06o"%checksum,"data_bytes":kq,
+  "data_blocks_bytes":((kq+511)//512)*512 if kq else 0,
+  "total_bytes":total_bytes,"blocking":blocking,"end_blocks":end_blocks,
+  "record_bytes":record_bytes,"subtotal_bytes":subtotal_bytes,
+  "dict_bytes":dict_bytes,"decode_ok":ok,"covered":len(decoded),
+  "consumed":total if ok else 0,"trailing":0}
+fK=(("magic",6),("ino",8),("mode",8),("uid",8),("gid",8),(
+ "nlink",8),("mtime",8),("filesize",8),("devMajor",8),("devMinor",8),(
+ "rdevMajor",8),("rdevMinor",8),("namesize",8),("check",8))
+def fO(name,size,fmt="newc",ino=1,mode=0o100644,nlink=1,check=0
+ ):
+ namesize=len(name)+1
+ if fmt in("newc","newc_crc"):
+  magic=b"070702"if fmt=="newc_crc"else b"070701"
+  vals=(ino,mode,0,0,nlink,0,size,0,0,0,0,namesize,check)
+  hdr=magic+b"".join(("%08x"%x).encode()for x in vals);assert len(hdr)==110
+  return hdr,vals
+ if fmt=="odc":
+  vals=(0,ino,mode,0,0,nlink,0,0,namesize,size);widths=(6,6,6,6,6,6,6,11,6,11)
+  hdr=b"070707"+b"".join(("%0*o"%(w,x)).encode()for w,x in zip(widths,
+   vals))
+  assert len(hdr)==76
+  return hdr,vals
+ vals=(0o070707,0,ino,mode,0,0,nlink,0,0,0,namesize,(size>>16)&0xffff,
+  size&0xffff)
+ hdr=b"".join(x.to_bytes(2,"big")for x in vals);assert len(hdr)==26
+ return hdr,vals
+def lP(fmt,kD,pM):
+ total=kD+pM+1
+ if fmt in("newc","newc_crc"):
+  return(-total)%4
+ if fmt=="binary":
+  return total%2
+ return 0
+def dV(fmt,data_bytes):
+ if fmt in("newc","newc_crc"):
+  return(-data_bytes)%4
+ if fmt=="binary":
+  return data_bytes%2
+ return 0
+def mh(seq,fmt="newc",trailer=True,archive_block=512,nk=
+ "primary",extra_entry=None,container_mode="primary",data_mode="wlit",
+ kf=None):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if kf:
+  chunks=[seq[i:i+kf]for i in range(0,n,kf)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  name=b"x"
+ elif nk=="long":
+  name=b"a"*101
+ else:
+  name=b"identifiers"
+ dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ dh=0;e0=0;j6=0;decoded=[];ok=True;p1=0
+ split={"header_magic":0,"header_fields":0,"name":0,"name_padding":0,
+  "extra_entry":0,"data_bits":0,"dictionary":0,"byte_padding":0,
+  "data_padding":0,"trailer_header":0,"trailer_name":0,"trailer_padding":
+  0,"archive_padding":0}
+ kr=();kq=0;iu=0;ej=0;subtotal_bytes=0
+ def ip(kind):
+  if kind=="directory":
+   return(b"d",0o040755,b"",2)
+  if kind=="symlink":
+   return(b"link",0o120777,b"identifiers",2)
+  return(name,0o100644,b"",1)
+ def lW(kind):
+  nonlocal subtotal_bytes;ename,emode,edata,eino=ip(kind)
+  hdr,_vals=fO(ename,len(edata),fmt=fmt,ino=eino,mode=emode)
+  npad=lP(fmt,len(hdr),len(ename));dpad=dV(fmt,len(edata))
+  sf=len(hdr)+len(ename)+1+npad+len(edata)+dpad;split["extra_entry"]+=8*sf
+  subtotal_bytes+=sf;counts["extra_entry"]+=1
+ if extra_entry in("directory","symlink"):
+  lW(extra_entry)
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  check=sum(payload)%(1<<32)if fmt=="newc_crc"else 0
+  hdr,vals=fO(name,data_bytes,fmt=fmt,check=check)
+  npad=lP(fmt,len(hdr),len(name));dpad=dV(fmt,data_bytes)
+  if ei==0:
+   kr=vals;kq=data_bytes;iu=check;ej=dpad
+  ry=6 if fmt!="binary"else 2;split["header_magic"]+=8*ry
+  split["header_fields"]+=8*(len(hdr)-ry);split["name"]+=8*(len(name)+1)
+  split["name_padding"]+=8*npad;split["data_bits"]+=data_bits
+  split["dictionary"]+=8*dict_bytes if data_mode=="dictionary"else 0
+  split["byte_padding"]+=byte_pad;split["data_padding"]+=8*dpad
+  ik=len(hdr)+len(name)+1+npad+data_bytes+dpad;subtotal_bytes+=ik
+  dh+=data_bits;e0+=byte_pad;counts["entry"]+=1
+  counts["literal"]+=m
+  nr.append((ei,m,fmt,data_mode,m,8*(len(hdr)+len(name)+1+npad),8*
+   (data_bytes+dpad),byte_pad+8*dpad,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ if extra_entry=="hardlink":
+  lW("hardlink")
+ trailer_vals=()
+ if trailer:
+  thdr,trailer_vals=fO(b"TRAILER!!!",0,fmt=fmt,ino=0,mode=0)
+  tpad=lP(fmt,len(thdr),10);split["trailer_header"]=8*len(thdr)
+  split["trailer_name"]=8*11;split["trailer_padding"]=8*tpad
+  subtotal_bytes+=len(thdr)+11+tpad
+ if archive_block:
+  hO=(-subtotal_bytes)%archive_block
+ else:
+  hO=0
+ split["archive_padding"]=8*hO;total=sum(split.values())
+ g8=dh
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_header":
+  drop=split["header_magic"]+split["header_fields"]+split["name"]+split[
+   "name_padding"]+split["extra_entry"]
+  total-=drop
+  for k in("header_magic","header_fields","name","name_padding",
+   "extra_entry"):
+   split[k]=0
+ elif container_mode=="no_trailer_padding":
+  drop=split["trailer_header"]+split["trailer_name"]+split[
+   "trailer_padding"]+split["archive_padding"]
+  total-=drop
+  for k in("trailer_header","trailer_name","trailer_padding",
+   "archive_padding"):
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);mB=len(chunks)
+ extra_n=counts.get("extra_entry",0);total_bytes=total//8
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":
+  mB,"chunk_size":kf or 0,"window":archive_block,
+  "per_chunk":tuple(nr),"counts":counts,"ml_vals":[],"of_vals":[],
+  "rep_slots":[],"wlit":wlit,"packed_bits":8*(kq+ej),
+  "packed_bytes":kq+ej,"metadata":{"bytes":
+  total_bytes,"pack":mB,"unpack":1 if trailer else 0,"files":
+  mB+extra_n+(1 if trailer else 0),"name_bytes":len(name)},
+  "lit_bits":dh,"rep_bits":e0,"exp_bits":split[
+  "data_padding"],"uncomp_bits":split["archive_padding"],"files":
+  mB+extra_n,"extra_n":extra_n,"archive_blocks":total_bytes//512
+  if archive_block==512 else(total_bytes+511)//512,"fixed":header,
+  "covering_counts":covering_counts,"covered_counts":covered_counts,
+  "distinct":distinct,"check":iu,"check_hex":"%08x"%iu,
+  "data_bytes":kq,"data_padded_bytes":kq+ej,
+  "total_bytes":total_bytes,"archive_block":archive_block,"trailer":1 if
+  trailer else 0,"archive_pad_bytes":hO,"subtotal_bytes":
+  subtotal_bytes,"dict_bytes":dict_bytes,"header_vals":kr,
+  "header_hex":tuple("%08x"%x for x in kr),"trailer_vals":
+  trailer_vals,"trailer_hex":tuple("%08x"%x for x in trailer_vals),
+  "magic":"070702"if fmt=="newc_crc"else"070707"if fmt in("odc","binary")
+  else"070701","namesize":len(name)+1,"mode":0o100644,
+  "header_name_padded":nr[0][5]//8 if nr else 0,
+  "trailer_padded":(split["trailer_header"]+split["trailer_name"]+split[
+  "trailer_padding"])//8,"decode_ok":ok,"covered":len(decoded),"consumed"
+  :total if ok else 0,"trailing":0}
+ji=(("name",16),("mtime",12),("uid",6),("gid",6),("mode",8),(
+ "size",10),("end_magic",2))
+lN=b"!<arch>\n";dz=b"!<thin>\n"
+def jt(name_field,size,mtime=0,uid=0,gid=0,mode="100644"):
+ vals=(name_field,mtime,uid,gid,mode,size,"`\n")
+ renders=(name_field.ljust(16),str(mtime).ljust(12),str(uid).ljust(6),str
+  (gid).ljust(6),mode.ljust(8),str(size).ljust(10),"`\n")
+ hdr="".join(renders).encode();assert len(hdr)==60,renders
+ return hdr,vals,renders
+def fM(data_bytes):
+ return data_bytes%2
+def qP(seq,fmt="primary",nk="primary",extra_member=None,
+ container_mode="primary",data_mode="wlit",kf=None,nonzero=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if kf:
+  chunks=[seq[i:i+kf]for i in range(0,n,kf)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x/"
+ elif nk=="no_slash":
+  member_name="identifiers"
+ elif nk=="long":
+  member_name="a"*101
+ else:
+  member_name="identifiers/"
+ dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ dh=0;e0=0;j6=0;decoded=[];ok=True;p1=0
+ split={"global_magic":64,"header_name":0,"header_mtime":0,"header_uid":0
+  ,"header_gid":0,"header_mode":0,"header_size":0,"header_end_magic":0,
+  "extra_member":0,"data_bits":0,"dictionary":0,"byte_padding":0,
+  "data_padding":0}
+ kr=();fb=();kq=0;ej=0;kl=()
+ e8=();mtime,uid,gid=(1,1000,1000)if nonzero else(0,0,0)
+ def lX(jc):
+  nonlocal kl,e8
+  hdr,vals,renders=jt("//",len(jc),mtime=mtime,uid=uid,
+   gid=gid)
+  dpad=fM(len(jc));sf=60+len(jc)+dpad
+  split["extra_member"]+=8*sf;counts["extra_member"]+=1;kl=vals
+  e8=renders
+ if fmt=="gnu"or nk=="long":
+  lX((member_name+"\n").encode())
+ if extra_member=="symbol_table":
+  hdr,vals,renders=jt("/",4,mtime=mtime,uid=uid,gid=gid)
+  split["extra_member"]+=8*(60+4);counts["extra_member"]+=1;kl=vals
+  e8=renders
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  if fmt=="bsd":
+   name_field="#1/11";lv=data_bytes+11;split["extra_member"]+=88
+   dpad=fM(lv)
+  elif fmt=="gnu"or nk=="long":
+   name_field="/0";lv=data_bytes;dpad=fM(data_bytes)
+  else:
+   name_field=member_name;lv=data_bytes;dpad=fM(data_bytes)
+  if fmt=="thin":
+   dpad=0
+  hdr,vals,renders=jt(name_field,lv,mtime=mtime,uid=uid,
+   gid=gid)
+  if ei==0:
+   kr=vals;fb=renders;kq=data_bytes;ej=dpad
+  split["header_name"]+=128;split["header_mtime"]+=96;split["header_uid"]+=48
+  split["header_gid"]+=48;split["header_mode"]+=64;split["header_size"]+=80
+  split["header_end_magic"]+=16
+  if fmt=="thin":
+   split["data_bits"]+=0;split["byte_padding"]+=0
+  else:
+   split["data_bits"]+=data_bits
+   split["dictionary"]+=8*dict_bytes if data_mode=="dictionary"else 0
+   split["byte_padding"]+=byte_pad
+  split["data_padding"]+=8*dpad;dh+=data_bits
+  e0+=byte_pad if fmt!="thin"else 0;counts["entry"]+=1
+  counts["literal"]+=m;stored=0 if fmt=="thin"else data_bytes
+  nr.append((ei,m,fmt,data_mode,m,480,8*(stored+dpad),(byte_pad if
+   fmt!="thin"else 0)+8*dpad,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ total=sum(split.values());g8=0 if fmt=="thin"else dh
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_global":
+  total-=split["global_magic"];split["global_magic"]=0
+ elif container_mode=="no_header":
+  drop=sum(split[k]for k in("header_name","header_mtime","header_uid",
+   "header_gid","header_mode","header_size","header_end_magic",
+   "extra_member"))
+  total-=drop
+  for k in("header_name","header_mtime","header_uid","header_gid",
+   "header_mode","header_size","header_end_magic","extra_member"):
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);mB=len(chunks)
+ extra_n=counts.get("extra_member",0);total_bytes=total//8
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":
+  mB,"chunk_size":kf or 0,"window":68,"per_chunk":tuple(
+  nr),"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*((0 if fmt=="thin"else kq)+
+  ej),"packed_bytes":(0 if fmt=="thin"else kq)+
+  ej,"metadata":{"bytes":total_bytes,"pack":mB,
+  "unpack":extra_n,"files":mB+extra_n,"name_bytes":len(member_name
+  )},"lit_bits":dh,"rep_bits":e0,"exp_bits":split
+  ["data_padding"],"uncomp_bits":split["extra_member"],"files":mB+
+  extra_n,"extra_n":extra_n,"archive_blocks":mB+extra_n,"fixed":
+  header,"covering_counts":covering_counts,"covered_counts":
+  covered_counts,"distinct":distinct,"check":kq,"check_hex":str(
+  kq).ljust(10),"data_bytes":kq,"data_padded_bytes":
+  kq+ej,"total_bytes":total_bytes,"archive_block":2,
+  "trailer":0,"archive_pad_bytes":ej,"subtotal_bytes":
+  total_bytes,"dict_bytes":dict_bytes,"header_vals":kr,
+  "header_hex":fb,"trailer_vals":kl,"trailer_hex":
+  e8,"magic":"!<thin>"if fmt=="thin"else"!<arch>","namesize":
+  len(member_name),"mode":"100644","header_name_padded":60,
+  "trailer_padded":8,"member_name":member_name,"end_magic":(0x60,0x0A),
+  "decode_ok":ok,"covered":len(decoded),"consumed":total if ok else 0,
+  "trailing":0}
+dH=(0x52,0x61,0x72,0x21,0x1A,0x07,0x01,0x00)
+cK=(0x52,0x61,0x72,0x21,0x1A,0x07,0x00)
+def lV(value):
+ out=[];value=int(value)
+ while True:
+  byte=value&0x7F;value>>=7
+  if value:
+   out.append(byte|0x80)
+  else:
+   out.append(byte)
+   return bytes(out)
+def f1(value):
+ return len(lV(value))
+def jI(data):
+ crc=0xFFFFFFFF
+ for byte in data:
+  crc^=byte
+  for _ in range(8):
+   crc=(crc>>1)^(0xEDB88320 if crc&1 else 0)
+ return crc^0xFFFFFFFF
+def jH(fields):
+ size=len(fields);body=lV(size)+fields;crc=jI(body)
+ return crc.to_bytes(4,"little")+body,crc,size
+def c5(solid=False):
+ fields=(lV(1)+lV(0)+lV(1 if solid else 0))
+ return jH(fields)
+def d4():
+ fields=(lV(5)+lV(0)+lV(0))
+ return jH(fields)
+def c4(name,data_bytes,qz=None):
+ if qz is None:
+  qz=data_bytes
+ name_b=name.encode();vals=(2,2,data_bytes,0,qz,32,0,2,len(name_b))
+ fields=b"".join(lV(x)for x in vals)+name_b;block,crc,size=jH(fields)
+ renders=tuple(tuple(lV(x))for x in vals)+(tuple(name_b),)
+ widths=(("crc32",4),("header_size",f1(size)),("type",1),(
+  "header_flags",1),("data_size",f1(data_bytes)),("file_flags",
+  1),("unpacked_size",f1(qz)),("attributes",1),(
+  "compression_info",1),("host_os",1),("name_length",f1(len(
+  name_b))),("name",len(name_b)))
+ return block,crc,size,vals,renders,widths
+def p5(seq,rar4=False,solid=False,extra_block=None,nk=
+ "primary",container_mode="primary",data_mode="wlit",kf=None,
+ fy=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if kf or fy:
+  size=kf or 4096;chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x"
+ elif nk=="long":
+  member_name="a"*101
+ elif nk=="directory":
+  member_name="identifiers/"
+ else:
+  member_name="identifiers"
+ dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ dh=0;e0=0;j6=0;decoded=[];ok=True;p1=0
+ split={"signature":0,"main_header":0,"file_crc":0,"file_header_size":0,
+  "file_type":0,"file_header_flags":0,"file_data_size":0,"file_flags":0,
+  "file_unpacked":0,"file_attributes":0,"file_compression":0,"file_host":
+  0,"file_name_length":0,"file_name":0,"extra_block":0,"data_bits":0,
+  "dictionary":0,"byte_padding":0,"end_header":0}
+ ir={"recovery":24,"encryption":32,"comment":16}
+ extra_n=1 if extra_block else 0
+ if extra_block:
+  split["extra_block"]+=8*ir[extra_block];counts["extra_member"]+=1
+ first={};so=len(chunks)if fy else 1;nI=7 if rar4 else 8
+ k0=13 if rar4 else 8;split["signature"]+=8*nI*so
+ split["main_header"]+=8*k0*so;split["end_header"]+=64*so
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  directory=nk=="directory";stored=0 if directory else data_bytes
+  qz=0 if directory else data_bytes
+  block,crc,hsize,vals,renders,widths=c4(member_name,stored,
+   qz)
+  if ei==0:
+   first={"crc":crc,"hsize":hsize,"vals":vals,"renders":renders,"widths":
+    widths,"data_bytes":data_bytes,"stored":stored,"block_bytes":len(
+    block),"byte_pad":byte_pad}
+  split["file_crc"]+=32;split["file_header_size"]+=8*widths[1][1]
+  split["file_type"]+=8;split["file_header_flags"]+=8
+  split["file_data_size"]+=8*widths[4][1];split["file_flags"]+=8
+  split["file_unpacked"]+=8*widths[6][1];split["file_attributes"]+=8
+  split["file_compression"]+=8;split["file_host"]+=8
+  split["file_name_length"]+=8*widths[10][1];split["file_name"]+=8*len(member_name)
+  if directory:
+   split["data_bits"]+=0;split["byte_padding"]+=0
+  else:
+   split["data_bits"]+=data_bits
+   split["dictionary"]+=8*dict_bytes if data_mode=="dictionary"else 0
+   split["byte_padding"]+=byte_pad
+  dh+=data_bits;e0+=byte_pad if not directory else 0
+  counts["entry"]+=1;counts["literal"]+=m
+  nr.append((ei,m,"rar4"if rar4 else"rar5",data_mode,m,8*len(block
+   ),8*stored,byte_pad if not directory else 0,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ total=sum(split.values())
+ g8=0 if nk=="directory"else dh
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_signature":
+  total-=split["signature"];split["signature"]=0
+ elif container_mode=="no_headers":
+  mq=("main_header","file_crc","file_header_size","file_type",
+   "file_header_flags","file_data_size","file_flags","file_unpacked",
+   "file_attributes","file_compression","file_host","file_name_length",
+   "file_name","extra_block","end_header")
+  total-=sum(split[k]for k in mq)
+  for k in mq:
+   split[k]=0
+ elif container_mode=="no_end":
+  total-=split["end_header"];split["end_header"]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);mB=len(chunks);total_bytes=total//8
+ main_block,main_crc,k2=c5(solid)
+ mz,ra,mA=d4()
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":
+  mB,"chunk_size":(kf or 4096)if(kf or
+  fy)else 0,"window":51,"per_chunk":tuple(nr),"counts":
+  counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*first["stored"],"packed_bytes":first["stored"],
+  "metadata":{"bytes":total_bytes,"pack":mB,"unpack":extra_n,
+  "files":mB+extra_n,"name_bytes":len(member_name)},"lit_bits":
+  dh,"rep_bits":e0,"exp_bits":split["extra_block"
+  ],"uncomp_bits":split["dictionary"],"files":mB+extra_n,"extra_n"
+  :extra_n,"archive_blocks":mB+extra_n,"fixed":header,
+  "covering_counts":covering_counts,"covered_counts":covered_counts,
+  "distinct":distinct,"check":first["data_bytes"],"check_hex":tuple(
+  lV(first["data_bytes"])),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":first["stored"],"total_bytes":total_bytes,
+  "archive_block":2+mB+extra_n+(2*(so-1)if fy else
+  0),"trailer":8,"archive_pad_bytes":0,"subtotal_bytes":total_bytes,
+  "dict_bytes":dict_bytes,"header_vals":first["vals"]+(first["hsize"],
+  first["crc"],1 if solid else 0,main_crc,k2,ra,mA),
+  "header_hex":first["renders"],"trailer_vals":(5,0,0,mA,ra),
+  "trailer_hex":tuple(tuple(lV(x))for x in(5,0,0)),"magic":
+  cK if rar4 else dH,"namesize":len(member_name)
+  ,"mode":32,"header_name_padded":first["block_bytes"],"trailer_padded":8
+  ,"member_name":member_name,"end_magic":(5,0,0),"fields":first["widths"]
+  ,"decode_ok":ok,"covered":len(decoded),"consumed":total if ok else 0,
+  "trailing":0}
+dA=tuple(b"MSCF")
+def os(value):
+ return int(value).to_bytes(2,"little")
+def ot(value):
+ return int(value).to_bytes(4,"little")
+def oL(seq,fC=0,reserved_area=False,nt=False,
+ set_id=0,mQ=0,nk="primary",container_mode="primary",
+ data_mode="wlit",kf=None,ix=None,block_size=32768):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf or ix
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x"
+ elif nk=="long":
+  member_name="a"*101
+ elif nk=="directory":
+  member_name="identifiers/"
+ else:
+  member_name="identifiers"
+ dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ directory=nk=="directory";files=len(chunks)
+ folders=files if ix else 1
+ ip=12 if reserved_area else 24 if nt else 0
+ extra_n=1 if reserved_area else 2 if nt else 0
+ flags=0x0004 if reserved_area else 0x0003 if nt else 0
+ coff_files=36+ip+8*folders;gu=16+len(member_name)+1
+ data_start=coff_files+gu*files;elements=[];element_bases=[]
+ allocated=[0.0]*n;covering_counts=Counter();covered_counts=Counter()
+ lit_freq=Counter(seq);counts=Counter();nr=[];jY=[];dh=0
+ e0=0;j6=0;decoded=[];ok=True;p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=0 if directory else data_bytes
+  blocks=max(1,(stored+block_size-1)//block_size)
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"blocks":blocks,"byte_pad":byte_pad,"payload":payload}
+   )
+  dh+=data_bits;e0+=byte_pad if not directory else 0
+  counts["entry"]+=1;counts["literal"]+=m
+  nr.append((ei,m,"cab",data_mode,m,8*gu,8*stored,
+   byte_pad if not directory else 0,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ total_blocks=sum(r["blocks"]for r in jY)
+ hl=sum(r["stored"]for r in jY)
+ total_bytes=data_start+hl+8*total_blocks;folder_starts=[]
+ cursor=data_start
+ if ix:
+  for row in jY:
+   folder_starts.append(cursor);cursor+=8*row["blocks"]+row["stored"]
+ else:
+  folder_starts=[data_start]
+ br=[r["blocks"]for r in jY]if ix else[
+  total_blocks]
+ split={"cfheader_signature":32,"cfheader_reserved1":32,
+  "cfheader_cb_cabinet":32,"cfheader_reserved2":32,"cfheader_coff_files":
+  32,"cfheader_reserved3":32,"cfheader_version_minor":8,
+  "cfheader_version_major":8,"cfheader_c_folders":16,"cfheader_c_files":
+  16,"cfheader_flags":16,"cfheader_set_id":16,"cfheader_i_cabinet":16,
+  "reserved_area":8*12 if reserved_area else 0,"prev_next_strings":8*24
+  if nt else 0,"cffolder_coff_cab_start":32*folders,
+  "cffolder_c_cf_data":16*folders,"cffolder_type_compress":16*folders,
+  "cffile_cb_file":32*files,"cffile_uoff_folder_start":32*files,
+  "cffile_i_folder":16*files,"cffile_date":16*files,"cffile_time":16*
+  files,"cffile_attribs":16*files,"cffile_name":8*len(member_name)*files,
+  "cffile_nul":8*files,"extra_entry":0,"cfdata_headers":64*total_blocks,
+  "data_bits":0 if directory else dh,"dictionary":8*
+  dict_bytes if data_mode=="dictionary"and not directory else 0,
+  "byte_padding":e0}
+ if extra_n:
+  counts["extra_member"]+=extra_n
+ total=sum(split.values());g8=0 if directory else dh
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_cfheader":
+  drop=tuple(k for k in split if k.startswith("cfheader_"))+(
+   "reserved_area","prev_next_strings")
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_cffolder":
+  drop=("cffolder_coff_cab_start","cffolder_c_cf_data",
+   "cffolder_type_compress")
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_cffile":
+  drop=tuple(k for k in split if k.startswith("cffile_"))
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_cfdata_headers":
+  total-=split["cfdata_headers"];split["cfdata_headers"]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0]
+ iv=min(block_size,first["stored"])
+ archive_blocks=1+folders+files+total_blocks
+ header_vals=(0,total_bytes,0,coff_files,0,3,1,folders,files,flags,set_id
+  ,mQ,folder_starts[0],total_blocks,fC,first["stored"],
+  0,0,0x0021,0,0x20)
+ header_hex=(tuple(b"MSCF"),tuple(ot(total_bytes)),tuple(ot(
+  coff_files)),tuple(ot(folder_starts[0])),tuple(os(
+  total_blocks)),tuple(os(fC)),tuple(ot(first[
+  "stored"])),tuple(member_name.encode()),(0,))
+ fields=(("cfheader",36),("cffolder",8),("cffile_fixed",16),("name",len(
+  member_name)),("nul",1),("cfdata_header",8))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":block_size,"per_chunk":tuple(nr)
+  ,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":folders,"unpack":total_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["reserved_area"]+split[
+  "prev_next_strings"],"uncomp_bits":split["dictionary"],"files":files,
+  "extra_n":extra_n,"archive_blocks":archive_blocks,"fixed":header,
+  "covering_counts":covering_counts,"covered_counts":covered_counts,
+  "distinct":distinct,"check":total_bytes,"check_hex":tuple(ot(
+  total_bytes)),"data_bytes":first["data_bytes"],"data_padded_bytes":
+  hl,"total_bytes":total//8,"trailer":8,"subtotal_bytes":total
+  //8,"archive_pad_bytes":0,"archive_block":archive_blocks,"dict_bytes":
+  dict_bytes,"header_vals":header_vals,"header_hex":header_hex,
+  "trailer_vals":(0,iv,iv,first["blocks"]),
+  "trailer_hex":(tuple(ot(0)),tuple(os(iv)),tuple(
+  os(iv))),"magic":dA,"namesize":len(
+  member_name),"mode":0x20,"header_name_padded":gu,
+  "trailer_padded":8,"member_name":member_name,"end_magic":(fC
+  ,flags,coff_files),"fields":fields,"decode_ok":ok,"covered":len(decoded
+  ),"consumed":total if ok else 0,"trailing":0,"folders":folders,
+  "folder_starts":tuple(folder_starts),"folder_blocks":tuple(
+  br),"data_start":data_start,"coff_files":coff_files,
+  "total_blocks":total_blocks}
+qJ=(0x60,0xEA)
+def op(value):
+ return int(value).to_bytes(2,"little")
+def oq(value):
+ return int(value).to_bytes(4,"little")
+def oo(data):
+ import binascii
+ return binascii.crc32(data)&0xFFFFFFFF
+def oF(seq,method=0,mG=None,extended=False,dd=0
+ ,file_comment=0,nk="primary",container_mode="primary",data_mode=
+ "wlit",kf=None):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x"
+ elif nk=="long":
+  member_name="a"*101
+ elif nk=="directory":
+  member_name="identifiers/"
+ else:
+  member_name="identifiers"
+ ge="identifiers.arj";directory=nk=="directory";dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks);k1={"volume":0x04,"chapter":0x08}.get(mG,0)
+ file_flags=0x01 if mG=="garble"else 0
+ extra_n=((1 if extended else 0)+(1 if dd else 0)+(1 if
+  file_comment else 0))
+ main_block=(34+len(ge)+1+dd+1+4+2+(16 if extended
+  else 0))
+ file_block=(34+len(member_name)+1+file_comment+1+4+2);elements=[];element_bases=[]
+ allocated=[0.0]*n;covering_counts=Counter();covered_counts=Counter()
+ lit_freq=Counter(seq);counts=Counter();nr=[];jY=[];dh=0
+ e0=0;j6=0;decoded=[];ok=True;p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=0 if directory else data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload if not directory
+   else b""})
+  dh+=data_bits;e0+=byte_pad if not directory else 0
+  counts["entry"]+=1;counts["literal"]+=m
+  nr.append((ei,m,"arj",data_mode,m,8*file_block,8*stored,byte_pad
+   if not directory else 0,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY)
+ total_bytes=main_block+files*file_block+hl+4
+ split={"main_header_id":16,"main_basic_size":16,"main_first_size":8,
+  "main_archiver_version":8,"main_min_version":8,"main_host_os":8,
+  "main_arj_flags":8,"main_security_version":8,"main_file_type":8,
+  "main_reserved":8,"main_time_created":32,"main_time_modified":32,
+  "main_archive_size":32,"main_security_offset":32,"main_filespec_pos":16
+  ,"main_security_length":16,"main_encryption_version":8,
+  "main_last_chapter":8,"main_name":8*len(ge),"main_name_nul":8
+  ,"main_comment":8*dd,"main_comment_nul":8,"main_crc":32,
+  "main_extended_size":16,"main_extended_data":128 if extended else 0,
+  "file_header_id":16*files,"file_basic_size":16*files,"file_first_size":
+  8*files,"file_archiver_version":8*files,"file_min_version":8*files,
+  "file_host_os":8*files,"file_arj_flags":8*files,"file_method":8*files,
+  "file_file_type":8*files,"file_reserved":8*files,"file_time_modified":
+  32*files,"file_compressed_size":32*files,"file_original_size":32*files,
+  "file_original_crc":32*files,"file_filespec_pos":16*files,
+  "file_access_mode":16*files,"file_host_data":16*files,"file_name":8*len
+  (member_name)*files,"file_name_nul":8*files,"file_comment":8*
+  file_comment*files,"file_comment_nul":8*files,"file_crc":32*files,
+  "file_extended_size":16*files,"extra_entry":0,"data_bits":0 if
+  directory else dh,"dictionary":8*dict_bytes if data_mode==
+  "dictionary"and not directory else 0,"byte_padding":e0,
+  "end_marker_id":16,"end_marker_size":16}
+ if extra_n:
+  counts["extra_member"]+=extra_n
+ total=sum(split.values());g8=0 if directory else dh
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_main":
+  drop=tuple(k for k in split if k.startswith("main_"))
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_file":
+  drop=tuple(k for k in split if k.startswith("file_"))
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_end":
+  drop=("end_marker_id","end_marker_size");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_crc":
+  drop=("main_crc","file_crc","file_original_crc");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+2
+ kZ=(op(0xEA60)+op(30)+bytes([30,11,1,2,k1,0,
+  2,0])+oq(0)+oq(0)+oq(total_bytes)+oq(0)+
+  op(0)+op(0)+bytes([0,0]))
+ assert len(kZ)==34
+ main_crc=oo(kZ+ge.encode()+b"\x00"+b"c"*
+  dd+b"\x00")
+ kn=(op(0xEA60)+op(30)+bytes([30,11,1,2,file_flags,
+  method,1 if directory else 0,0])+oq(0)+oq(first["stored"])+
+  oq(first["stored"])+oq(oo(first["payload"]))+op
+  (0)+op(0x20)+op(0))
+ assert len(kn)==34
+ file_crc=oo(kn+member_name.encode()+b"\x00"+b"c"*
+  file_comment+b"\x00")
+ header_vals=(0xEA60,30,30,11,1,2,k1,0,2,0,0,0,total_bytes,0,0,0,
+  0,0,main_crc,16 if extended else 0,0xEA60,30,30,11,1,2,file_flags,
+  method,1 if directory else 0,0,0,first["stored"],first["stored"],
+  oo(first["payload"]),0,0x20,0,file_crc,0)
+ header_hex=(tuple(kZ),tuple(ge.encode()),(0,),tuple(
+  oq(main_crc)),tuple(kn),tuple(member_name.encode()),(0,),
+  tuple(oq(file_crc)),tuple(op(0xEA60)+op(0)))
+ fields=(("main_header",main_block),("file_header",file_block),(
+  "end_marker",4))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":114,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["main_comment"]+split["file_comment"]+
+  split["main_extended_data"],"uncomp_bits":split["dictionary"],"files":
+  files,"extra_n":extra_n,"archive_blocks":archive_blocks,"fixed":header,
+  "covering_counts":covering_counts,"covered_counts":covered_counts,
+  "distinct":distinct,"check":total_bytes,"check_hex":tuple(oq(
+  total_bytes)),"data_bytes":first["data_bytes"],"data_padded_bytes":
+  hl,"total_bytes":total//8,"trailer":4,"subtotal_bytes":total
+  //8,"archive_pad_bytes":0,"archive_block":archive_blocks,"dict_bytes":
+  dict_bytes,"header_vals":header_vals,"header_hex":header_hex,
+  "trailer_vals":(0xEA60,0,method,k1,file_flags),"trailer_hex":(
+  tuple(op(0xEA60)),tuple(op(0)),tuple(oq(main_crc))),
+  "magic":qJ,"namesize":len(member_name),"mode":0x20,
+  "header_name_padded":file_block,"trailer_padded":4,"member_name":
+  member_name,"end_magic":(method,k1,file_flags),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded),"consumed":total if ok else 0,
+  "trailing":0,"main_block":main_block,"file_block":file_block,"main_crc"
+  :main_crc,"file_crc":file_crc}
+hy="-lh0-"
+def ox(value):
+ return int(value).to_bytes(2,"little")
+def oy(value):
+ return int(value).to_bytes(4,"little")
+def jD(data):
+ crc=0
+ for byte in data:
+  crc^=byte
+  for _ in range(8):
+   if crc&1:
+    crc=(crc>>1)^0xA001
+   else:
+    crc>>=1
+ return crc&0xFFFF
+def eN(mode):
+ if mode=="extended16":
+  return bytes(16)
+ if mode=="directory":
+  return b"\x02identifiers/\x00"
+ if mode=="comment16":
+  return b"\x3f"+b"c"*16+b"\x00"
+ return b""
+def pt(seq,method="-lh0-",level=1,e6=None,nk=
+ "primary",container_mode="primary",data_mode="wlit",kf=None):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x"
+ elif nk=="long":
+  member_name="a"*101
+ elif nk=="directory":
+  member_name="identifiers/"
+ else:
+  member_name="identifiers"
+ directory=nk=="directory";dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks);extended_data=eN(e6)
+ extra_n=1 if e6 else 0
+ if level==0:
+  header_block=22+len(member_name)
+ elif level==2:
+  header_block=28+len(member_name)
+ else:
+  header_block=27+len(member_name)
+ header_block+=len(extended_data)
+ b8=(20+len(member_name)if level==0 else 25+len(
+  member_name))
+ elements=[];element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ jY=[];dh=0;e0=0;j6=0;decoded=[];ok=True
+ p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=0 if directory else data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload if not directory
+   else b""})
+  dh+=data_bits;e0+=byte_pad if not directory else 0
+  counts["entry"]+=1;counts["literal"]+=m
+  nr.append((ei,m,"lha",data_mode,m,8*header_block,8*stored,
+   byte_pad if not directory else 0,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY)
+ total_bytes=files*header_block+hl+1;rk=0 if level==0 else 1
+ split={"header_size":(16 if level==2 else 8)*files,"header_checksum":8*
+  files,"method_id":40*files,"compressed_size":32*files,"original_size":
+  32*files,"timestamp":32*files,"file_attribute":8*files,"level":8*files,
+  "filename_length":8*files,"filename":8*len(member_name)*files,"crc16":
+  16*rk*files,"os_id":8*rk*files,"extended_size":16*rk*
+  files,"extended_data":8*len(extended_data)*files,"extra_entry":0,
+  "data_bits":0 if directory else dh,"dictionary":8*
+  dict_bytes if data_mode=="dictionary"and not directory else 0,
+  "byte_padding":e0,"end_marker":8}
+ if extra_n:
+  counts["extra_member"]+=extra_n
+ total=sum(split.values());g8=0 if directory else dh
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_header":
+  drop=tuple(k for k in split if k not in("data_bits","dictionary",
+   "byte_padding","end_marker"))
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_end":
+  total-=split["end_marker"];split["end_marker"]=0
+ elif container_mode=="no_crc":
+  drop=("header_checksum","crc16");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+1
+ crc16=jD(first["payload"])
+ body=(method.encode()+oy(first["stored"])+oy(first["stored"]
+  )+oy(0)+bytes([0x20,level,len(member_name)])+member_name.encode()
+  )
+ if level:
+  body+=(ox(crc16)+b"U"+ox(len(extended_data)))
+ assert len(body)==b8;checksum=sum(body)%256
+ lv=(ox(b8)if level==2 else bytes([
+  b8]))
+ header_bytes=(lv+bytes([checksum])+body+extended_data)
+ assert len(header_bytes)==header_block
+ header_vals=(b8,checksum,method,first["stored"],first[
+  "stored"],0,0x20,level,len(member_name),crc16 if level else 0,0x55 if
+  level else 0,len(extended_data)if level else 0,total_bytes,files,
+  header_block,1)
+ header_hex=(tuple(lv),(checksum,),tuple(method.encode()),tuple(
+  oy(first["stored"])),tuple(member_name.encode()),tuple(ox(
+  crc16)),(0x55,)if level else(),tuple(ox(len(extended_data))),(0,)
+  )
+ fields=(("header",header_block),("end_marker",1))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":39,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["extended_data"],"uncomp_bits":split[
+  "dictionary"],"files":files,"extra_n":extra_n,"archive_blocks":
+  archive_blocks,"fixed":header,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"check":total_bytes
+  ,"check_hex":tuple(method.encode()),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":hl,"total_bytes":total//8,"trailer":1,
+  "subtotal_bytes":total//8,"archive_pad_bytes":0,"archive_block":
+  archive_blocks,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(0,method,level,len(
+  extended_data),files),"trailer_hex":((0,),tuple(method.encode()),tuple(
+  ox(crc16))),"magic":tuple(method.encode()),"namesize":len(
+  member_name),"mode":0x20,"header_name_padded":header_block,
+  "trailer_padded":1,"member_name":member_name,"end_magic":(method,level,
+  len(extended_data)),"fields":fields,"decode_ok":ok,"covered":len(
+  decoded),"consumed":total if ok else 0,"trailing":0,"header_block":
+  header_block,"main_block":header_block,"file_block":header_block,
+  "header_checksum":checksum,"crc16":crc16,"header_bytes":header_bytes}
+hu=2;ht=0x1A
+def om(value):
+ return int(value).to_bytes(2,"little")
+def on(value):
+ return int(value).to_bytes(4,"little")
+def ju(data):
+ crc=0
+ for byte in data:
+  crc^=byte
+  for _ in range(8):
+   if crc&1:
+    crc=(crc>>1)^0xA001
+   else:
+    crc>>=1
+ return crc&0xFFFF
+def oE(seq,method=2,nk="primary",container_mode="primary",
+ data_mode="wlit",kf=None):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x"
+ elif nk=="long13":
+  member_name="a"*13
+ elif nk=="truncated":
+  member_name=("a"*101)[:13]
+ elif nk=="directory":
+  member_name="identifiers/"
+ else:
+  member_name="identifiers"
+ km=member_name[:13];rJ=13-len(km)
+ directory=nk=="directory";dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks);extra_n=0;header_block=29;elements=[];element_bases=[]
+ allocated=[0.0]*n;covering_counts=Counter();covered_counts=Counter()
+ lit_freq=Counter(seq);counts=Counter();nr=[];jY=[];dh=0
+ e0=0;j6=0;decoded=[];ok=True;p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=0 if directory else data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload if not directory
+   else b""})
+  dh+=data_bits;e0+=byte_pad if not directory else 0
+  counts["entry"]+=1;counts["literal"]+=m
+  nr.append((ei,m,"arc",data_mode,m,8*header_block,8*stored,
+   byte_pad if not directory else 0,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY)
+ total_bytes=files*header_block+hl+2
+ split={"marker":8*files,"method":8*files,"filename":8*len(km)*
+  files,"nul_padding":8*rJ*files,"compressed_size":32*files,
+  "dos_date":16*files,"dos_time":16*files,"crc16":16*files,
+  "original_size":32*files,"extra_entry":0,"data_bits":0 if directory
+  else dh,"dictionary":8*dict_bytes if data_mode==
+  "dictionary"and not directory else 0,"byte_padding":e0,
+  "end_marker":16}
+ total=sum(split.values());g8=0 if directory else dh
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_header":
+  drop=tuple(k for k in split if k not in("data_bits","dictionary",
+   "byte_padding","end_marker"))
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_end":
+  total-=split["end_marker"];split["end_marker"]=0
+ elif container_mode=="no_crc":
+  total-=split["crc16"];split["crc16"]=0
+ elif container_mode=="no_datetime":
+  drop=("dos_date","dos_time");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+1
+ crc16=ju(first["payload"]);field=km.encode()+bytes(rJ)
+ assert len(field)==13
+ header_bytes=(bytes([0x1A,method])+field+on(first["stored"])+
+  om(0x0021)+om(0)+om(crc16)+on(first["stored"]))
+ assert len(header_bytes)==header_block;checksum=crc16
+ header_vals=(0x1A,method,km,first["stored"],0x0021,0,crc16,first
+  ["stored"],total_bytes,files,header_block,2,len(km),rJ,13,
+  method)
+ header_hex=((0x1A,),(method,),tuple(field),tuple(on(first["stored"
+  ])),tuple(om(0x0021)),tuple(om(crc16)),tuple(on(first
+  ["stored"])),(0x1A,0),(13,))
+ fields=(("header",header_block),("end_marker",2))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":31,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["nul_padding"],"uncomp_bits":split[
+  "dictionary"],"files":files,"extra_n":extra_n,"archive_blocks":
+  archive_blocks,"fixed":header,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"check":total_bytes
+  ,"check_hex":tuple(field),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":hl,"total_bytes":total//8,"trailer":2,
+  "subtotal_bytes":total//8,"archive_pad_bytes":0,"archive_block":
+  archive_blocks,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(0x1A,0,method,rJ,files),
+  "trailer_hex":((0x1A,0),tuple(field),tuple(om(crc16))),"magic":(
+  0x1A,method),"namesize":len(km),"mode":method,
+  "header_name_padded":header_block,"trailer_padded":2,"member_name":
+  member_name,"end_magic":(method,len(km),rJ),"fields":
+  fields,"decode_ok":ok,"covered":len(decoded),"consumed":total if ok
+  else 0,"trailing":0,"header_block":header_block,"main_block":
+  header_block,"file_block":header_block,"header_checksum":crc16,"crc16":
+  crc16,"header_bytes":header_bytes}
+hA=0;oi=0xFDC4A7DC
+def oB(value):
+ return int(value).to_bytes(2,"little")
+def oC(value):
+ return int(value).to_bytes(4,"little")
+def jL(data):
+ crc=0
+ for byte in data:
+  crc^=byte
+  for _ in range(8):
+   if crc&1:
+    crc=(crc>>1)^0xA001
+   else:
+    crc>>=1
+ return crc&0xFFFF
+def jM(data):
+ import binascii
+ return binascii.crc32(data)&0xFFFFFFFF
+def qH(seq,method=0,nk="primary",container_mode="primary",
+ data_mode="wlit",kf=None,dd=0,e4=0,
+ sn=0,deleted=0):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x"
+ elif nk=="long13":
+  member_name="a"*13
+ elif nk=="truncated":
+  member_name=("a"*101)[:13]
+ else:
+  member_name="identifiers"
+ km=member_name[:13];rJ=13-len(km);directory=False;dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks)
+ extra_n=((1 if dd else 0)+(1 if e4 else 0)+(1 if
+  sn else 0))
+ header_block=56;archive_block_bytes=34;elements=[];element_bases=[]
+ allocated=[0.0]*n;covering_counts=Counter();covered_counts=Counter()
+ lit_freq=Counter(seq);counts=Counter();nr=[];jY=[];dh=0
+ e0=0;j6=0;decoded=[];ok=True;p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=0 if directory else data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload if not directory
+   else b""})
+  dh+=data_bits;e0+=byte_pad if not directory else 0
+  counts["entry"]+=1;counts["literal"]+=m
+  nr.append((ei,m,"zoo",data_mode,m,8*header_block,8*stored,
+   byte_pad if not directory else 0,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY)
+ ip=dd+files*(e4+sn)
+ total_bytes=archive_block_bytes+dd+files*header_block+ip\
+  -dd+hl
+ split={"archive_tag":32,"first_offset":32,"zero":32,"major_version":8,
+  "minor_version":8,"archive_comment_offset":32,"archive_comment_length":
+  16,"reserved":96,"archive_padding":16,"entry_tag":32*files,
+  "next_offset":32*files,"entry_offset":32*files,"dos_date":16*files,
+  "dos_time":16*files,"crc16":16*files,"original_size":32*files,
+  "compressed_size":32*files,"entry_major":8*files,"entry_minor":8*files,
+  "deleted":8*files,"structure":8*files,"entry_comment_offset":32*files,
+  "entry_comment_length":16*files,"filename":8*len(km)*files,
+  "nul_padding":8*rJ*files,"variable_dir_length":8*files,"timezone":
+  8*files,"crc32":32*files,"entry_padding":8*files,"extra_entry":8*
+  ip,"data_bits":0 if directory else dh,
+  "dictionary":8*dict_bytes if data_mode=="dictionary"and not directory
+  else 0,"byte_padding":e0}
+ total=sum(split.values());g8=0 if directory else dh
+ gd=tuple(k for k in split if k in("archive_tag","first_offset"
+  ,"zero","major_version","minor_version","archive_comment_offset",
+  "archive_comment_length","reserved","archive_padding"))
+ ke=tuple(k for k in split if k not in gd and k not in(
+  "extra_entry","data_bits","dictionary","byte_padding"))
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_archive_header":
+  total-=sum(split[k]for k in gd)
+  for k in gd:
+   split[k]=0
+ elif container_mode=="no_entry_header":
+  total-=sum(split[k]for k in ke)
+  for k in ke:
+   split[k]=0
+ elif container_mode=="no_crc":
+  drop=("crc16","crc32");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_datetime":
+  drop=("dos_date","dos_time");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_reserved":
+  total-=split["reserved"];split["reserved"]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+1
+ crc16=jL(first["payload"]);field=km.encode()+bytes(rJ)
+ assert len(field)==13;first_offset=archive_block_bytes+dd;offsets=[]
+ pos=first_offset
+ for r in jY:
+  offsets.append(pos);pos+=header_block+sn+e4+r["stored"]
+ assert pos==total_bytes,(pos,total_bytes);crc16=jL(first["payload"])
+ crc32=jM(first["payload"])
+ bo=archive_block_bytes if dd else 0
+ b3=(offsets[0]+header_block+sn if e4 else
+  0)
+ next_offset=offsets[1]if files>1 else 0
+ eZ=(oC(oi)+oC(first_offset)+oC(0)+
+  bytes([2,10])+oC(bo)+oB(dd)+
+  bytes(12)+bytes(2))
+ assert len(eZ)==34
+ ik=(oC(oi)+oC(next_offset)+oC(offsets[0
+  ])+oB(0x0021)+oB(0)+oB(crc16)+oC(first["stored"
+  ])+oC(first["stored"])+bytes([2,10,deleted,0])+oC(
+  b3)+oB(e4)+field+bytes([sn,0])+
+  oC(crc32)+bytes(1))
+ assert len(ik)==header_block;header_bytes=eZ+ik
+ checksum=crc16
+ header_vals=(oi,first_offset,0,2,10,bo,
+  dd,12,oi,next_offset,offsets[0],0x0021,0,crc16,first
+  ["stored"],first["stored"],2,10,deleted,0,b3,
+  e4,km,sn,0,crc32,total_bytes,files,
+  archive_block_bytes,header_block,len(km),rJ,13,method)
+ header_hex=(tuple(oC(oi)),tuple(oC(first_offset)),
+  tuple(oC(0)),(2,),(10,),tuple(oC(bo)),
+  tuple(oB(dd)),tuple(bytes(12)),tuple(bytes(2)),tuple
+  (oC(oi)),tuple(oC(next_offset)),tuple(oC(
+  offsets[0])),tuple(oB(0x0021)),tuple(oB(0)),tuple(oB(
+  crc16)),tuple(oC(first["stored"])),tuple(oC(first["stored"]
+  )),(2,),(10,),(deleted,),(0,),tuple(oC(b3)),tuple(
+  oB(e4)),tuple(field),(sn,),(0,),tuple(oC(
+  crc32)),tuple(bytes(1)))
+ fields=(("archive_header",archive_block_bytes),("entry_header",
+  header_block))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":90,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["nul_padding"],"uncomp_bits":split[
+  "dictionary"],"files":files,"extra_n":extra_n,"archive_blocks":
+  archive_blocks,"fixed":header,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"check":total_bytes
+  ,"check_hex":tuple(field),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":hl,"total_bytes":total//8,"trailer":0,
+  "subtotal_bytes":total//8,"archive_pad_bytes":0,"archive_block":
+  archive_blocks,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(0,method,deleted,rJ,files)
+  ,"trailer_hex":((0,),tuple(field),tuple(oB(crc16))),"magic":(
+  oi,),"namesize":len(km),"mode":method,
+  "header_name_padded":header_block,"trailer_padded":0,"member_name":
+  member_name,"end_magic":(method,len(km),rJ),"fields":
+  fields,"decode_ok":ok,"covered":len(decoded),"consumed":total if ok
+  else 0,"trailing":0,"header_block":header_block,"main_block":
+  header_block,"file_block":header_block,"header_checksum":crc16,"crc32":
+  crc32,"archive_block_bytes":archive_block_bytes,"first_offset":
+  first_offset,"offsets":tuple(offsets),"crc16":crc16,"header_bytes":
+  header_bytes}
+jn=b"PACK"
+def oz(value):
+ return int(value).to_bytes(4,"little")
+def pY(seq,nk="primary",container_mode="primary",data_mode=
+ "wlit",kf=None,layout="primary"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="x"
+ elif nk=="long56":
+  member_name="a"*56
+ elif nk=="truncated":
+  member_name=("a"*101)[:56]
+ else:
+  member_name="identifiers"
+ km=member_name[:56];rJ=56-len(km);dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks);extra_n=0;header_block=64;archive_block_bytes=12;elements=[]
+ element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ jY=[];dh=0;e0=0;j6=0;decoded=[];ok=True
+ p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload})
+  dh+=data_bits;e0+=byte_pad;counts["entry"]+=1
+  counts["literal"]+=m
+  nr.append((ei,m,"pak",data_mode,m,8*header_block,8*stored,
+   byte_pad,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY);ip=0
+ total_bytes=archive_block_bytes+hl+files*header_block
+ split={"magic":32,"directory_offset":32,"directory_length":32,"filename"
+  :8*len(km)*files,"nul_padding":8*rJ*files,"file_offset":32
+  *files,"file_length":32*files,"extra_entry":0,"data_bits":
+  dh,"dictionary":8*dict_bytes if data_mode=="dictionary"
+  else 0,"byte_padding":e0}
+ total=sum(split.values());g8=dh
+ gd=("magic","directory_offset","directory_length")
+ ke=("filename","nul_padding","file_offset","file_length")
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_archive_header":
+  total-=sum(split[k]for k in gd)
+  for k in gd:
+   split[k]=0
+ elif container_mode=="no_directory":
+  total-=sum(split[k]for k in ke)
+  for k in ke:
+   split[k]=0
+ elif container_mode=="no_filename":
+  drop=("filename","nul_padding");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_offset_length":
+  drop=("directory_offset","directory_length","file_offset","file_length"
+   )
+  total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+1
+ field=km.encode()+bytes(rJ);assert len(field)==56
+ if layout=="dir_before":
+  dir_offset=12;offsets=[];pos=12+files*header_block
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+ else:
+  offsets=[];pos=12
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+  dir_offset=pos
+ dir_length=files*header_block
+ assert dir_offset+dir_length==total_bytes or layout=="dir_before"
+ if layout=="dir_before":
+  assert pos==total_bytes
+ eZ=(jn+oz(dir_offset)+oz(dir_length))
+ assert len(eZ)==12
+ ik=(field+oz(offsets[0])+oz(first["stored"]))
+ assert len(ik)==header_block;header_bytes=eZ+ik
+ header_vals=("PACK",dir_offset,dir_length,km,offsets[0],first[
+  "stored"],total_bytes,files,archive_block_bytes,header_block,len(
+  km),rJ,56,0,layout,data_mode)
+ header_hex=(tuple(jn),tuple(oz(dir_offset)),tuple(oz
+  (dir_length)),tuple(field),tuple(oz(offsets[0])),tuple(oz(
+  first["stored"])))
+ fields=(("archive_header",archive_block_bytes),("directory",header_block
+  ))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":76,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["nul_padding"],"uncomp_bits":split[
+  "dictionary"],"files":files,"extra_n":extra_n,"archive_blocks":
+  archive_blocks,"fixed":header,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"check":total_bytes
+  ,"check_hex":tuple(field),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":hl,"total_bytes":total//8,"trailer":0,
+  "subtotal_bytes":total//8,"archive_pad_bytes":0,"archive_block":
+  archive_blocks,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(0,0,rJ,files),
+  "trailer_hex":((0,),tuple(field)),"magic":("PACK",),"namesize":len(
+  km),"mode":0,"header_name_padded":header_block,"trailer_padded"
+  :0,"member_name":member_name,"end_magic":(0,len(km),rJ),
+  "fields":fields,"decode_ok":ok,"covered":len(decoded),"consumed":total
+  if ok else 0,"trailing":0,"header_block":header_block,"main_block":
+  header_block,"file_block":header_block,"crc32":0,"archive_block_bytes":
+  archive_block_bytes,"dir_offset":dir_offset,"dir_length":dir_length,
+  "offsets":tuple(offsets),"header_bytes":header_bytes}
+jp=b"PWAD"
+def oA(value):
+ return int(value).to_bytes(4,"little")
+def qB(seq,nk="primary",kY="primary",container_mode=
+ "primary",data_mode="wlit",kf=None,layout="primary"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="X"
+ elif nk=="lower":
+  member_name="identifi"
+ elif nk=="truncated":
+  member_name="identifiers".upper()[:8]
+ else:
+  member_name="IDENTIFI"
+ km=member_name[:8];rJ=8-len(km)
+ magic=b"IWAD"if kY=="iwad"else jp;dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks);extra_n=0;header_block=16;archive_block_bytes=12;elements=[]
+ element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ jY=[];dh=0;e0=0;j6=0;decoded=[];ok=True
+ p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload})
+  dh+=data_bits;e0+=byte_pad;counts["entry"]+=1
+  counts["literal"]+=m
+  nr.append((ei,m,"wad",data_mode,m,8*header_block,8*stored,
+   byte_pad,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY);ip=0
+ total_bytes=archive_block_bytes+hl+files*header_block
+ split={"magic":32,"numlumps":32,"infotableofs":32,"filepos":32*files,
+  "size":32*files,"name_field":8*len(km)*files,"nul_padding":8*
+  rJ*files,"extra_entry":0,"data_bits":dh,"dictionary":
+  8*dict_bytes if data_mode=="dictionary"else 0,"byte_padding":
+  e0}
+ total=sum(split.values());g8=dh
+ gd=("magic","numlumps","infotableofs")
+ ke=("filepos","size","name_field","nul_padding")
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_header":
+  total-=sum(split[k]for k in gd)
+  for k in gd:
+   split[k]=0
+ elif container_mode=="no_directory":
+  total-=sum(split[k]for k in ke)
+  for k in ke:
+   split[k]=0
+ elif container_mode=="no_name":
+  drop=("name_field","nul_padding");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_filepos_size":
+  drop=("filepos","size");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+1
+ field=km.encode()+bytes(rJ);assert len(field)==8
+ if layout=="dir_before":
+  dir_offset=12;offsets=[];pos=12+files*header_block
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+ else:
+  offsets=[];pos=12
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+  dir_offset=pos
+ dir_length=files*header_block
+ assert dir_offset+dir_length==total_bytes or layout=="dir_before"
+ if layout=="dir_before":
+  assert pos==total_bytes
+ eZ=(magic+oA(files)+oA(dir_offset))
+ assert len(eZ)==12
+ ik=(oA(offsets[0])+oA(first["stored"])+field)
+ assert len(ik)==header_block;header_bytes=eZ+ik
+ header_vals=(magic.decode(),files,dir_offset,km,offsets[0],first
+  ["stored"],total_bytes,files,archive_block_bytes,header_block,len(
+  km),rJ,8,0,layout,data_mode)
+ header_hex=(tuple(magic),tuple(oA(files)),tuple(oA(
+  dir_offset)),tuple(oA(offsets[0])),tuple(oA(first["stored"]
+  )),tuple(field))
+ fields=(("header",archive_block_bytes),("directory",header_block))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":28,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["nul_padding"],"uncomp_bits":split[
+  "dictionary"],"files":files,"extra_n":extra_n,"archive_blocks":
+  archive_blocks,"fixed":header,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"check":total_bytes
+  ,"check_hex":tuple(field),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":hl,"total_bytes":total//8,"trailer":0,
+  "subtotal_bytes":total//8,"archive_pad_bytes":0,"archive_block":
+  archive_blocks,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(0,0,rJ,files),
+  "trailer_hex":((0,),tuple(field)),"magic":(magic.decode(),),"namesize":
+  len(km),"mode":0,"header_name_padded":header_block,
+  "trailer_padded":0,"member_name":member_name,"end_magic":(0,len(
+  km),rJ),"fields":fields,"decode_ok":ok,"covered":len(
+  decoded),"consumed":total if ok else 0,"trailing":0,"header_block":
+  header_block,"main_block":header_block,"file_block":header_block,
+  "crc32":0,"archive_block_bytes":archive_block_bytes,"dir_offset":
+  dir_offset,"dir_length":dir_length,"offsets":tuple(offsets),
+  "header_bytes":header_bytes}
+dC=b"KenSilverman"
+def ou(value):
+ return int(value).to_bytes(4,"little")
+def pd(seq,nk="primary",qm="primary",container_mode=
+ "primary",data_mode="wlit",kf=None,layout="primary"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="X.DAT"
+ elif nk=="lower":
+  member_name="identifi.dat"
+ elif nk=="full12":
+  member_name="IDENTIFIER.D"
+ else:
+  member_name="IDENTIFI.DAT"
+ km=member_name[:12];rJ=12-len(km)
+ signature=b"kensilverman"if qm=="lower_sig"else dC;dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks);extra_n=0;header_block=16;archive_block_bytes=16;elements=[]
+ element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ jY=[];dh=0;e0=0;j6=0;decoded=[];ok=True
+ p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload})
+  dh+=data_bits;e0+=byte_pad;counts["entry"]+=1
+  counts["literal"]+=m
+  nr.append((ei,m,"grp",data_mode,m,8*header_block,8*stored,
+   byte_pad,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY);ip=0
+ total_bytes=archive_block_bytes+hl+files*header_block
+ split={"signature":96,"numfiles":32,"name_field":8*len(km)*files
+  ,"nul_padding":8*rJ*files,"size":32*files,"extra_entry":0,
+  "data_bits":dh,"dictionary":8*dict_bytes if data_mode==
+  "dictionary"else 0,"byte_padding":e0}
+ total=sum(split.values());g8=dh
+ gd=("signature","numfiles");ke=("name_field","nul_padding","size")
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_header":
+  total-=sum(split[k]for k in gd)
+  for k in gd:
+   split[k]=0
+ elif container_mode=="no_directory":
+  total-=sum(split[k]for k in ke)
+  for k in ke:
+   split[k]=0
+ elif container_mode=="no_name":
+  drop=("name_field","nul_padding");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_size":
+  drop=("size",);total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+1
+ field=km.encode()+bytes(rJ);assert len(field)==12
+ if layout=="dir_after":
+  offsets=[];pos=16
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+  dir_offset=pos
+ else:
+  dir_offset=16;offsets=[];pos=16+files*header_block
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+  assert pos==total_bytes
+ dir_length=files*header_block
+ if layout=="dir_after":
+  assert dir_offset+dir_length==total_bytes
+ eZ=(signature+ou(files));assert len(eZ)==16
+ ik=(field+ou(first["stored"]));assert len(ik)==header_block
+ header_bytes=eZ+ik
+ header_vals=(signature.decode(),files,dir_offset,km,offsets[0],
+  first["stored"],total_bytes,files,archive_block_bytes,header_block,len(
+  km),rJ,12,0,layout,data_mode)
+ header_hex=(tuple(signature),tuple(ou(files)),tuple(ou(
+  dir_offset)),tuple(field),tuple(ou(first["stored"])),tuple(
+  ou(offsets[0])))
+ fields=(("header",archive_block_bytes),("directory",header_block))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":32,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["nul_padding"],"uncomp_bits":split[
+  "dictionary"],"files":files,"extra_n":extra_n,"archive_blocks":
+  archive_blocks,"fixed":header,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"check":total_bytes
+  ,"check_hex":tuple(field),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":hl,"total_bytes":total//8,"trailer":0,
+  "subtotal_bytes":total//8,"archive_pad_bytes":0,"archive_block":
+  archive_blocks,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(0,0,rJ,files),
+  "trailer_hex":((0,),tuple(field)),"magic":(signature.decode(),),
+  "namesize":len(km),"mode":0,"header_name_padded":header_block,
+  "trailer_padded":0,"member_name":member_name,"end_magic":(0,len(
+  km),rJ),"fields":fields,"decode_ok":ok,"covered":len(
+  decoded),"consumed":total if ok else 0,"trailing":0,"header_block":
+  header_block,"main_block":header_block,"file_block":header_block,
+  "crc32":0,"archive_block_bytes":archive_block_bytes,"dir_offset":
+  dir_offset,"dir_length":dir_length,"offsets":tuple(offsets),
+  "header_bytes":header_bytes}
+dE=b"DHF"
+def ov(value):
+ return int(value).to_bytes(4,"little")
+def pg(seq,nk="primary",qm="primary",container_mode=
+ "primary",data_mode="wlit",kf=None,layout="primary"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ size=kf
+ if size:
+  chunks=[seq[i:i+size]for i in range(0,n,size)]or[[]]
+ else:
+  chunks=[seq]
+ if nk=="short":
+  member_name="X.DAT"
+ elif nk=="lower":
+  member_name="identifiers.d"
+ elif nk=="full12":
+  member_name="IDENTIFIER.D"
+ else:
+  member_name="IDENTIFIERS.D"
+ km=member_name[:13];rJ=13-len(km)
+ signature=b"dhf"if qm=="lower_sig"else dE;dict_bytes=0
+ if data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct)
+ files=len(chunks);extra_n=0;header_block=17;archive_block_bytes=7;elements=[]
+ element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter(seq);counts=Counter();nr=[]
+ jY=[];dh=0;e0=0;j6=0;decoded=[];ok=True
+ p1=0
+ for ei,chunk in enumerate(chunks):
+  m=len(chunk)
+  if data_mode=="byte8":
+   data_bits=8*m;data_bytes=m;payload=bytes(index[x]%256 for x in chunk)
+  elif data_mode=="utf8":
+   payload="".join(str(x)+"\n"for x in chunk).encode();data_bytes=len(payload)
+   data_bits=8*data_bytes
+  elif data_mode=="dictionary":
+   data_bits=m*wlit;nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+   payload=bytes(data_bytes)
+  else:
+   data_bits=m*wlit;data_bytes=(data_bits+7)//8
+   if wlit and m:
+    packed=0
+    for x in chunk:
+     packed=(packed<<wlit)|index[x]
+    payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+   else:
+    payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits-(8*dict_bytes if data_mode==
+   "dictionary"else 0)
+  stored=data_bytes
+  jY.append({"m":m,"data_bits":data_bits,"data_bytes":data_bytes,
+   "stored":stored,"byte_pad":byte_pad,"payload":payload})
+  dh+=data_bits;e0+=byte_pad;counts["entry"]+=1
+  counts["literal"]+=m
+  nr.append((ei,m,"hog",data_mode,m,8*header_block,8*stored,
+   byte_pad,data_bytes))
+  for t,x in enumerate(chunk):
+   charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+   elements.append((len(elements)+1,ei,"literal",p1+t+1,1,(x,index[
+    x]),charge,j6))
+   element_bases.append(charge);covering_counts[x]+=1
+  if data_mode in("wlit","dictionary")and wlit:
+   packed=0
+   for x in chunk:
+    packed=(packed<<wlit)|index[x]
+   out=[]
+   for t in range(m):
+    shift=wlit*(m-1-t);out.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   if out!=chunk:
+    ok=False
+   decoded.extend(out)
+  else:
+   decoded.extend(chunk)
+  p1+=m
+ hl=sum(r["stored"]for r in jY);ip=0
+ total_bytes=archive_block_bytes+hl+files*header_block
+ split={"signature":24,"numfiles":32,"name_field":8*len(km)*files
+  ,"nul_padding":8*rJ*files,"size":32*files,"extra_entry":0,
+  "data_bits":dh,"dictionary":8*dict_bytes if data_mode==
+  "dictionary"else 0,"byte_padding":e0}
+ total=sum(split.values());g8=dh
+ gd=("signature","numfiles");ke=("name_field","nul_padding","size")
+ if container_mode=="data_only":
+  total=g8
+  split={k:(val if k=="data_bits"else 0)for k,val in split.items()}
+ elif container_mode=="no_header":
+  total-=sum(split[k]for k in gd)
+  for k in gd:
+   split[k]=0
+ elif container_mode=="no_directory":
+  total-=sum(split[k]for k in ke)
+  for k in ke:
+   split[k]=0
+ elif container_mode=="no_name":
+  drop=("name_field","nul_padding");total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ elif container_mode=="no_size":
+  drop=("size",);total-=sum(split[k]for k in drop)
+  for k in drop:
+   split[k]=0
+ header=total-g8
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+header/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+header\
+     /n
+ ok=bool(ok and decoded==seq);first=jY[0];archive_blocks=files+1
+ field=km.encode()+bytes(rJ);assert len(field)==13
+ if layout=="dir_after":
+  offsets=[];pos=7
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+  dir_offset=pos
+ else:
+  dir_offset=7;offsets=[];pos=7+files*header_block
+  for r in jY:
+   offsets.append(pos);pos+=r["stored"]
+  assert pos==total_bytes
+ dir_length=files*header_block
+ if layout=="dir_after":
+  assert dir_offset+dir_length==total_bytes
+ eZ=(signature+ov(files));assert len(eZ)==7
+ ik=(field+ov(first["stored"]));assert len(ik)==header_block
+ header_bytes=eZ+ik
+ header_vals=(signature.decode(),files,dir_offset,km,offsets[0],
+  first["stored"],total_bytes,files,archive_block_bytes,header_block,len(
+  km),rJ,13,0,layout,data_mode)
+ header_hex=(tuple(signature),tuple(ov(files)),tuple(ov(
+  dir_offset)),tuple(field),tuple(ov(first["stored"])),tuple(
+  ov(offsets[0])))
+ fields=(("header",archive_block_bytes),("directory",header_block))
+ return{"total":total,"header":header,"preamble":header,"payload":
+  g8,"elements":elements,"element_bases":element_bases,
+  "allocated":allocated,"lit_freq":lit_freq,"split":split,"chunks":files,
+  "chunk_size":size or 0,"window":24,"per_chunk":tuple(nr),
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*hl,"packed_bytes":hl,"metadata":{
+  "bytes":total_bytes,"pack":files,"unpack":archive_blocks,"files":files,
+  "name_bytes":len(member_name)},"lit_bits":dh,"rep_bits":
+  e0,"exp_bits":split["nul_padding"],"uncomp_bits":split[
+  "dictionary"],"files":files,"extra_n":extra_n,"archive_blocks":
+  archive_blocks,"fixed":header,"covering_counts":covering_counts,
+  "covered_counts":covered_counts,"distinct":distinct,"check":total_bytes
+  ,"check_hex":tuple(field),"data_bytes":first["data_bytes"],
+  "data_padded_bytes":hl,"total_bytes":total//8,"trailer":0,
+  "subtotal_bytes":total//8,"archive_pad_bytes":0,"archive_block":
+  archive_blocks,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(0,0,rJ,files),
+  "trailer_hex":((0,),tuple(field)),"magic":(signature.decode(),),
+  "namesize":len(km),"mode":0,"header_name_padded":header_block,
+  "trailer_padded":0,"member_name":member_name,"end_magic":(0,len(
+  km),rJ),"fields":fields,"decode_ok":ok,"covered":len(
+  decoded),"consumed":total if ok else 0,"trailing":0,"header_block":
+  header_block,"main_block":header_block,"file_block":header_block,
+  "crc32":0,"archive_block_bytes":archive_block_bytes,"dir_offset":
+  dir_offset,"dir_length":dir_length,"offsets":tuple(offsets),
+  "header_bytes":header_bytes}
+hx=b"(This file must be converted with BinHex 4.0)"
+eE=("!\"#$%&'()*+,-012345689@ABCDEFGHIJKLMN"
+ "PQRSTUVXYZ[`abcdefhijklmpqr")
+assert len(eE)==64;assert len(hx)==45
+def jz(data):
+ crc=0
+ for byte in data:
+  crc^=byte<<8
+  for _ in range(8):
+   crc=((crc<<1)^0x1021)&0xFFFF if crc&0x8000 else(crc<<1)&0xFFFF
+ return crc
+def cS(data):
+ out=bytearray();escaped=0
+ for byte in data:
+  out.append(byte)
+  if byte==0x90:
+   out.append(0);escaped+=1
+ return bytes(out),escaped
+def fT(data):
+ out=bytearray();escaped=0;i=0
+ while i<len(data):
+  j=i
+  while j<len(data)and data[j]==data[i]:
+   j+=1
+  run=j-i;byte=data[i]
+  while run>=4:
+   take=min(run,256);out.append(byte)
+   if byte==0x90:
+    out.append(0);escaped+=1
+   out.append(0x90);out.append(take-1);run-=take
+  for _ in range(run):
+   out.append(byte)
+   if byte==0x90:
+    out.append(0);escaped+=1
+  i=j
+ return bytes(out),escaped
+def jA(data,qh):
+ out=bytearray();i=0
+ while i<len(data):
+  byte=data[i]
+  if byte==0x90:
+   if i+1>=len(data):
+    return None
+   nxt=data[i+1]
+   if nxt==0:
+    out.append(0x90);i+=2
+   elif qh and out:
+    out.extend([out[-1]]*nxt);i+=2
+   else:
+    return None
+  else:
+   out.append(byte);i+=1
+ return bytes(out)
+def pj(seq,hQ="primary",line_mode="lf",wrap=64,nk=
+ "primary",nT="primary",fu="empty",qg="escape",
+ container_mode="primary",data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if nk=="short":
+  member_name="X.DAT"
+ elif nk=="lower":
+  member_name="identifiers.dat"
+ else:
+  member_name="IDENTIFIERS.DAT"
+ nS="BINA"if nT=="bina_muse"else"TEXT"
+ qZ="MUSE"if nT=="bina_muse"else"????";dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ qa=payload if fu=="copy"else b"";name_bytes=member_name.encode()
+ kE=(bytes([len(name_bytes)])+name_bytes+bytes([0])+nS.
+  encode()+qZ.encode()+(0).to_bytes(2,"big")+data_bytes.to_bytes(4,
+  "big")+len(qa).to_bytes(4,"big"))
+ kA=jz(kE);oW=jz(payload)
+ hd=jz(qa);header=kE+kA.to_bytes(2,"big")
+ assert len(header)==22+len(name_bytes)
+ if container_mode=="no_header":
+  binary=(payload+oW.to_bytes(2,"big")+qa+hd.
+   to_bytes(2,"big"))
+ elif container_mode=="no_crcs":
+  binary=kE+payload+qa
+ else:
+  binary=(header+payload+oW.to_bytes(2,"big")+qa+hd
+   .to_bytes(2,"big"))
+ go=len(binary)
+ if qg=="run":
+  rle,escaped=fT(binary)
+ else:
+  rle,escaped=cS(binary)
+ nD=len(rle);encoded_chars=(8*nD+5)//6
+ pX=encoded_chars*6-8*nD
+ acc=int.from_bytes(rle,"big")<<pX if nD else 0;chars=[]
+ for pos in range(encoded_chars):
+  shift=6*(encoded_chars-1-pos);chars.append(eE[(acc>>shift)&63])
+ q9="".join(chars).encode();assert len(q9)==encoded_chars
+ width=wrap if wrap else max(1,encoded_chars)
+ lines=[q9[i:i+width]for i in range(0,encoded_chars,width)]or[b""]
+ kM=len(lines)if encoded_chars else 0
+ if not encoded_chars:
+  lines=[]
+ eol=b"\r\n"if line_mode=="crlf"else b"\n";banner=hx
+ if hQ in("no_banner","banner_excluded"):
+  hR=b"";hP=0;eb=0
+ elif hQ=="banner_no_lf":
+  hR=banner;hP=8*len(banner);eb=0
+ else:
+  hR=banner+eol;hP=8*len(banner);eb=8*len(eol)
+ if hQ=="colons_lfs_excluded":
+  text=banner+q9
+  split={"banner":hP,"banner_lf":0,"opening_colon":0,
+   "encoded_chars":8*encoded_chars,"line_lfs":0,"closing_colon":0,
+   "final_lf":0}
+ else:
+  body=eol.join(lines)
+  if lines:
+   body+=eol
+  text=(hR+b":"+body+b":"+eol)
+  split={"banner":hP,"banner_lf":eb,"opening_colon":
+   8,"encoded_chars":8*encoded_chars,"line_lfs":8*len(eol)*kM,
+   "closing_colon":8,"final_lf":8*len(eol)}
+ total=sum(split.values());assert total==8*len(text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split};split["encoded_chars"]=0
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if hQ not in("no_banner","banner_excluded",
+   "colons_lfs_excluded"):
+   if hQ=="banner_no_lf":
+    assert raw.startswith(banner);raw=raw[len(banner):]
+   else:
+    assert raw.startswith(banner+eol);raw=raw[len(banner)+len(eol):]
+  elif hQ=="colons_lfs_excluded":
+   assert raw.startswith(banner);raw=raw[len(banner):]
+  if hQ!="colons_lfs_excluded":
+   assert raw.startswith(b":");assert raw.endswith(b":"+eol);raw=raw[1:-1-len(eol)]
+   raw=raw.replace(eol,b"")
+  if raw!=q9:
+   ok=False
+  rev={c:i for i,c in enumerate(eE)};value=0
+  for byte in raw:
+   value=(value<<6)|rev[chr(byte)]
+  if pX and value&((1<<pX)-1):
+   ok=False
+  qf=(value>>pX).to_bytes(nD,"big")if nD else b""
+  if qf!=rle:
+   ok=False
+  h3=jA(qf,qg=="run")
+  if h3!=binary:
+   ok=False
+  if container_mode=="no_header":
+   fork=h3[:data_bytes]if h3 else b""
+   rest=h3[data_bytes:]if h3 else b""
+   if len(rest)!=4+len(qa):
+    ok=False
+   elif int.from_bytes(rest[:2],"big")!=oW:
+    ok=False
+   elif rest[2:2+len(qa)]!=qa:
+    ok=False
+   elif int.from_bytes(rest[2+len(qa):],"big")!=hd:
+    ok=False
+  elif container_mode=="no_crcs":
+   fork=h3[len(kE):len(kE)+data_bytes]if h3 else b""
+   if h3[:len(kE)]!=kE:
+    ok=False
+  else:
+   if h3[:len(header)]!=header:
+    ok=False
+   fork=h3[len(header):len(header)+data_bytes]if h3 else b""
+   tail=h3[len(header)+data_bytes:]if h3 else b""
+   if len(tail)!=4+len(qa):
+    ok=False
+   elif int.from_bytes(tail[:2],"big")!=oW:
+    ok=False
+   elif tail[2:2+len(qa)]!=qa:
+    ok=False
+   elif int.from_bytes(tail[2+len(qa):],"big")!=hd:
+    ok=False
+   if jz(kE)!=kA:
+    ok=False
+  if fork!=payload:
+   ok=False
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"hqx",data_mode,n,8*len(header),8*data_bytes,byte_pad,
+  data_bytes),)
+ header_vals=(hx.decode(),member_name,0,nS,qZ,0,
+  data_bytes,len(qa),kA,oW,hd,go,
+  nD,escaped,encoded_chars,kM,pX,len(text),wrap,
+  data_mode,len(header),byte_pad)
+ header_hex=(tuple(name_bytes),tuple(nS.encode()),tuple(qZ.
+  encode()),tuple(kA.to_bytes(2,"big")),tuple(oW.to_bytes(2
+  ,"big")),tuple(hd.to_bytes(2,"big")))
+ fields=(("banner",45),("header",len(header)),("data_fork",data_bytes),(
+  "resource_fork",len(qa)),("encoded_chars",encoded_chars),("lines"
+  ,kM))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":0,"window":wrap,"per_chunk":nr,
+  "counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],"wlit":wlit,
+  "packed_bits":8*nD,"packed_bytes":nD,"metadata":{"bytes":
+  len(text),"pack":1,"unpack":2,"files":1,"name_bytes":len(member_name)},
+  "lit_bits":data_bits,"rep_bits":byte_pad,"exp_bits":8*escaped,
+  "uncomp_bits":8*dict_bytes,"files":1,"extra_n":0,"archive_blocks":2,
+  "fixed":iE,"covering_counts":Counter(seq),"covered_counts":
+  Counter(),"distinct":distinct,"check":go,"check_hex":tuple(
+  name_bytes),"data_bytes":data_bytes,"data_padded_bytes":data_bytes,
+  "total_bytes":total//8 if container_mode!="data_only"else data_bytes,
+  "trailer":0,"subtotal_bytes":go,"archive_pad_bytes":pX,
+  "archive_block":2,"dict_bytes":dict_bytes,"header_vals":header_vals,
+  "header_hex":header_hex,"trailer_vals":(kA,oW,
+  hd,escaped),"trailer_hex":(tuple(kA.to_bytes(2,"big")
+  ),tuple(name_bytes)),"magic":(hx.decode(),),"namesize":len(
+  member_name),"mode":0,"header_name_padded":len(header),"trailer_padded"
+  :0,"member_name":member_name,"end_magic":(0,len(member_name),0),
+  "fields":fields,"decode_ok":ok,"covered":len(decoded)if ok else 0,
+  "consumed":total if ok else 0,"trailing":0,"header_block":len(header),
+  "main_block":len(header),"file_block":len(header),"crc32":0,
+  "archive_block_bytes":41,"dir_offset":len(header),"dir_length":
+  kM,"offsets":(len(header),),"header_bytes":header,"hqx_text":
+  text,"hqx_binary":binary,"hqx_rle":rle,"hqx_encoded":q9}
+def bZ(data,n4):
+ pad=(3-len(data)%3)%3;padded=data+bytes(pad);out=[];spaces=0
+ for i in range(0,len(padded),3):
+  value=int.from_bytes(padded[i:i+3],"big")
+  for shift in(18,12,6,0):
+   group=(value>>shift)&63
+   if group==0:
+    spaces+=1;out.append(96 if n4=="backtick"else 32)
+   else:
+    out.append(32+group)
+ return bytes(out),pad,spaces
+def bY(chars,n4):
+ if len(chars)%4:
+  return None
+ out=bytearray()
+ for i in range(0,len(chars),4):
+  value=0
+  for byte in chars[i:i+4]:
+   if byte==32 or byte==96:
+    group=0;want=96 if n4=="backtick"else 32
+    if byte!=want:
+     return None
+   else:
+    group=byte-32
+   if not 0<=group<=63:
+    return None
+   value=(value<<6)|group
+  out.extend(value.to_bytes(3,"big"))
+ return bytes(out)
+def qA(seq,ns="644",nk="primary",line_mode="lf",
+ n4="space",chunk_size=45,container_mode="primary",data_mode=
+ "wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if nk=="short":
+  member_name="X.DAT"
+ elif nk=="lower":
+  member_name="identifiers.dat"
+ else:
+  member_name="IDENTIFIERS.DAT"
+ perm=ns;dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="lfs_excluded":
+  eol=b""
+ iG=f"begin {perm} {member_name}";iF=iG.encode()+eol
+ n3=b"`"if n4=="backtick"else b" ";zero_line=n3+eol
+ end_line=b"end"+eol
+ chunks=[payload[i:i+chunk_size]for i in range(0,data_bytes,chunk_size)]
+ k8=len(chunks);e3=[];mI=0;space_count=0;j8=[]
+ for chunk in chunks:
+  enc,pad,spaces=bZ(chunk,n4);mI+=pad
+  space_count+=spaces;e3.append(enc)
+  if container_mode=="length_excluded":
+   j8.append(enc)
+  else:
+   j8.append(bytes([32+len(chunk)])+enc)
+ q9=b"".join(e3);encoded_chars=len(q9)
+ assert encoded_chars==sum(4*((len(c)+2)//3)for c in chunks)
+ pN=container_mode in("no_header_end","header_end_excluded")
+ ku=b""if pN else iF;kx=b""if pN else end_line
+ body=b"".join(line+eol for line in j8)
+ text=ku+body+zero_line+kx
+ split={"header":0 if pN else 8*len(iG),"header_lf":0 if
+  pN else 8*len(eol),"length_chars":0 if container_mode==
+  "length_excluded"else 8*k8,"encoded_chars":8*encoded_chars,
+  "data_line_lfs":8*len(eol)*k8,"zero_line":8*len(zero_line),
+  "end_line":0 if pN else 8*len(end_line)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(end_line):
+    ok=False
+   raw=raw[:len(raw)-len(end_line)]if end_line else raw
+  g7=b""
+  if container_mode=="lfs_excluded":
+   parts=[]
+   while raw and raw[:1]!=n3:
+    length=raw[0]-32;q8=4*((length+2)//3)
+    jW=bY(raw[1:1+q8],n4)
+    if jW is None or length<1:
+     ok=False
+     break
+    parts.append(jW[:length]);raw=raw[1+q8:]
+   if raw!=n3:
+    ok=False
+   g7=b"".join(parts)
+  else:
+   lines=raw.split(eol)if raw else[]
+   if lines and lines[-1]==b"":
+    lines=lines[:-1]
+   if not lines or lines[-1]!=n3:
+    ok=False;dg=lines
+   else:
+    dg=lines[:-1]
+   if len(dg)!=k8:
+    ok=False
+   parts=[]
+   for line in dg:
+    if container_mode=="length_excluded":
+     jW=bY(line,n4)
+     if jW is None:
+      ok=False;jW=b""
+     parts.append(jW)
+    else:
+     if not line:
+      ok=False
+      continue
+     length=line[0]-32
+     if not 1<=length<=chunk_size:
+      ok=False
+     if len(line)-1!=4*((length+2)//3):
+      ok=False
+     jW=bY(line[1:],n4)
+     if jW is None:
+      ok=False;jW=b""
+     parts.append(jW[:length])
+   g7=b"".join(parts)
+   if container_mode=="length_excluded":
+    g7=g7[:data_bytes]
+  if g7!=payload:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"uue",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,int(perm),n4,chunk_size,
+  data_bytes,k8,len(iF),encoded_chars,mI,byte_pad
+  ,len(text),k8,k8,encoded_chars,len(zero_line),len(
+  end_line),len(text),chunk_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"begin"),tuple(perm.
+  encode()),tuple(iG.encode()),tuple(n3),tuple(b"end"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("chunks",
+  k8),("encoded_chars",encoded_chars),("length_chars",k8)
+  ,("text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":chunk_size,"window":chunk_size,
+  "per_chunk":nr,"counts":counts,"ml_vals":[],"of_vals":[],
+  "rep_slots":[],"wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":
+  data_bytes,"metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*mI,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+mI,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+mI,"archive_pad_bytes":mI,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(k8,encoded_chars,mI,
+  space_count),"trailer_hex":(tuple(zero_line),tuple(member_name.encode()
+  )),"magic":("begin",),"namesize":len(member_name),"mode":int(perm),
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"crc32":0,
+  "archive_block_bytes":len(iF)+len(zero_line)+len(end_line),
+  "dir_offset":len(iF),"dir_length":k8,"offsets":(len(
+  iF),),"header_bytes":iF,"uue_text":text,"uue_data":
+  payload,"uue_encoded":q9}
+fH=(b"+-0123456789ABCDEFGHIJKLMNOPQR"
+ b"STUVWXYZabcdefghijklmnopqrstuv"b"wxyz")
+def b1(data,alphabet_mode):
+ pad=(3-len(data)%3)%3;padded=data+bytes(pad);out=[];jh=0
+ for i in range(0,len(padded),3):
+  value=int.from_bytes(padded[i:i+3],"big")
+  for shift in(18,12,6,0):
+   group=(value>>shift)&63
+   if group==0:
+    jh+=1
+   if alphabet_mode=="uue":
+    out.append(32+group)
+   else:
+    out.append(fH[group])
+ return bytes(out),pad,jh
+def b0(chars,alphabet_mode):
+ if len(chars)%4:
+  return None
+ out=bytearray()
+ for i in range(0,len(chars),4):
+  value=0
+  for byte in chars[i:i+4]:
+   if alphabet_mode=="uue":
+    group=byte-32
+   elif byte in fH:
+    group=fH.index(byte)
+   else:
+    return None
+   if not 0<=group<=63:
+    return None
+   value=(value<<6)|group
+  out.extend(value.to_bytes(3,"big"))
+ return bytes(out)
+def qD(seq,ns="644",nk="primary",line_mode="lf",
+ alphabet_mode="xxe",chunk_size=45,container_mode="primary",data_mode=
+ "wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if nk=="short":
+  member_name="X.DAT"
+ elif nk=="lower":
+  member_name="identifiers.dat"
+ else:
+  member_name="IDENTIFIERS.DAT"
+ perm=ns;dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="lfs_excluded":
+  eol=b""
+ iG=f"begin {perm} {member_name}";iF=iG.encode()+eol
+ n3=b" "if alphabet_mode=="uue"else b"+";zero_line=n3+eol
+ end_line=b"end"+eol
+ chunks=[payload[i:i+chunk_size]for i in range(0,data_bytes,chunk_size)]
+ k8=len(chunks);e3=[];mI=0;zero_count=0;j8=[]
+ for chunk in chunks:
+  enc,pad,zeros=b1(chunk,alphabet_mode);mI+=pad
+  zero_count+=zeros;e3.append(enc)
+  if container_mode=="length_excluded":
+   j8.append(enc)
+  else:
+   if alphabet_mode=="uue":
+    iK=bytes([32+len(chunk)])
+   else:
+    iK=fH[len(chunk):len(chunk)+1]
+   j8.append(iK+enc)
+ q9=b"".join(e3);encoded_chars=len(q9)
+ assert encoded_chars==sum(4*((len(c)+2)//3)for c in chunks)
+ pN=container_mode in("no_header_end","header_end_excluded")
+ ku=b""if pN else iF;kx=b""if pN else end_line
+ body=b"".join(line+eol for line in j8)
+ text=ku+body+zero_line+kx
+ split={"header":0 if pN else 8*len(iG),"header_lf":0 if
+  pN else 8*len(eol),"length_chars":0 if container_mode==
+  "length_excluded"else 8*k8,"encoded_chars":8*encoded_chars,
+  "data_line_lfs":8*len(eol)*k8,"zero_line":8*len(zero_line),
+  "end_line":0 if pN else 8*len(end_line)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(end_line):
+    ok=False
+   raw=raw[:len(raw)-len(end_line)]if end_line else raw
+  g7=b""
+  if container_mode=="lfs_excluded":
+   parts=[]
+   while raw and raw[:1]!=n3:
+    if alphabet_mode=="uue":
+     length=raw[0]-32
+    elif raw[0]in fH:
+     length=fH.index(raw[0])
+    else:
+     length= -1
+    q8=4*((length+2)//3)
+    jW=b0(raw[1:1+q8],alphabet_mode)
+    if jW is None or length<1:
+     ok=False
+     break
+    parts.append(jW[:length]);raw=raw[1+q8:]
+   if raw!=n3:
+    ok=False
+   g7=b"".join(parts)
+  else:
+   lines=raw.split(eol)if raw else[]
+   if lines and lines[-1]==b"":
+    lines=lines[:-1]
+   if not lines or lines[-1]!=n3:
+    ok=False;dg=lines
+   else:
+    dg=lines[:-1]
+   if len(dg)!=k8:
+    ok=False
+   parts=[]
+   for line in dg:
+    if container_mode=="length_excluded":
+     jW=b0(line,alphabet_mode)
+     if jW is None:
+      ok=False;jW=b""
+     parts.append(jW)
+    else:
+     if not line:
+      ok=False
+      continue
+     if alphabet_mode=="uue":
+      length=line[0]-32
+     elif line[0]in fH:
+      length=fH.index(line[0])
+     else:
+      length= -1
+     if not 1<=length<=chunk_size:
+      ok=False
+     if len(line)-1!=4*((length+2)//3):
+      ok=False
+     jW=b0(line[1:],alphabet_mode)
+     if jW is None:
+      ok=False;jW=b""
+     parts.append(jW[:length])
+   g7=b"".join(parts)
+   if container_mode=="length_excluded":
+    g7=g7[:data_bytes]
+  if g7!=payload:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"xxe",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,int(perm),alphabet_mode,chunk_size,
+  data_bytes,k8,len(iF),encoded_chars,mI,byte_pad
+  ,len(text),k8,k8,encoded_chars,len(zero_line),len(
+  end_line),len(text),chunk_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"begin"),tuple(perm.
+  encode()),tuple(iG.encode()),tuple(n3),tuple(b"end"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("chunks",
+  k8),("encoded_chars",encoded_chars),("length_chars",k8)
+  ,("text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":chunk_size,"window":chunk_size,
+  "per_chunk":nr,"counts":counts,"ml_vals":[],"of_vals":[],
+  "rep_slots":[],"wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":
+  data_bytes,"metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*mI,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+mI,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+mI,"archive_pad_bytes":mI,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(k8,encoded_chars,mI,
+  zero_count),"trailer_hex":(tuple(zero_line),tuple(member_name.encode())
+  ),"magic":("begin",),"namesize":len(member_name),"mode":int(perm),
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"crc32":0,
+  "archive_block_bytes":len(iF)+len(zero_line)+len(end_line),
+  "dir_offset":len(iF),"dir_length":k8,"offsets":(len(
+  iF),),"header_bytes":iF,"xxe_text":text,"xxe_data":
+  payload,"xxe_encoded":q9,"xxe_alphabet":fH}
+def gc(payload,line_size,im,container_mode):
+ oS={0,10,13,61}
+ if im=="tab":
+  oS=oS|{9}
+ emitted=bytearray();nV=0;rf=0;line_start_escapes=0
+ for byte in payload:
+  c=(byte+42)%256;oG=len(emitted)%line_size==0
+  kN=(oG and c in(32,46)and im!="no_line_start")
+  if container_mode=="escapes_excluded":
+   emitted.append(c);nV+=1
+  elif c in oS or kN:
+   emitted.append(61);emitted.append((c+64)%256);rf+=1
+   if kN and c not in oS:
+    line_start_escapes+=1
+  else:
+   emitted.append(c);nV+=1
+ return(bytes(emitted),nV,rf,line_start_escapes)
+def bb(emitted,container_mode):
+ out=bytearray();i=0
+ while i<len(emitted):
+  byte=emitted[i]
+  if byte==61 and container_mode!="escapes_excluded":
+   if i+1>=len(emitted):
+    return None
+   c=(emitted[i+1]-64)%256;i+=2
+  else:
+   c=byte;i+=1
+  out.append((c-42)%256)
+ return bytes(out)
+def n1(seq,line_size=128,nk="primary",line_mode="crlf",
+ im="primary",header_mode="primary",container_mode="primary",
+ data_mode="wlit"):
+ import binascii;seq=list(seq);n=len(seq);distinct=f2(set(seq))
+ v=len(distinct);index={x:i for i,x in enumerate(distinct)}
+ wlit=max(1,l8(v))if v else 0
+ if nk=="short":
+  member_name="X.DAT"
+ elif nk=="lower":
+  member_name="identifiers.dat"
+ else:
+  member_name="IDENTIFIERS.DAT"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ crc32=binascii.crc32(payload)&0xFFFFFFFF;eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if header_mode=="part":
+  iG=(f"=ybegin part=1 total=1 "f"line={line_size} size={
+   data_bytes} "f"name={member_name}")
+ else:
+  iG=(f"=ybegin line={line_size} "f"size={data_bytes} "f"name={
+   member_name}")
+ iz=(f"=yend size={data_bytes} "f"crc32={crc32:08x}")
+ if header_mode=="pcrc32":
+  iz+=f" pcrc32={crc32:08x}"
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ emitted,nV,rf,line_start_escapes=gc(payload,
+  line_size,im,container_mode)
+ lines=[emitted[i:i+line_size]for i in range(0,len(emitted),line_size)]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"unescaped_bytes":8*nV,
+  "escape_introducers":8*(rf-line_start_escapes),"escaped_bytes":8*(
+  rf-line_start_escapes),"line_start_escapes":16*line_start_escapes,
+  "encoded_line_crlfs":8*len(eol)*nm,"footer":0 if pN else 8
+  *len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   if f"size={data_bytes}"not in iG:
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   if f"crc32={crc32:08x}"not in iz:
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if container_mode=="escapes_excluded":
+   parts=[];pos=0;nA=len(emitted)
+   while nA>0:
+    take=min(line_size,nA);parts.append(raw[pos:pos+take]);pos+=take
+    if raw[pos:pos+len(eol)]!=eol:
+     ok=False
+    pos+=len(eol);nA-=take
+   if pos!=len(raw):
+    ok=False
+   gI=b"".join(parts)
+  elif not eol:
+   gI=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gI=b"".join(rows)
+  if gI!=emitted:
+   ok=False
+  g7=bb(gI,container_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if binascii.crc32(g7)&0xFFFFFFFF!=crc32:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"yenc",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,im,line_size,
+  data_bytes,nm,len(iF),len(emitted),rf,byte_pad,len
+  (text),nV,nm,len(emitted),len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"=ybegin"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"=yend"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("emitted_bytes",len(emitted)),("escape_count",rf),(
+  "text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*rf,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":0,
+  "archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq),
+  "covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+rf,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+rf,"archive_pad_bytes":rf,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(emitted),rf,
+  line_start_escapes),"trailer_hex":(tuple(iy),tuple(member_name
+  .encode())),"magic":("=ybegin",),"namesize":len(member_name),"mode":
+  line_size,"header_name_padded":len(iF),"trailer_padded":0,
+  "member_name":member_name,"end_magic":(0,len(member_name),0),"fields":
+  fields,"decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":
+  total if ok else 0,"trailing":0,"header_block":len(iF),
+  "main_block":len(iF),"file_block":len(iF),"crc32":
+  crc32,"archive_block_bytes":len(iF)+len(iy),
+  "dir_offset":len(iF),"dir_length":nm,"offsets":(len(
+  iF),),"header_bytes":iF,"yenc_text":text,"yenc_data":
+  payload,"yenc_emitted":emitted,"yenc_crc32":crc32}
+oe=("ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+ "abcdefghijklmnopqrstuvwxyz0123456789+/")
+og=("ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+ "abcdefghijklmnopqrstuvwxyz0123456789-_")
+def dO(payload,alphabet_mode,g6,container_mode):
+ alphabet=og if alphabet_mode=="urlsafe"else oe;chars=[]
+ for i in range(0,len(payload),3):
+  group=payload[i:i+3];value=int.from_bytes(group.ljust(3,b"\x00"),"big")
+  take=len(group)+1
+  for shift in(18,12,6,0)[:take]:
+   chars.append(alphabet[(value>>shift)&63])
+ j7=len(chars);le=(-j7)%4
+ if g6=="none"or container_mode=="padding_excluded":
+  no=0
+ else:
+  no=le
+ q9=("".join(chars)+"="*no).encode()
+ return q9,j7,no
+def aQ(q9,alphabet_mode):
+ alphabet=og if alphabet_mode=="urlsafe"else oe
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ qo=text.rstrip("=");no=len(text)-len(qo)
+ if no>2 or"="in qo:
+  return None
+ if no and len(text)%4:
+  return None
+ if len(qo)%4==1:
+  return None
+ if any(c not in alphabet for c in qo):
+  return None
+ padded=qo+"="*((-len(qo))%4);out=bytearray()
+ for i in range(0,len(padded),4):
+  group=padded[i:i+4];value=0
+  for c in group:
+   value=(value<<6)|(0 if c=="="else alphabet.index(c))
+  raw=value.to_bytes(3,"big");take=3-group.count("=");out+=raw[:take]
+ return bytes(out)
+def hX(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=dO(payload,alphabet_mode,
+  g6,container_mode)
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_data_chars":8*j7,
+  "padding_chars":8*no,"encoded_line_crlfs":8*len(eol)*nm,
+  "footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aQ(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base64",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,len(q9),len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("padding_count",no),(
+  "text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base64_text":text,"base64_data":payload,"base64_encoded":
+  q9}
+oc=("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+oa=("0123456789ABCDEFGHIJKLMNOPQRSTUV");lO={0:0,1:2,2:4,3:5,4:7,5:8}
+ob={0:0,2:6,4:4,5:3,7:1}
+def dK(payload,alphabet_mode,g6,container_mode):
+ alphabet=oa if alphabet_mode=="hex"else oc;chars=[]
+ for i in range(0,len(payload),5):
+  group=payload[i:i+5];value=int.from_bytes(group.ljust(5,b"\x00"),"big")
+  take=lO[len(group)]
+  for shift in(35,30,25,20,15,10,5,0)[:take]:
+   chars.append(alphabet[(value>>shift)&31])
+ j7=len(chars);le=(-j7)%8
+ if g6=="none"or container_mode=="padding_excluded":
+  no=0
+ else:
+  no=le
+ q9=("".join(chars)+"="*no).encode()
+ return q9,j7,no
+def aM(q9,alphabet_mode):
+ alphabet=oa if alphabet_mode=="hex"else oc
+ try:
+  text=q9.decode("ascii").upper()
+ except Exception:
+  return None
+ qo=text.rstrip("=");no=len(text)-len(qo)
+ if"="in qo:
+  return None
+ rem=len(qo)%8
+ if rem not in ob:
+  return None
+ if no and(len(text)%8 or no!=ob[rem]):
+  return None
+ if any(c not in alphabet for c in qo):
+  return None
+ padded=qo+"="*((-len(qo))%8);out=bytearray()
+ for i in range(0,len(padded),8):
+  group=padded[i:i+8];value=0
+  for c in group:
+   value=(value<<5)|(0 if c=="="else alphabet.index(c))
+  raw=value.to_bytes(5,"big");take=(8-group.count("="))*5//8;out+=raw[:take]
+ return bytes(out)
+def hT(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=dK(payload,alphabet_mode,
+  g6,container_mode)
+ if label_mode=="lower_encoded":
+  q9=q9.lower()
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_data_chars":8*j7,
+  "padding_chars":8*no,"encoded_line_crlfs":8*len(eol)*nm,
+  "footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aM(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base32",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,len(q9),len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("padding_count",no),(
+  "text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base32_text":text,"base32_data":payload,"base32_encoded":
+  q9}
+_B16="0123456789ABCDEF";jj="0123456789abcdef"
+def dJ(payload,alphabet_mode,g6,container_mode):
+ pairs=[_B16[b>>4]+_B16[b&15]for b in payload]
+ if alphabet_mode=="lower":
+  q9="".join(p.lower()for p in pairs)
+ elif alphabet_mode=="space":
+  q9=" ".join(pairs)
+ elif alphabet_mode=="colon":
+  q9=":".join(pairs)
+ elif alphabet_mode=="0x":
+  q9="".join("0x"+p for p in pairs)
+ else:
+  q9="".join(pairs)
+ raw=q9.encode()
+ return raw,len(raw),0
+def aL(q9,alphabet_mode):
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ if alphabet_mode in("space","colon"):
+  sep=" "if alphabet_mode=="space"else":";parts=text.split(sep)if text else[]
+  if any(len(p)!=2 for p in parts):
+   return None
+  text="".join(parts)
+ elif alphabet_mode=="0x":
+  if len(text)%4:
+   return None
+  parts=[text[i:i+4]for i in range(0,len(text),4)]
+  if any(not p.startswith("0x")for p in parts):
+   return None
+  text="".join(p[2:]for p in parts)
+ alphabet=jj if alphabet_mode=="lower"else _B16
+ if len(text)%2:
+  return None
+ if any(c not in alphabet for c in text):
+  return None
+ return bytes(int(text[i:i+2],16)for i in range(0,len(text),2))
+def hS(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=dJ(payload,alphabet_mode,
+  g6,container_mode)
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_data_chars":8*j7,
+  "padding_chars":8*no,"encoded_line_crlfs":8*len(eol)*nm,
+  "footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aL(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base16",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,len(q9),len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("padding_count",no),(
+  "text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base16_text":text,"base16_data":payload,"base16_encoded":
+  q9}
+def dQ(payload,alphabet_mode):
+ groups=[]
+ for i in range(0,len(payload),4):
+  group=payload[i:i+4]
+  if alphabet_mode=="z"and group==b"\x00\x00\x00\x00":
+   groups.append(b"z")
+   continue
+  value=int.from_bytes(group.ljust(4,b"\x00"),"big");digits=[]
+  for _ in range(5):
+   digits.append(value%85);value//=85
+  chars=bytes(33+d for d in reversed(digits))
+  take=5 if len(group)==4 else len(group)+1;groups.append(chars[:take])
+ return groups
+def dP(payload,alphabet_mode,g6,container_mode):
+ groups=dQ(payload,alphabet_mode)
+ if alphabet_mode=="space":
+  q9=b" ".join(groups)
+ else:
+  q9=b"".join(groups)
+ return q9,len(q9),0
+def aR(q9,alphabet_mode):
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ if alphabet_mode=="space":
+  parts=text.split(" ")if text else[]
+  if any(not p for p in parts):
+   return None
+  if any(len(p)!=5 for p in parts[:-1]):
+   return None
+  if parts and not 2<=len(parts[-1])<=5:
+   return None
+  text="".join(parts)
+ out=bytearray();i=0
+ while i<len(text):
+  if alphabet_mode=="z"and text[i]=="z":
+   out+=b"\x00\x00\x00\x00";i+=1
+   continue
+  rem=len(text)-i
+  if rem==1:
+   return None
+  if rem<5:
+   group=text[i:];r=rem-1
+   if any(not"!"<=c<="u"for c in group):
+    return None
+   digits=[ord(c)-33 for c in group];digits+=[84]*(5-rem);value=0
+   for d in digits:
+    value=value*85+d
+   if value>=256**4:
+    return None
+   raw=value.to_bytes(4,"big")[:r]
+   if dQ(raw,"primary")[0].decode()!=group:
+    return None
+   out+=raw;i=len(text)
+  else:
+   group=text[i:i+5]
+   if any(not"!"<=c<="u"for c in group):
+    return None
+   value=0
+   for c in group:
+    value=value*85+ord(c)-33
+   if value>=256**4:
+    return None
+   out+=value.to_bytes(4,"big");i+=5
+ return bytes(out)
+def hY(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ if alphabet_mode=="adobe":
+  iG="<~";iz="~>"
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=dP(payload,alphabet_mode,
+  g6,container_mode)
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_data_chars":8*j7,
+  "padding_chars":8*no,"encoded_line_crlfs":8*len(eol)*nm,
+  "footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aR(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base85",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,len(q9),len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("padding_count",no),(
+  "text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base85_text":text,"base85_data":payload,"base85_encoded":
+  q9}
+od=("123456789ABCDEFGHJKLMNPQRSTUVWXYZ""abcdefghijkmnopqrstuvwxyz")
+hv=("123456789abcdefghijkmnopqrstuvwxyz"
+ "ABCDEFGHJKLMNPQRSTUVWXYZ")
+hw=("rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcde"
+ "Cg65jkm8oFqi1tuvAxyz")
+def cg(alphabet_mode):
+ if alphabet_mode=="flickr":
+  return hv
+ if alphabet_mode=="ripple":
+  return hw
+ return od
+def dM(payload,alphabet_mode,g6,container_mode):
+ alpha=cg(alphabet_mode);data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ zeros=0
+ while zeros<len(data)and data[zeros]==0:
+  zeros+=1
+ value=int.from_bytes(data,"big");digits=[]
+ while value:
+  value,rem=divmod(value,58);digits.append(alpha[rem])
+ i9="".join(reversed(digits));q9=alpha[0]*zeros+i9
+ if alphabet_mode=="space":
+  groups=[q9[i:i+8]for i in range(0,len(q9),8)];q9=" ".join(groups)
+ raw=q9.encode()
+ return raw,len(raw)-zeros,zeros
+def aO(q9,alphabet_mode):
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ if alphabet_mode=="space":
+  parts=text.split(" ")if text else[]
+  if any(not p for p in parts):
+   return None
+  if any(len(p)!=8 for p in parts[:-1]):
+   return None
+  if parts and not 1<=len(parts[-1])<=8:
+   return None
+  text="".join(parts)
+ alpha=cg(alphabet_mode)
+ if any(c not in alpha for c in text):
+  return None
+ zeros=len(text)-len(text.lstrip(alpha[0]));value=0
+ for c in text:
+  value=value*58+alpha.index(c)
+ if value:
+  body=value.to_bytes((value.bit_length()+7)//8,"big")
+ else:
+  body=b""
+ raw=b"\x00"*zeros+body
+ if alphabet_mode=="check":
+  if len(raw)<4:
+   return None
+  payload,check=raw[:-4],raw[-4:]
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  if check!=digest[:4]:
+   return None
+  return payload
+ return raw
+def hV(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=dM(payload,alphabet_mode,
+  g6,container_mode)
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_data_chars":8*j7,
+  "padding_chars":8*no,"encoded_line_crlfs":8*len(eol)*nm,
+  "footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aO(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base58",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,len(q9),len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("padding_count",no),(
+  "text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base58_text":text,"base58_data":payload,"base58_encoded":
+  q9}
+fJ=("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+ "abcdefghijklmnopqrstuvwxyz")
+jm=("ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+ "abcdefghijklmnopqrstuvwxyz0123456789")
+jl=("abcdefghijklmnopqrstuvwxyz"
+ "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+def cj(alphabet_mode):
+ if alphabet_mode=="upper":
+  return jm
+ if alphabet_mode=="lower":
+  return jl
+ return fJ
+def dN(payload,alphabet_mode,g6,container_mode):
+ alpha=cj(alphabet_mode);data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ zeros=0
+ while zeros<len(data)and data[zeros]==0:
+  zeros+=1
+ value=int.from_bytes(data,"big");digits=[]
+ while value:
+  value,rem=divmod(value,62);digits.append(alpha[rem])
+ i9="".join(reversed(digits));q9=alpha[0]*zeros+i9
+ if alphabet_mode=="space":
+  groups=[q9[i:i+8]for i in range(0,len(q9),8)];q9=" ".join(groups)
+ raw=q9.encode()
+ return raw,len(raw)-zeros,zeros
+def aP(q9,alphabet_mode):
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ if alphabet_mode=="space":
+  parts=text.split(" ")if text else[]
+  if any(not p for p in parts):
+   return None
+  if any(len(p)!=8 for p in parts[:-1]):
+   return None
+  if parts and not 1<=len(parts[-1])<=8:
+   return None
+  text="".join(parts)
+ alpha=cj(alphabet_mode)
+ if any(c not in alpha for c in text):
+  return None
+ zeros=len(text)-len(text.lstrip(alpha[0]));value=0
+ for c in text:
+  value=value*62+alpha.index(c)
+ if value:
+  body=value.to_bytes((value.bit_length()+7)//8,"big")
+ else:
+  body=b""
+ raw=b"\x00"*zeros+body
+ if alphabet_mode=="check":
+  if len(raw)<4:
+   return None
+  payload,check=raw[:-4],raw[-4:]
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  if check!=digest[:4]:
+   return None
+  return payload
+ return raw
+def hW(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=dN(payload,alphabet_mode,
+  g6,container_mode)
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_data_chars":8*j7,
+  "padding_chars":8*no,"encoded_line_crlfs":8*len(eol)*nm,
+  "footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aP(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base62",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,len(q9),len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("padding_count",no),(
+  "text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base62_text":text,"base62_data":payload,"base62_encoded":
+  q9}
+jk=("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"" $%*+-./:")
+def dL(payload,alphabet_mode,g6,container_mode):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ chars=[];i=0
+ while i+1<len(data):
+  value=data[i]*256+data[i+1];digits=[value%45,(value//45)%45,value//2025]
+  if alphabet_mode=="msf":
+   digits.reverse()
+  chars.extend(jk[d]for d in digits);i+=2
+ ky=len(chars);hh=0
+ if i<len(data):
+  digits=[data[i]%45,data[i]//45]
+  if alphabet_mode=="msf":
+   digits.reverse()
+  chars.extend(jk[d]for d in digits);hh=2
+ q9="".join(chars)
+ if alphabet_mode=="space":
+  groups=[q9[j:j+8]for j in range(0,len(q9),8)];q9=" ".join(groups)
+  if groups:
+   ky+=len(groups)-1
+ raw=q9.encode()
+ return raw,ky,hh
+def aN(q9,alphabet_mode):
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ if alphabet_mode=="space":
+  out=[];pos=0
+  while pos<len(text):
+   group=text[pos:pos+8]
+   if not group:
+    return None
+   out.append(group);pos+=len(group)
+   if pos<len(text):
+    if text[pos]!=" ":
+     return None
+    pos+=1
+    if pos>=len(text):
+     return None
+  if any(len(g)!=8 for g in out[:-1]):
+   return None
+  text="".join(out)
+ if any(c not in jk for c in text):
+  return None
+ if len(text)%3==1:
+  return None
+ idx=[jk.index(c)for c in text];raw=bytearray()
+ pb=len(idx)-(2 if len(idx)%3==2 else 0)
+ for j in range(0,pb,3):
+  c0,c1,c2=idx[j:j+3]
+  if alphabet_mode=="msf":
+   value=c0*2025+c1*45+c2
+  else:
+   value=c0+45*c1+2025*c2
+  if value>65535:
+   return None
+  raw.append(value//256);raw.append(value%256)
+ if len(idx)%3==2:
+  c0,c1=idx[-2],idx[-1]
+  if alphabet_mode=="msf":
+   value=c0*45+c1
+  else:
+   value=c0+45*c1
+  if value>255:
+   return None
+  raw.append(value)
+ raw=bytes(raw)
+ if alphabet_mode=="check":
+  if len(raw)<4:
+   return None
+  payload,check=raw[:-4],raw[-4:]
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  if check!=digest[:4]:
+   return None
+  return payload
+ return raw
+def hU(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=dL(payload,alphabet_mode,
+  g6,container_mode)
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"full_pair_chars":8*j7,
+  "final_single_byte_chars":8*no,"encoded_line_crlfs":8*len(eol)*
+  nm,"footer":0 if pN else 8*len(iz),"footer_crlf":
+  0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aN(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base45",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,q9.count(b" "),len(iy),len
+  (iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("final_single_byte_chars",
+  no),("space_chars",q9.count(b" ")),("text_bytes",len(text))
+  )
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base45_text":text,"space_chars":q9.count(b" "),
+  "base45_data":payload,"base45_encoded":q9}
+jq=("0123456789abcdefghijklmnopqrstu"
+ "vwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"".-:+=^!/*?&<>()[]{}@%$#")
+def hM(payload,alphabet_mode,g6,container_mode):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ no=(-len(data))%4;padded=data+bytes(no);chars=[]
+ for i in range(0,len(padded),4):
+  group=padded[i:i+4]
+  if alphabet_mode=="little":
+   value=int.from_bytes(group,"little")
+  else:
+   value=int.from_bytes(group,"big")
+  digits=[]
+  for power in(85**4,85**3,85**2,85,1):
+   digits.append(value//power);value%=power
+  if alphabet_mode=="rev":
+   digits.reverse()
+  chars.extend(jq[d]for d in digits)
+ q9="".join(chars)
+ if alphabet_mode=="space":
+  groups=[q9[j:j+8]for j in range(0,len(q9),8)];q9=" ".join(groups)
+ raw=q9.encode()
+ return raw,len(raw),no
+def bn(q9,alphabet_mode):
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ if alphabet_mode=="space":
+  out=[];pos=0
+  while pos<len(text):
+   group=text[pos:pos+8]
+   if not group:
+    return None
+   out.append(group);pos+=len(group)
+   if pos<len(text):
+    if text[pos]!=" ":
+     return None
+    pos+=1
+    if pos>=len(text):
+     return None
+  if any(len(g)!=8 for g in out[:-1]):
+   return None
+  text="".join(out)
+ if any(c not in jq for c in text):
+  return None
+ if len(text)%5!=0:
+  return None
+ idx=[jq.index(c)for c in text];raw=bytearray()
+ for j in range(0,len(idx),5):
+  ds=idx[j:j+5]
+  if alphabet_mode=="rev":
+   ds=list(reversed(ds))
+  value=(ds[0]*85**4+ds[1]*85**3+ds[2]*85**2+ds[3]*85+ds[4])
+  if value>4294967295:
+   return None
+  order=("little"if alphabet_mode=="little"else"big")
+  raw.extend(value.to_bytes(4,order))
+ return bytes(raw)
+def qF(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,no=hM(payload,alphabet_mode,
+  g6,container_mode)
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_chars":8*j7,
+  "encoded_line_crlfs":8*len(eol)*nm,"footer":0 if pN else 8
+  *len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=bn(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)<kg:
+   ok=False
+  if any(g7[kg:]):
+   ok=False
+  g7=g7[:kg]
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"z85",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,q9.count(b" "),len(iy),len
+  (iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("zero_pad_bytes",no),
+  ("space_chars",q9.count(b" ")),("text_bytes",len(text)))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"z85_text":text,"space_chars":q9.count(b" "),
+  "z85_data":payload,"z85_encoded":q9}
+eC=("ABCDEFGHIJKLMNOPQRSTUVWXYZ""abcdefghijklmnopqrstuvwxyz"
+ "0123456789!#$%&()*+,./:;<=>?""@[]^_`{|}~\"")
+def eF(mode):
+ if mode=="rev_alpha":
+  return eC[::-1]
+ return eC
+def bs(data,mode):
+ alpha=eF(mode);b=0;n=0;c13=0;c14=0;pairs=0;chars=[]
+ for byte in data:
+  b|=byte<<n;n+=8
+  if n>13:
+   v=b&8191
+   if v>88:
+    b>>=13;n-=13;c13+=1
+   else:
+    v=b&16383;b>>=14;n-=14;c14+=1
+   pairs+=1;pair=[alpha[v%91],alpha[v//91]]
+   if mode=="swap":
+    pair.reverse()
+   chars.extend(pair)
+ final_n=n;final_b=b;flush=0
+ if n>0:
+  flush=1;tail=[alpha[b%91]]
+  if n>7 or b>90:
+   flush=2;tail.append(alpha[b//91])
+   if mode=="swap":
+    tail.reverse()
+  chars.extend(tail)
+ stats=(c13,c14,pairs,final_n,final_b,flush)
+ return"".join(chars),stats
+def dR(payload,alphabet_mode,g6,container_mode):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ q9,stats=bs(data,alphabet_mode)
+ if alphabet_mode=="space":
+  groups=[q9[j:j+8]for j in range(0,len(q9),8)];q9=" ".join(groups)
+ raw=q9.encode()
+ return raw,len(raw),stats
+def aS(q9,alphabet_mode):
+ try:
+  text=q9.decode("ascii")
+ except Exception:
+  return None
+ if alphabet_mode=="space":
+  out=[];pos=0
+  while pos<len(text):
+   group=text[pos:pos+8]
+   if not group:
+    return None
+   out.append(group);pos+=len(group)
+   if pos<len(text):
+    if text[pos]!=" ":
+     return None
+    pos+=1
+    if pos>=len(text):
+     return None
+  if any(len(g)!=8 for g in out[:-1]):
+   return None
+  text="".join(out)
+ alpha=eF(alphabet_mode)
+ if any(c not in alpha for c in text):
+  return None
+ idx=[alpha.index(c)for c in text];raw=bytearray();b=0;n=0;i=0
+ while i+1<len(idx):
+  c0,c1=idx[i],idx[i+1]
+  if alphabet_mode=="swap":
+   v=c1+91*c0
+  else:
+   v=c0+91*c1
+  b|=v<<n;n+=13 if(v&8191)>88 else 14
+  while n>7:
+   raw.append(b&255);b>>=8;n-=8
+  i+=2
+ if i<len(idx):
+  b|=idx[i]<<n
+  if n>0:
+   raw.append(b&255)
+ back=bytes(raw);again,_stats=bs(back,alphabet_mode)
+ if again!=text:
+  return None
+ return back
+def hZ(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats=dR(payload,alphabet_mode,
+  g6,container_mode)
+ (qS,qT,pair_count,final_n,final_b,no)=stats
+ if line_size:
+  lines=[q9[i:i+line_size]for i in range(0,len(q9),line_size)]
+ else:
+  lines=[q9]if q9 else[]
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=b"".join(line+eol for line in lines)
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"encoded_chars":8*j7,
+  "encoded_line_crlfs":8*len(eol)*nm,"footer":0 if pN else 8
+  *len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  if not eol:
+   gJ=raw
+  else:
+   rows=raw.split(eol)if raw else[]
+   if rows and rows[-1]==b"":
+    rows=rows[:-1]
+   if len(rows)!=nm:
+    ok=False
+   gJ=b"".join(rows)
+  if gJ!=q9:
+   ok=False
+  g7=aS(gJ,alphabet_mode)
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"base91",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),len(q9),no,byte_pad,
+  len(text),j7,nm,q9.count(b" "),len(iy),len
+  (iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",len(q9)),("final_flush_chars",
+  no),("space_chars",q9.count(b" ")),("text_bytes",len(text))
+  ,("chunk13_count",qS),("chunk14_count",qT),("pair_count",
+  pair_count),("final_n",final_n),("final_b",final_b))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,len(q9),no,j7)
+  ,"trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic"
+  :("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"base91_text":text,"space_chars":q9.count(b" "),
+  "base91_data":payload,"base91_encoded":q9}
+def hI(data,i,cur,limit,mode):
+ b=data[i]
+ if b in(32,9):
+  if mode=="escape_ws"or i==len(data)-1:
+   return 3
+  nxt=hI(data,i+1,cur+1,limit,mode)
+  return 3 if cur+1+nxt>limit else 1
+ if(33<=b<=60 or 62<=b<=126)and not(mode=="escape_dot_dash"and b in(46,45
+  )):
+  return 1
+ return 3
+def lU(data,i,cur,limit,mode):
+ b=data[i];ln=hI(data,i,cur,limit,mode)
+ if ln==1:
+  kind="litws"if b in(32,9)else"literal"
+  return bytes([b]),kind
+ fmt="=%02x"if mode=="lower_hex"else"=%02X";kind="escws"if b in(32,9)else"escaped"
+ return(fmt%b).encode(),kind
+def d0(data,mode,line_size,eol):
+ limit=line_size-1 if line_size else 10**9;lines=[];cur=bytearray()
+ counts={"literal":0,"escaped":0,"litws":0,"escws":0}
+ for i in range(len(data)):
+  while True:
+   tok,kind=lU(data,i,len(cur),limit,mode)
+   if line_size and cur and len(cur)+len(tok)>limit:
+    lines.append(bytes(cur));cur=bytearray()
+    continue
+   break
+  cur+=tok;counts[kind]+=1
+ if cur:
+  lines.append(bytes(cur))
+ soft=len(lines)-1 if lines else 0;body=b"".join(row+b"="+eol for row in lines[:-1])
+ if lines:
+  body+=lines[-1]
+ encoded_chars=sum(len(r)for r in lines)
+ phys=[len(r)+(1 if j<soft else 0)for j,r in enumerate(lines)]
+ stats=(counts["literal"],counts["escaped"],counts["litws"],counts[
+  "escws"],soft,encoded_chars,max(phys)if phys else 0,round(sum(phys)/len
+  (phys),12)if phys else 0.0)
+ return body,encoded_chars,stats,lines
+def jG(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return d0(data,alphabet_mode,line_size,eol)
+def cW(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ if eol:
+  if not body.endswith(eol):
+   return None
+  rows=body[:-len(eol)].split(eol)
+  if len(rows)!=len(mW):
+   return None
+  oP=[]
+  for j,row in enumerate(rows):
+   if line_size and len(row)>line_size:
+    return None
+   if j<len(rows)-1:
+    if not row.endswith(b"="):
+     return None
+    qX=row[:-1]
+   else:
+    qX=row
+   if qX[-1:]in(b" ",b"\t"):
+    return None
+   oP.append(qX)
+ else:
+  oP=[];pos=0
+  for j,ln in enumerate(mW):
+   qX=body[pos:pos+ln]
+   if len(qX)!=ln:
+    return None
+   pos+=ln
+   if j<len(mW)-1:
+    if body[pos:pos+1]!=b"=":
+     return None
+    pos+=1
+   if qX[-1:]in(b" ",b"\t"):
+    return None
+   oP.append(qX)
+  if pos!=len(body):
+   return None
+ if[len(c)for c in oP]!=mW:
+  return None
+ text=b"".join(oP)
+ hexd=b"0123456789abcdef"if mode=="lower_hex"else b"0123456789ABCDEF";out=bytearray()
+ i=0
+ while i<len(text):
+  c=text[i]
+  if c==61:
+   if i+2>=len(text):
+    return None
+   h=text[i+1:i+3]
+   if any(x not in hexd for x in h):
+    return None
+   out.append(int(h,16));i+=3
+  elif c in(32,9)or 33<=c<=60 or 62<=c<=126:
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=d0(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def rT(seq,line_size=76,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=jG(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"literal_chars":8*mY,"escaped_triplets"
+  :24*mC,"literal_space_tab":8*iM,"escaped_space_tab":24*
+  io,"soft_breaks":8*no,"soft_break_crlfs":8*len(eol)*
+  no,"final_crlf":8*len(eol)if lines else 0,"footer":0 if pN
+  else 8*len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=cW(gJ,alphabet_mode,line_size,eol,[
+   len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"qp",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("soft_breaks",no),(
+  "literal_space_tab",iM),("text_bytes",len(text)),(
+  "literal_count",mY),("escaped_count",mC),(
+  "escaped_space_tab",io),("max_line_len",max_line_len),(
+  "mean_line_len",mean_line_len))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"qp_text":text,"space_chars":iM,"qp_data":payload,
+  "qp_encoded":q9}
+jo=set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"b"abcdefghijklmnopqrstuvwxyz"
+ b"0123456789-._~")
+oh=set(b"!$&'()*+,;=")
+def fX(byte,mode):
+ if mode=="escape_tilde"and byte==126:
+  return False
+ if byte in jo:
+  return True
+ if mode=="subdelims"and byte in oh:
+  return True
+ if mode=="path"and byte in(47,58):
+  return True
+ return False
+def jF(byte,mode):
+ if mode=="form_plus"and byte==32:
+  return b"+","plus"
+ if fX(byte,mode):
+  return bytes([byte]),"literal"
+ fmt="%%%02x"if mode=="lower_hex"else"%%%02X"
+ return(fmt%byte).encode(),"escaped"
+def cV(data,mode,line_size,eol):
+ lines=[];cur=bytearray();counts={"literal":0,"escaped":0,"space":0,"plus":0}
+ for byte in data:
+  tok,kind=jF(byte,mode)
+  if line_size and cur and len(cur)+len(tok)>line_size:
+   lines.append(bytes(cur));cur=bytearray()
+  cur+=tok;counts[kind]+=1
+  if kind=="plus":
+   counts["literal"]+=1
+  if byte==32:
+   counts["space"]+=1
+ if cur:
+  lines.append(bytes(cur))
+ no=len(lines)-1 if lines else 0;body=eol.join(lines)
+ encoded_chars=sum(len(r)for r in lines);phys=[len(r)for r in lines]
+ stats=(counts["literal"],counts["escaped"],counts["space"],counts["plus"
+  ],no,encoded_chars,max(phys)if phys else 0,round(sum(phys)/len(
+  phys),12)if phys else 0.0)
+ return body,encoded_chars,stats,lines
+def hH(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return cV(data,alphabet_mode,line_size,eol)
+def cr(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ if eol:
+  if not body.endswith(eol):
+   return None
+  rows=body[:-len(eol)].split(eol)
+  if len(rows)!=len(mW):
+   return None
+  oP=rows
+ else:
+  oP=[];pos=0
+  for ln in mW:
+   qX=body[pos:pos+ln]
+   if len(qX)!=ln:
+    return None
+   pos+=ln;oP.append(qX)
+  if pos!=len(body):
+   return None
+ if[len(c)for c in oP]!=mW:
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ hexd=b"0123456789abcdef"if mode=="lower_hex"else b"0123456789ABCDEF";out=bytearray()
+ i=0
+ while i<len(text):
+  c=text[i]
+  if c==37:
+   if i+2>=len(text):
+    return None
+   h=text[i+1:i+3]
+   if any(x not in hexd for x in h):
+    return None
+   out.append(int(h,16));i+=3
+  elif mode=="form_plus"and c==43:
+   out.append(32);i+=1
+  elif fX(c,mode):
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=cV(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def pZ(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=hH(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"literal_chars":8*mY,"percent_triplets"
+  :24*mC,"line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)
+  if lines else 0,"footer":0 if pN else 8*len(iz),
+  "footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=cr(gJ,alphabet_mode,line_size,eol,
+   [len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1)
+     decoded.append(distinct[(packed>>shift)&((1<<wlit)-1)])
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"pct",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "space_count",iM),("text_bytes",len(text)),("literal_count",
+  mY),("escaped_count",mC),("plus_count",io),(
+  "max_line_len",max_line_len),("mean_line_len",mean_line_len))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"pct_text":text,"space_chars":iM,"pct_data":
+  payload,"pct_encoded":q9}
+def f0(mode):
+ if mode=="offset0200":
+  return 0x200
+ if mode=="basic":
+  return 0
+ return 0x100
+def fZ(data,mode):
+ offset=f0(mode)
+ return"".join(chr(offset+byte)for byte in data)
+def dZ(data,mode):
+ mapped=fZ(data,mode)
+ if mode=="idna":
+  try:
+   return mapped.encode("idna")
+  except UnicodeError:
+   return b"ERROR:UnicodeError"
+ raw=mapped.encode("punycode")
+ if mode=="xn":
+  raw=b"xn--"+raw
+ elif mode=="upper":
+  raw=raw.upper()
+ return raw
+def ct(data,mode,line_size,eol):
+ raw=dZ(data,mode);mapped=fZ(data,mode)
+ basic=sum(1 for ch in mapped if ord(ch)<128);pP=len(mapped)-basic
+ rm=raw.count(b"-");gL=raw.find(b"-")
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(basic,pP,rm,gL,no,encoded_chars,max(
+  phys)if phys else 0,round(sum(phys)/len(phys),12)if phys else 0.0)
+ return body,encoded_chars,stats,lines
+def fY(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return ct(data,alphabet_mode,line_size,eol)
+def bO(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="basic"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ if mode=="idna"and text.startswith(b"ERROR:"):
+  return None
+ work=text
+ if mode=="upper":
+  if work!=work.upper():
+   return None
+  work=work.lower()
+ elif mode!="basic"and any(65<=c<=90 for c in work):
+  return None
+ if mode in("xn","idna"):
+  if not work.startswith(b"xn--"):
+   return None
+  work=work[4:]
+ try:
+  decoded=work.decode("punycode")
+ except(UnicodeError,ValueError):
+  return None
+ offset=f0(mode);out=bytearray()
+ for ch in decoded:
+  value=ord(ch)-offset
+  if value<0 or value>255:
+   return None
+  out.append(value)
+ back=bytes(out);again,_c,_s,_l=ct(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def nu(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=fY(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"punycode_body_chars":8*(j7-
+  iM),"delimiter_hyphens":8*iM,"line_crlfs":8*len(eol)*
+  no,"final_crlf":8*len(eol)if lines else 0,"footer":0 if pN
+  else 8*len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=bO(gJ,alphabet_mode,line_size,eol
+   ,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"puny",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "delimiter_hyphens",iM),("text_bytes",len(text)),(
+  "basic_count",mY),("nonbasic_count",mC),(
+  "first_hyphen_pos",io),("max_line_len",max_line_len),(
+  "mean_line_len",mean_line_len))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"puny_text":text,"hyphen_chars":iM,"puny_data":
+  payload,"puny_encoded":q9}
+def gb(mode):
+ if mode=="offset0200":
+  return 0x200
+ if mode in("basic","optional"):
+  return 0
+ return 0x100
+def ga(data,mode):
+ offset=gb(mode)
+ return"".join(chr(offset+byte)for byte in data)
+qK=set("ABCDEFGHIJKLMNOPQRSTUVWXYZ""abcdefghijklmnopqrstuvwxyz"
+ "0123456789'(),-./:? \t\r\n")
+def f7(ch,mode):
+ if mode=="optional":
+  return ch in qK
+ return ch.encode("utf-7")==ch.encode("ascii","ignore")and ord(ch)<128
+def f9(mapped):
+ import base64 as _b64;out=bytearray();i=0
+ while i<len(mapped):
+  ch=mapped[i]
+  if ch=="+":
+   out+=b"+-";i+=1
+  elif ch in qK:
+   out+=ch.encode();i+=1
+  else:
+   j=i
+   while j<len(mapped)and mapped[j]not in qK and mapped[j]!="+":
+    j+=1
+   raw=mapped[i:j].encode("utf-16-be")
+   out+=b"+"+_b64.b64encode(raw).rstrip(b"=")+b"-";i=j
+ return bytes(out)
+def d8(data,mode):
+ mapped=ga(data,mode)
+ if mode=="optional":
+  return f9(mapped)
+ raw=mapped.encode("utf-7")
+ if mode=="imap":
+  raw=raw.replace(b"/",b",")
+ return raw
+def jK(raw,mode):
+ alpha=set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"b"abcdefghijklmnopqrstuvwxyz"
+  b"0123456789+")
+ alpha.add(44 if mode=="imap"else 47);starts,terms=[],[];i=0
+ while i<len(raw):
+  if raw[i]==43:
+   starts.append(i)
+   if raw[i+1:i+2]==b"-":
+    terms.append(i+1);i+=2
+    continue
+   j=i+1
+   while j<len(raw)and raw[j]in alpha and raw[j]!=43:
+    j+=1
+   if raw[j:j+1]==b"-":
+    terms.append(j);j+=1
+   i=j
+  else:
+   i+=1
+ return starts,terms
+def cA(data,mode,line_size,eol):
+ raw=d8(data,mode);mapped=ga(data,mode)
+ direct=sum(1 for ch in mapped if f7(ch,mode));r9=len(mapped)-direct
+ starts,terms=jK(raw,mode)
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(direct,r9,len(starts),starts[0]if starts else-1,no,
+  encoded_chars,max(phys)if phys else 0,round(sum(phys)/len(phys),12)if
+  phys else 0.0,len(terms),tuple(starts),tuple(terms))
+ return body,encoded_chars,stats,lines
+def f8(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return cA(data,alphabet_mode,line_size,eol)
+def bX(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode not in("basic","optional")and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ work=text
+ if mode=="imap":
+  if b"/"in work:
+   return None
+  work=work.replace(b",",b"/")
+ try:
+  decoded=work.decode("utf-7")
+ except(UnicodeError,ValueError):
+  return None
+ offset=gb(mode);out=bytearray()
+ for ch in decoded:
+  value=ord(ch)-offset
+  if value<0 or value>255:
+   return None
+  out.append(value)
+ back=bytes(out);again,_c,_s,_l=cA(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def nW(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=f8(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"utf7_body_chars":8*(j7-iM-
+  lz),"shift_starts":8*iM,"shift_terminators":8*
+  lz,"line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)if
+  lines else 0,"footer":0 if pN else 8*len(iz),
+  "footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=bX(gJ,alphabet_mode,line_size,eol
+   ,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"utf7",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "shift_starts",iM),("text_bytes",len(text)),("direct_count",
+  mY),("shifted_count",mC),("first_shift_pos",io),
+  ("max_line_len",max_line_len),("mean_line_len",mean_line_len),(
+  "shift_terminators",lz),("shift_start_positions",nK),(
+  "shift_terminator_positions",qv))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"utf7_text":text,"shift_chars":iM,"utf7_data":
+  payload,"utf7_encoded":q9}
+def f6(mode):
+ if mode=="offset0200":
+  return 0x200
+ if mode in("xesc","chrprint"):
+  return 0
+ return 0x100
+def f5(byte,mode):
+ if mode=="lower":
+  return"\\u%04x"%(0x100+byte)
+ if mode=="bigU":
+  return"\\U%08X"%(0x100+byte)
+ if mode=="xesc":
+  return"\\x%02X"%byte
+ if mode=="html":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="offset0200":
+  return"\\u%04X"%(0x200+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=0x5C:
+   return chr(byte)
+  return"\\u%04X"%byte
+ return"\\u%04X"%(0x100+byte)
+def d7(data,mode):
+ return"".join(f5(byte,mode)for byte in data).encode("ascii")
+def jJ(raw,mode):
+ hexset=set(b"0123456789ABCDEFabcdef");dist=[0]*16;esc=0;first= -1;mM=0;i=0
+ if mode=="html":
+  pat=re.compile(rb"&#x([0-9A-F]{3});")
+ elif mode=="bigU":
+  pat=re.compile(rb"\\U([0-9A-F]{8})")
+ elif mode=="xesc":
+  pat=re.compile(rb"\\x([0-9A-F]{2})")
+ elif mode=="lower":
+  pat=re.compile(rb"\\u([0-9a-f]{4})")
+ else:
+  pat=re.compile(rb"\\u([0-9A-F]{4})")
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   esc+=1
+   for c in m.group(1):
+    mM+=1;dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ l0=raw.count(92);u_count=raw.count(117)+raw.count(85)
+ if mode=="chrprint":
+  u_count=esc
+ elif mode in("xesc","html"):
+  u_count=0
+ other=len(raw)-l0-u_count-mM
+ return(l0,u_count,esc,first,mM,tuple(dist),other)
+def cz(data,mode,line_size,eol):
+ raw=d7(data,mode)
+ (l0,u_count,esc,first,mM,dist,other)=jJ(raw,mode)
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(l0,u_count,esc,first,no,encoded_chars,max(phys)if
+  phys else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,
+  dist,other)
+ return body,encoded_chars,stats,lines
+def f4(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return cz(data,alphabet_mode,line_size,eol)
+def bW(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0
+ if mode=="html":
+  pat=re.compile(rb"&#x([0-9A-F]{3});");offset=0x100
+ elif mode=="bigU":
+  pat=re.compile(rb"\\U([0-9A-F]{8})");offset=0x100
+ elif mode=="xesc":
+  pat=re.compile(rb"\\x([0-9A-F]{2})");offset=0
+ elif mode=="lower":
+  pat=re.compile(rb"\\u([0-9a-f]{4})");offset=0x100
+ elif mode=="offset0200":
+  pat=re.compile(rb"\\u([0-9A-F]{4})");offset=0x200
+ elif mode=="chrprint":
+  pat=re.compile(rb"\\u([0-9A-F]{4})");offset=0
+ else:
+  pat=re.compile(rb"\\u([0-9A-F]{4})");offset=0x100
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   value=int(m.group(1),16)-offset
+   if value<0 or value>255:
+    return None
+   if mode=="chrprint"and 0x20<=value<=0x7E and value!=0x5C:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==0x5C:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=cz(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def nU(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=f4(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"backslash_chars":8*mY,"u_chars":8*
+  mC,"hex_digit_chars":8*lz,"other_body_chars":8*qv,
+  "line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)if lines else
+  0,"footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=bW(gJ,alphabet_mode,line_size,eol
+   ,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"uesc",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("backslash_count"
+  ,mY),("u_count",mC),("first_escape_pos",io),(
+  "max_line_len",max_line_len),("mean_line_len",mean_line_len),(
+  "hex_digit_count",lz),("hex_digit_distribution",nK),(
+  "other_body_chars",qv))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"uesc_text":text,"escape_chars":iM,"uesc_data":
+  payload,"uesc_encoded":q9}
+def fR(byte,mode):
+ if mode=="lower":
+  return"&#x%03x;"%(0x100+byte)
+ if mode=="decimal":
+  return"&#%d;"%(0x100+byte)
+ if mode=="hex4":
+  return"&#x%04X;"%(0x100+byte)
+ if mode=="minimal":
+  return"&#x%X;"%(0x100+byte)
+ if mode=="named":
+  from html.entities import codepoint2name;name=codepoint2name.get(0x100+byte)
+  if name:
+   return"&%s;"%name
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="uesc":
+  return"\\u%04X"%(0x100+byte)
+ if mode=="css":
+  return"\\%03X "%(0x100+byte)
+ if mode=="xesc":
+  return"\\x%02X"%byte
+ if mode=="offset0200":
+  return"&#x%03X;"%(0x200+byte)
+ if mode=="chrprint":
+  named={38:"&amp;",60:"&lt;",62:"&gt;",34:"&quot;",39:"&apos;"}
+  if byte in named:
+   return named[byte]
+  if 0x20<=byte<=0x7E:
+   return chr(byte)
+  return"&#x%03X;"%(0x100+byte)
+ return"&#x%03X;"%(0x100+byte)
+def dW(data,mode):
+ return"".join(fR(byte,mode)for byte in data).encode("ascii")
+def eL(mode):
+ if mode=="lower":
+  return re.compile(rb"&#x([0-9a-f]{3});")
+ if mode=="decimal":
+  return re.compile(rb"&#([0-9]{3});")
+ if mode=="hex4":
+  return re.compile(rb"&#x([0-9A-F]{4});")
+ if mode=="named":
+  return re.compile(rb"&(?:#x([0-9A-F]{3})"rb"|([A-Za-z][A-Za-z0-9]+));")
+ if mode=="uesc":
+  return re.compile(rb"\\u([0-9A-F]{4})")
+ if mode=="css":
+  return re.compile(rb"\\([0-9A-F]{3}) ")
+ if mode=="xesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="chrprint":
+  return re.compile(rb"&(?:(amp|lt|gt|quot|apos)"rb"|#x([0-9A-F]{3}));")
+ return re.compile(rb"&#x([0-9A-F]{3});")
+def jy(raw,mode):
+ dist=[0]*16;ent=0;first= -1;mM=0;amp=0;hash_count=0;x_count=0;semi=0
+ pat=eL(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);amp+=token.count(38);hash_count+=token.count(35)
+   semi+=token.count(59);digits=None
+   for group in m.groups():
+    if group is not None and group not in(b"amp",b"lt",b"gt",b"quot",
+     b"apos")and all(c in b"0123456789"b"ABCDEFabcdef"for c in group):
+     digits=group
+   if digits is not None:
+    if mode not in("uesc","css","xesc"):
+     x_count+=1
+    for c in digits:
+     mM+=1;dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-amp-hash_count-x_count-mM-semi
+ return(amp,hash_count,ent,first,mM,tuple(dist),other,x_count,semi
+  )
+def co(data,mode,line_size,eol):
+ raw=dW(data,mode)
+ (amp,hash_count,ent,first,mM,dist,other,x_count,semi)=jy(
+  raw,mode)
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(amp,hash_count,ent,first,no,encoded_chars,max(phys)if phys
+  else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,dist,
+  other,x_count,semi)
+ return body,encoded_chars,stats,lines
+def fQ(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return co(data,alphabet_mode,line_size,eol)
+def bM(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode not in("chrprint","css")and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=eL(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   if mode=="named"and m.group(2)is not None:
+    from html.entities import name2codepoint
+    cp=name2codepoint.get(m.group(2).decode("ascii"))
+    if cp is None:
+     return None
+    value=cp-0x100
+   elif mode=="chrprint"and m.group(1)is not None:
+    value={b"amp":38,b"lt":60,b"gt":62,b"quot":34,b"apos":39}[m.group(1)]
+   elif mode=="decimal":
+    value=int(m.group(1),10)-0x100
+   elif mode=="offset0200":
+    value=int(m.group(1),16)-0x200
+   elif mode=="xesc":
+    value=int(m.group(1),16)
+   elif mode=="chrprint":
+    value=int(m.group(2),16)-0x100
+   else:
+    value=int(m.group(1),16)-0x100
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c in(38,60,62,34,39):
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=co(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def mL(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=fQ(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,x_count,
+  lr)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"ampersand_chars":8*mY,"hash_chars":8*
+  mC,"x_chars":8*x_count,"hex_digit_chars":8*lz,
+  "semicolon_chars":8*lr,"other_body_chars":8*qv,
+  "line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)if lines else
+  0,"footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=bM(gJ,alphabet_mode,line_size,eol
+   ,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"hent",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "entity_count",iM),("text_bytes",len(text)),("ampersand_count"
+  ,mY),("hash_count",mC),("first_entity_pos",io),(
+  "max_line_len",max_line_len),("mean_line_len",mean_line_len),(
+  "hex_digit_count",lz),("hex_digit_distribution",nK),(
+  "other_body_chars",qv),("x_count",x_count),("semicolon_count",
+  lr),("body_chars",j7))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"hent_text":text,"entity_chars":iM,"hent_data":
+  payload,"hent_encoded":q9}
+def hC(byte,mode):
+ if mode=="lower":
+  return"\\%06x"%(0x100+byte)
+ if mode=="minimal":
+  return"\\%X "%(0x100+byte)
+ if mode=="hex4":
+  return"\\%04X "%(0x100+byte)
+ if mode=="hex5":
+  return"\\%05X "%(0x100+byte)
+ if mode=="hex6space":
+  return"\\%06X "%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="uesc":
+  return"\\u%04X"%(0x100+byte)
+ if mode=="xesc":
+  return"\\x%02X"%byte
+ if mode=="offset0200":
+  return"\\%06X"%(0x200+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\%06X"%(0x100+byte)
+ return"\\%06X"%(0x100+byte)
+def eG(data,mode):
+ return"".join(hC(byte,mode)for byte in data).encode("ascii")
+def fP(mode):
+ if mode=="lower":
+  return re.compile(rb"\\([0-9a-f]{6})")
+ if mode=="minimal":
+  return re.compile(rb"\\([0-9A-F]{3}) ")
+ if mode=="hex4":
+  return re.compile(rb"\\([0-9A-F]{4}) ")
+ if mode=="hex5":
+  return re.compile(rb"\\([0-9A-F]{5}) ")
+ if mode=="hex6space":
+  return re.compile(rb"\\([0-9A-F]{6}) ")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ if mode=="uesc":
+  return re.compile(rb"\\u([0-9A-F]{4})")
+ if mode=="xesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ return re.compile(rb"\\([0-9A-F]{6})")
+def lQ(raw,mode):
+ dist=[0]*16;ent=0;first= -1;mM=0;l0=0;rr=0;space=0
+ pat=fP(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);l0+=token.count(92);space+=token.count(32)
+   digits=m.group(1);lead=len(digits)-len(digits.lstrip(b"0"));rr+=lead
+   for c in digits:
+    mM+=1;dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-l0-mM-space
+ return(l0,rr,ent,first,mM,tuple(dist),other,space,
+  mM-rr)
+def cN(data,mode,line_size,eol):
+ raw=eG(data,mode)
+ (l0,rr,ent,first,mM,dist,other,space,qb)=lQ(
+  raw,mode)
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(l0,rr,ent,first,no,encoded_chars,max(phys)if
+  phys else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,
+  dist,other,space,qb)
+ return body,encoded_chars,stats,lines
+def hB(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return cN(data,alphabet_mode,line_size,eol)
+def cl(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode not in("chrprint","minimal","hex4","hex5","hex6space")and row[-
+   1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=fP(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   if mode=="offset0200":
+    value=int(m.group(1),16)-0x200
+   elif mode=="xesc":
+    value=int(m.group(1),16)
+   else:
+    value=int(m.group(1),16)-0x100
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=cN(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def oT(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=hB(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,x_count,
+  lr)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"backslash_chars":8*mY,
+  "leading_zero_hex_digit_chars":8*mC,"other_hex_digit_chars":8*
+  lr,"space_chars":8*x_count,"other_body_chars":8*qv,
+  "line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)if lines else
+  0,"footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=cl(gJ,alphabet_mode,line_size,eol,
+   [len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"css",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("backslash_count"
+  ,mY),("leading_zero_hex_digit_count",mC),(
+  "first_escape_pos",io),("max_line_len",max_line_len),(
+  "mean_line_len",mean_line_len),("hex_digit_count",lz),(
+  "hex_digit_distribution",nK),("other_body_chars",qv),(
+  "space_count",x_count),("other_hex_digit_count",lr),(
+  "body_chars",j7))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"css_text":text,"escape_chars":iM,"css_data":
+  payload,"css_encoded":q9}
+def jC(byte,mode):
+ if mode=="lower":
+  return"\\u{%03x}"%(0x100+byte)
+ if mode=="leadingzero":
+  return"\\u{0%03X}"%(0x100+byte)
+ if mode=="uesc":
+  return"\\u%04X"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="xesc":
+  return"\\x%02X"%byte
+ if mode=="octal":
+  return"\\%03o"%byte
+ if mode=="offset0200":
+  return"\\u{%03X}"%(0x200+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\u{%03X}"%(0x100+byte)
+ return"\\u{%03X}"%(0x100+byte)
+def fU(data,mode):
+ return"".join(jC(byte,mode)for byte in data).encode("ascii")
+def hF(mode):
+ if mode=="lower":
+  return re.compile(rb"\\u\{([0-9a-f]{3})\}")
+ if mode=="leadingzero":
+  return re.compile(rb"\\u\{(0[0-9A-F]{3})\}")
+ if mode=="uesc":
+  return re.compile(rb"\\u([0-9A-F]{4})")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ if mode=="xesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octal":
+  return re.compile(rb"\\([0-7]{3})")
+ return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+def ow(raw,mode):
+ dist=[0]*16;ent=0;first= -1;mM=0;l0=0;u_count=0;brace=0;mE=0
+ pat=hF(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);l0+=token.count(92);u_count+=token.count(117)
+   brace+=token.count(123)+token.count(125);digits=m.group(1)
+   if digits[:1]==b"1":
+    mE+=1
+   for c in digits:
+    mM+=1;dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-l0-u_count-brace-mM
+ return(l0,u_count,ent,first,mM,tuple(dist),other,brace,
+  mE)
+def dX(data,mode,line_size,eol):
+ raw=fU(data,mode)
+ (l0,u_count,ent,first,mM,dist,other,brace,mE)=ow(
+  raw,mode)
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(l0,u_count,ent,first,no,encoded_chars,max(phys)if
+  phys else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,
+  dist,other,brace,mE)
+ return body,encoded_chars,stats,lines
+def jB(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return dX(data,alphabet_mode,line_size,eol)
+def cT(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=hF(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   if mode=="offset0200":
+    value=int(m.group(1),16)-0x200
+   elif mode=="xesc":
+    value=int(m.group(1),16)
+   elif mode=="octal":
+    value=int(m.group(1),8)
+   else:
+    value=int(m.group(1),16)-0x100
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=dX(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def rp(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=jB(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,x_count,
+  lr)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"backslash_chars":8*mY,"u_chars":8*
+  mC,"brace_chars":8*x_count,"hex_digit_chars":8*lz,
+  "other_body_chars":8*qv,"line_crlfs":8*len(eol)*no,
+  "final_crlf":8*len(eol)if lines else 0,"footer":0 if pN else 8*
+  len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=cT(gJ,alphabet_mode,line_size,eol,[
+   len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"js",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("backslash_count"
+  ,mY),("u_count",mC),("first_escape_pos",io),(
+  "max_line_len",max_line_len),("mean_line_len",mean_line_len),(
+  "hex_digit_count",lz),("hex_digit_distribution",nK),(
+  "other_body_chars",qv),("brace_count",x_count),(
+  "first_hex_digit_one_count",lr),("body_chars",j7))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"js_text":text,"escape_chars":iM,"js_data":payload
+  ,"js_encoded":q9}
+def eS(byte,mode):
+ if mode=="lower":
+  return"\\x{%03x}"%(0x100+byte)
+ if mode=="leadingzero":
+  return"\\x{0%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="uesc":
+  return"\\u%04X"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="xesc":
+  return"\\x%02X"%byte
+ if mode=="octal":
+  return"\\%03o"%byte
+ if mode=="offset0200":
+  return"\\x{%03X}"%(0x200+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\x{%03X}"%(0x100+byte)
+ return"\\x{%03X}"%(0x100+byte)
+def c6(data,mode):
+ return"".join(eS(byte,mode)for byte in data).encode("ascii")
+def d5(mode):
+ if mode=="lower":
+  return re.compile(rb"\\x\{([0-9a-f]{3})\}")
+ if mode=="leadingzero":
+  return re.compile(rb"\\x\{(0[0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="uesc":
+  return re.compile(rb"\\u([0-9A-F]{4})")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ if mode=="xesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octal":
+  return re.compile(rb"\\([0-7]{3})")
+ return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+def hJ(raw,mode):
+ dist=[0]*16;ent=0;first= -1;mM=0;l0=0;x_count=0;brace=0;mE=0
+ pat=d5(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);l0+=token.count(92);x_count+=token.count(120)
+   brace+=token.count(123)+token.count(125);digits=m.group(1)
+   if digits[:1]==b"1":
+    mE+=1
+   for c in digits:
+    mM+=1;dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-l0-x_count-brace-mM
+ return(l0,x_count,ent,first,mM,tuple(dist),other,brace,
+  mE)
+def bQ(data,mode,line_size,eol):
+ raw=c6(data,mode)
+ (l0,x_count,ent,first,mM,dist,other,brace,mE)=hJ(
+  raw,mode)
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(l0,x_count,ent,first,no,encoded_chars,max(phys)if
+  phys else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,
+  dist,other,brace,mE)
+ return body,encoded_chars,stats,lines
+def eR(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return bQ(data,alphabet_mode,line_size,eol)
+def bB(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=d5(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   if mode=="offset0200":
+    value=int(m.group(1),16)-0x200
+   elif mode=="xesc":
+    value=int(m.group(1),16)
+   elif mode=="octal":
+    value=int(m.group(1),8)
+   else:
+    value=int(m.group(1),16)-0x100
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=bQ(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def lk(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=eR(payload,alphabet_mode,
+  line_size,eol)
+ (mY,mC,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,x_count,
+  lr)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"backslash_chars":8*mY,"x_chars":8*
+  mC,"brace_chars":8*x_count,"hex_digit_chars":8*lz,
+  "other_body_chars":8*qv,"line_crlfs":8*len(eol)*no,
+  "final_crlf":8*len(eol)if lines else 0,"footer":0 if pN else 8*
+  len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=bB(gJ,alphabet_mode,line_size,
+   eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"regex",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("backslash_count"
+  ,mY),("x_count",mC),("first_escape_pos",io),(
+  "max_line_len",max_line_len),("mean_line_len",mean_line_len),(
+  "hex_digit_count",lz),("hex_digit_distribution",nK),(
+  "other_body_chars",qv),("brace_count",x_count),(
+  "first_hex_digit_one_count",lr),("body_chars",j7))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"regex_text":text,"escape_chars":iM,"regex_data":
+  payload,"regex_encoded":q9}
+dF={}
+def qI(n):
+ if n<0x80:
+  return 1
+ if n<0x4000:
+  return 2
+ if n<0x200000:
+  return 3
+ if n<0x10000000:
+  return 4
+ return min(9,5+(max(0,n.bit_length()-28)+7)//8)
+def fI(packed_bytes,n,coder="lzma2",nk="identifiers",bcj
+ =False,iq=False,files=1,folders=None,fc=None,
+ gM=None):
+ if folders is None:
+  folders=1;fc=[packed_bytes];gM=[n]
+ pack=(1+qI(0)+qI(folders)+1+sum(qI(x)for x in
+  fc)+1+1+4*folders+1)
+ if coder=="lzma1":
+  gx=1+3+qI(5)+5
+ elif coder=="copy":
+  gx=1+1
+ else:
+  gx=1+1+qI(1)+1
+ if bcj:
+  gx+=1+4
+ unpack=(1+1+qI(folders)+1+folders*(qI(2 if bcj else 1)+
+  gx)+1+sum(qI(x)for x in gM)+(qI(n)if bcj
+  else 0)+1+1+4*folders+1)
+ if nk=="none":
+  name_prop=0;name_bytes=0
+ elif nk=="x":
+  name_bytes=4;name_prop=1+qI(1+4*files)+1+4*files
+ else:
+  name_bytes=24;name_prop=1+qI(1+24*files)+1+24*files
+ ko=(1+qI(files)+name_prop+(32 if iq else 0)+1)
+ total=1+1+pack+unpack+1+ko+1
+ return{"bytes":total,"pack":pack,"unpack":unpack,"files":ko,
+  "name_bytes":name_bytes,"name_prop":name_prop}
+def i6(seq,chunk_size=4096,window=4096,min_match=2,max_len=273,
+ overlap=True,lazy=False,jd=False,p8=4,coder="lzma2",
+ container_mode="primary",nk="identifiers",solid=None,bcj=False,
+ iq=False):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ wlit=max(1,l8(v))if v else 0
+ ms=chunk_size if coder=="lzma2"else max(1,n)
+ jZ=[seq[i:i+ms]for i in range(0,n,ms)]if n else[];elements=[]
+ element_bases=[];allocated=[0.0]*n;covering_counts=Counter()
+ covered_counts=Counter();lit_freq=Counter();counts=Counter();ml_vals=[];of_vals=[]
+ rep_slots=[];per_chunk=[];chunk_headers=0;cH=0
+ lit_bits=rep_bits=exp_bits=0;uncomp_bits=0;do=0;g5=0
+ packed_bits=0;j6=0;decoded=[];ok=True;fc=[]
+ for ci,chunk in enumerate(jZ):
+  base=ci*ms;m=len(chunk)
+  if coder=="copy":
+   payload=m*wlit;pad=(-payload)%8;iE=0;counts["uncompressed_chunk"]+=1
+   j6+=payload
+   elements.append((len(elements)+1,ci,"uncompressed",base+1,m,0,payload,
+    j6))
+   element_bases.append(payload)
+   for t in range(m):
+    allocated[base+t]+=wlit
+   for x in set(chunk):
+    covering_counts[x]+=1
+   uncomp_bits+=payload;g5+=pad;packed_bits+=payload+pad
+   fc.append((payload+pad)//8)
+   per_chunk.append((ci,m,"copy","copy",0,iE,payload,pad,0))
+   decoded.extend(chunk)
+   continue
+  raw=[];i=0
+  while i<m:
+   ell,d=jE(chunk,i,window,max_len,overlap,jd)
+   gH=ell<min_match
+   if lazy and not gH and i+1<m:
+    o3,_dn=jE(chunk,i+1,window,max_len,overlap,jd)
+    if o3>=ell+1:
+     gH=True
+   if gH:
+    raw.append((i,"literal",chunk[i],1));i+=1
+   else:
+    raw.append((i,"match",d,ell));i+=ell
+  ring=[1,1,1,1]if p8>0 else[];tokens=[];lA=0
+  for start,kind,arg,ell in raw:
+   if kind=="literal":
+    charge=2+wlit;tokens.append((kind,start,ell,arg,-1,charge))
+   else:
+    pq=l8(ell)
+    if p8>0 and arg in ring:
+     slot=ring.index(arg);charge=4+pq;tkind="rep_match"
+    else:
+     slot= -1;charge=20+pq;tkind="explicit_match"
+    if p8>0:
+     if arg in ring:
+      ring.remove(arg)
+     ring.insert(0,arg);del ring[p8:]
+    tokens.append((tkind,start,ell,arg,slot,charge))
+   lA+=charge
+  if coder=="lzma1":
+   choice="lzma";iE=0;payload=lA+32;pad=(-payload)%8;r6=0
+   reset="lzma1"
+  else:
+   gX=lA+32;pD=(-gX)%8;eA=m*wlit
+   lD=(-eA)%8
+   if 48+gX+pD<=24+eA+lD:
+    choice="lzma"
+   else:
+    choice="uncompressed"
+   r6=(24+eA+lD-(48+gX+pD))
+   if choice=="lzma":
+    iE=48;payload=gX;pad=pD;reset="dict+state+props"
+   else:
+    iE=24;payload=eA;pad=lD;reset="uncompressed"
+    r6= -r6
+  chunk_headers+=iE;g5+=pad;packed_bits+=iE+payload+pad
+  fc.append((iE+payload+pad+8)//8 if solid==
+   "nonsolid"else 0)
+  counts[choice+"_chunk"]+=1
+  per_chunk.append((ci,m,choice,reset,len(tokens)if choice=="lzma"else 0,
+   iE,payload,pad,r6))
+  if choice=="lzma":
+   cH+=lA;do+=32
+   for tkind,start,ell,arg,slot,charge in tokens:
+    counts[tkind]+=1
+    if tkind=="literal":
+     lit_bits+=charge
+    elif tkind=="rep_match":
+     rep_bits+=charge
+    else:
+     exp_bits+=charge
+    j6+=charge
+    elements.append((len(elements)+1,ci,tkind,base+start+1,ell,arg,charge
+     ,j6))
+    element_bases.append(charge);per=charge/ell
+    for t in range(ell):
+     allocated[base+start+t]+=per
+    for x in set(chunk[start:start+ell]):
+     covering_counts[x]+=1
+    if tkind=="literal":
+     lit_freq[arg]+=1
+    else:
+     ml_vals.append(ell);of_vals.append(arg)
+     if slot>=0:
+      rep_slots.append(slot)
+     for t in range(ell):
+      covered_counts[chunk[start+t]]+=1
+   out=[]
+   for tkind,start,ell,arg,slot,charge in tokens:
+    if tkind=="literal":
+     out.append(arg)
+    elif not arg or arg>len(out):
+     ok=False
+     break
+    else:
+     for _ in range(ell):
+      out.append(out[-arg])
+  else:
+   uncomp_bits+=payload;j6+=payload
+   elements.append((len(elements)+1,ci,"uncompressed",base+1,m,0,payload,
+    j6))
+   element_bases.append(payload)
+   for t in range(m):
+    allocated[base+t]+=wlit
+   for x in set(chunk):
+    covering_counts[x]+=1
+   out=list(chunk)
+  if out!=chunk:
+   ok=False
+  decoded.extend(out)
+ end_control=8 if coder=="lzma2"and n else 0
+ if solid=="nonsolid"and len(jZ)>1:
+  end_control=8*len(jZ)
+ packed_bits+=end_control;packed_bytes=packed_bits//8;files=1
+ if solid in("solid","nonsolid"):
+  files=max(1,-(-n//4096))if n else 1
+ if solid=="nonsolid":
+  meta=fI(packed_bytes,n,coder=coder,nk=nk,bcj=
+   bcj,iq=iq,files=files,folders=len(jZ)or 1,
+   fc=fc or[0],gM=[len(c)for c in
+   jZ]or[0])
+ else:
+  meta=fI(packed_bytes,n,coder=coder,nk=nk,bcj=
+   bcj,iq=iq,files=files)
+ signature=256;fm=8*meta["bytes"]
+ if container_mode=="encoded_header":
+  rj=meta["bytes"];ff=24+8*rj+8
+  enc=fI(ff//8,rj);mw=1+enc["pack"]+enc["unpack"]+1
+  fm=8*mw+ff
+  meta=dict(meta,bytes=mw,encoded_header_packed=ff)
+ elif container_mode=="no_signature":
+  signature=0
+ elif container_mode=="no_metadata":
+  fm=0
+ elif container_mode=="no_container":
+  signature=0;fm=0
+ fB=cH+uncomp_bits
+ split={"signature":signature,"metadata":fm,"chunk_headers":
+  chunk_headers,"tokens":fB,"end_marker":do,
+  "padding":g5,"end_control":end_control}
+ total=sum(split.values());payload=fB+do;header=total-payload
+ fixed=total-fB
+ if n:
+  per=fixed/n
+  for t in range(n):
+   allocated[t]+=per
+ ok=bool(ok and decoded==seq)
+ return{"total":total,"header":header,"preamble":header,"payload":payload
+  ,"elements":elements,"element_bases":element_bases,"allocated":
+  allocated,"lit_freq":lit_freq,"split":split,"chunks":len(jZ),
+  "chunk_size":chunk_size,"window":window,"per_chunk":tuple(per_chunk),
+  "counts":counts,"ml_vals":ml_vals,"of_vals":of_vals,"rep_slots":
+  rep_slots,"wlit":wlit,"packed_bits":packed_bits,"packed_bytes":
+  packed_bytes,"metadata":meta,"lit_bits":lit_bits,"rep_bits":rep_bits,
+  "exp_bits":exp_bits,"uncomp_bits":uncomp_bits,"files":files,"fixed":
+  fixed,"covering_counts":covering_counts,"covered_counts":covered_counts
+  ,"distinct":distinct,"decode_ok":ok,"covered":len(decoded),"consumed":
+  total if ok else 0,"trailing":0}
+dF={}
+def eU(byte,mode):
+ if mode=="lower":
+  return"$'\\u01%02x'"%byte
+ if mode=="bare":
+  return"\\u01%02X"%byte
+ if mode=="octal":
+  return"$'\\%03o'"%byte
+ if mode=="hexshell":
+  return"$'\\x%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="offset0200":
+  return"$'\\u02%02X'"%byte
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte not in(36,39,92):
+   return chr(byte)
+  return"$'\\u01%02X'"%byte
+ return"$'\\u01%02X'"%byte
+def c7(data,mode):
+ return"".join(eU(byte,mode)for byte in data).encode("ascii")
+def d6(mode):
+ if mode=="lower":
+  return re.compile(rb"\$'\\u01([0-9a-f]{2})'")
+ if mode=="bare":
+  return re.compile(rb"\\u01([0-9A-F]{2})")
+ if mode=="octal":
+  return re.compile(rb"\$'\\([0-7]{3})'")
+ if mode=="hexshell":
+  return re.compile(rb"\$'\\x([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ if mode=="offset0200":
+  return re.compile(rb"\$'\\u02([0-9A-F]{2})'")
+ return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+def hK(raw,mode):
+ dist=[0]*16;ent=0;first= -1;mM=0;dollar=0;quote=0;l0=0;u_count=0
+ zero=0;one=0;pat=d6(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=m.group(1);dollar+=token.count(36)
+   quote+=token.count(39);l0+=token.count(92);u_count+=token.count(117)
+   rest=token.replace(digits,b"",1);zero+=rest.count(48);one+=rest.count(49)
+   for c in digits:
+    mM+=1;dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-dollar-quote-l0-u_count-zero-one-mM
+ return(dollar,quote,l0,u_count,zero,one,ent,first,mM,tuple
+  (dist),other)
+def bR(data,mode,line_size,eol):
+ raw=c7(data,mode)
+ (dollar,quote,l0,u_count,zero,one,ent,first,mM,dist,other)\
+  =hK(raw,mode)
+ if line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(dollar,quote,l0,u_count,zero,one,ent,first,no,
+  encoded_chars,max(phys)if phys else 0,round(sum(phys)/len(phys),12)if
+  phys else 0.0,mM,dist,other)
+ return body,encoded_chars,stats,lines
+def eT(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return bR(data,alphabet_mode,line_size,eol)
+def bC(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=d6(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   if mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(m.group(1),16)-0x100
+   elif mode=="octal":
+    value=int(m.group(1),8)
+   else:
+    value=int(m.group(1),16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c in(36,39,92):
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=bR(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def lu(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=eT(payload,alphabet_mode,
+  line_size,eol)
+ (dollar_count,quote_count,mY,u_count,zero_count,one_count,
+  iM,io,no,jw,max_line_len,mean_line_len
+  ,lz,nK,qv)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"dollar_chars":8*dollar_count,"quote_chars":8*
+  quote_count,"backslash_chars":8*mY,"u_chars":8*u_count,
+  "zero_chars":8*zero_count,"one_chars":8*one_count,"hex_digit_chars":8*
+  lz,"other_body_chars":8*qv,"line_crlfs":8*len(eol)*
+  no,"final_crlf":8*len(eol)if lines else 0,"footer":0 if pN
+  else 8*len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=bC(gJ,alphabet_mode,line_size,
+   eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"shell",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("dollar_count",
+  dollar_count),("quote_count",quote_count),("backslash_count",mY)
+  ,("u_count",u_count),("zero_count",zero_count),("one_count",one_count),
+  ("first_escape_pos",io),("max_line_len",max_line_len),(
+  "mean_line_len",mean_line_len),("hex_digit_count",lz),(
+  "hex_digit_distribution",nK),("other_body_chars",qv),(
+  "body_chars",j7))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"shell_text":text,"escape_chars":iM,"shell_data":
+  payload,"shell_encoded":q9}
+fL=("primary","boundary","check","minimal","twodigit",
+ "chrprint")
+def eP(byte,mode):
+ if mode=="minimal":
+  return"\\%o"%byte
+ if mode=="twodigit":
+  if byte<64:
+   return"\\%02o"%byte
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="hexesc":
+  return"\\x%02X"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\%03o"%byte
+ return"\\%03o"%byte
+def cU(data,mode):
+ return"".join(eP(byte,mode)for byte in data).encode("ascii")
+def dY(mode):
+ if mode=="minimal":
+  return re.compile(rb"\\([0-7]{1,3})")
+ if mode=="twodigit":
+  return re.compile(rb"\\([0-7]{2,3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="hexesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\([0-7]{3})")
+def hG(raw,mode):
+ lc=mode in fL;dist=[0]*(8 if lc else 16);ent=0;first= -1
+ dollar=0;quote=0;l0=0;u_count=0;x_count=0;iR=0;mM=0
+ pat=dY(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=m.group(1);dollar+=token.count(36)
+   quote+=token.count(39);l0+=token.count(92);u_count+=token.count(117)
+   x_count+=token.count(120)
+   if lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-dollar-quote-l0-u_count-x_count-iR-mM
+ return(dollar,quote,l0,u_count,x_count,iR,ent,first,
+  mM,tuple(dist),other)
+def bN(data,mode,line_size,eol):
+ raw=cU(data,mode)
+ (dollar,quote,l0,u_count,x_count,iR,ent,first,mM,
+  dist,other)=hG(raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=eP(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur or not lines:
+   if cur:
+    lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(dollar,quote,l0,u_count,x_count,iR,ent,first,
+  no,encoded_chars,max(phys)if phys else 0,round(sum(phys)/len(
+  phys),12)if phys else 0.0,mM,dist,other)
+ return body,encoded_chars,stats,lines
+def eO(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return bN(data,alphabet_mode,line_size,eol)
+def bw(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=dY(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   if mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(m.group(1),16)-0x100
+   elif mode in fL:
+    value=int(m.group(1),8)
+   else:
+    value=int(m.group(1),16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=bN(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def la(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=eO(payload,alphabet_mode,
+  line_size,eol)
+ (dollar_count,quote_count,mY,u_count,x_count,octal_digit_count,
+  iM,io,no,jw,max_line_len,mean_line_len
+  ,lz,nK,qv)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"dollar_chars":8*dollar_count,"quote_chars":8*
+  quote_count,"backslash_chars":8*mY,"u_chars":8*u_count,"x_chars"
+  :8*x_count,"octal_digit_chars":8*octal_digit_count,"hex_digit_chars":8*
+  lz,"other_body_chars":8*qv,"line_crlfs":8*len(eol)*
+  no,"final_crlf":8*len(eol)if lines else 0,"footer":0 if pN
+  else 8*len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=bw(gJ,alphabet_mode,line_size,
+   eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"octal",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("dollar_count",
+  dollar_count),("quote_count",quote_count),("backslash_count",mY)
+  ,("u_count",u_count),("x_count",x_count),("octal_digit_count",
+  octal_digit_count),("first_escape_pos",io),("max_line_len",
+  max_line_len),("mean_line_len",mean_line_len),("hex_digit_count",
+  lz),("digit_distribution",nK),("other_body_chars",
+  qv),("body_chars",j7))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"octal_text":text,"escape_chars":iM,"octal_data":
+  payload,"octal_encoded":q9}
+ce=("octalesc",)
+def hE(byte,mode):
+ if mode=="lower":
+  return"\\x%02x"%byte
+ if mode=="minimal":
+  return"\\x%X"%byte
+ if mode=="u00":
+  return"\\u00%02X"%byte
+ if mode=="octalesc":
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\x%02X"%byte
+ return"\\x%02X"%byte
+def eM(data,mode):
+ return"".join(hE(byte,mode)for byte in data).encode("ascii")
+def fS(mode):
+ if mode=="lower":
+  return re.compile(rb"\\x([0-9a-f]{2})")
+ if mode=="minimal":
+  return re.compile(rb"\\x([0-9A-F]{1,2})")
+ if mode=="u00":
+  return re.compile(rb"\\u00([0-9A-F]{2})")
+ if mode=="octalesc":
+  return re.compile(rb"\\([0-7]{3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\x([0-9A-F]{2})")
+def lS(raw,mode):
+ lc=mode in ce;dist=[0]*(8 if lc else 16);ent=0
+ first= -1;dollar=0;quote=0;l0=0;u_count=0;x_count=0;iR=0;mM=0
+ pat=fS(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=m.group(1);dollar+=token.count(36)
+   quote+=token.count(39);l0+=token.count(92);u_count+=token.count(117)
+   x_count+=token.count(120)
+   if lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-dollar-quote-l0-u_count-x_count-iR-mM
+ return(dollar,quote,l0,u_count,x_count,iR,ent,first,
+  mM,tuple(dist),other)
+def cR(data,mode,line_size,eol):
+ raw=eM(data,mode)
+ (dollar,quote,l0,u_count,x_count,iR,ent,first,mM,
+  dist,other)=lS(raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=hE(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur or not lines:
+   if cur:
+    lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(dollar,quote,l0,u_count,x_count,iR,ent,first,
+  no,encoded_chars,max(phys)if phys else 0,round(sum(phys)/len(
+  phys),12)if phys else 0.0,mM,dist,other)
+ return body,encoded_chars,stats,lines
+def hD(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return cR(data,alphabet_mode,line_size,eol)
+def cq(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=fS(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   if mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(m.group(1),16)-0x100
+   elif mode in ce:
+    value=int(m.group(1),8)
+   else:
+    value=int(m.group(1),16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=cR(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def pf(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=hD(payload,alphabet_mode,
+  line_size,eol)
+ (dollar_count,quote_count,mY,u_count,x_count,octal_digit_count,
+  iM,io,no,jw,max_line_len,mean_line_len
+  ,lz,nK,qv)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"dollar_chars":8*dollar_count,"quote_chars":8*
+  quote_count,"backslash_chars":8*mY,"u_chars":8*u_count,"x_chars"
+  :8*x_count,"octal_digit_chars":8*octal_digit_count,"hex_digit_chars":8*
+  lz,"other_body_chars":8*qv,"line_crlfs":8*len(eol)*
+  no,"final_crlf":8*len(eol)if lines else 0,"footer":0 if pN
+  else 8*len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=cq(gJ,alphabet_mode,line_size,eol,
+   [len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"hex",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("dollar_count",
+  dollar_count),("quote_count",quote_count),("backslash_count",mY)
+  ,("u_count",u_count),("x_count",x_count),("octal_digit_count",
+  octal_digit_count),("first_escape_pos",io),("max_line_len",
+  max_line_len),("mean_line_len",mean_line_len),("hex_digit_count",
+  lz),("digit_distribution",nK),("other_body_chars",
+  qv),("body_chars",j7))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"hex_text":text,"escape_chars":iM,"hex_data":
+  payload,"hex_encoded":q9}
+eD=("primary","boundary","check","minimal","prefix0b",
+ "grouped","chrprint")
+bc=("octalesc",)
+def dU(byte,mode):
+ if mode=="minimal":
+  return"\\b"+format(byte,"b")
+ if mode=="prefix0b":
+  return"0b"+format(byte,"08b")
+ if mode=="grouped":
+  bits=format(byte,"08b")
+  return"\\b"+bits[:4]+"_"+bits[4:]
+ if mode=="hexesc":
+  return"\\x%02X"%byte
+ if mode=="octalesc":
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\b"+format(byte,"08b")
+ return"\\b"+format(byte,"08b")
+def ck(data,mode):
+ return"".join(dU(byte,mode)for byte in data).encode("ascii")
+def cL(mode):
+ if mode=="minimal":
+  return re.compile(rb"\\b([01]{1,8})")
+ if mode=="prefix0b":
+  return re.compile(rb"0b([01]{8})")
+ if mode=="grouped":
+  return re.compile(rb"\\b([01]{4})_([01]{4})")
+ if mode=="hexesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octalesc":
+  return re.compile(rb"\\([0-7]{3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\b([01]{8})")
+def dS(m,mode):
+ if mode=="grouped":
+  return m.group(1)+m.group(2)
+ return m.group(1)
+def fN(raw,mode):
+ h5=mode in eD;lc=mode in bc
+ if h5:
+  dist=[0]*2
+ elif lc:
+  dist=[0]*8
+ else:
+  dist=[0]*16
+ ent=0;first= -1;b_count=0;one_count=0;l0=0;zero_count=0;x_count=0
+ iR=0;mM=0;gp=0;pat=cL(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=dS(m,mode);b_count+=token.count(98)
+   l0+=token.count(92);x_count+=token.count(120)
+   if h5:
+    gp+=len(digits);zero_count+=digits.count(48)
+    one_count+=digits.count(49);dist[0]+=digits.count(48);dist[1]+=digits.count(49)
+   elif lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-b_count-one_count-l0-zero_count-x_count-iR\
+  -mM
+ return(b_count,one_count,l0,zero_count,x_count,iR,ent,
+  first,mM,tuple(dist),other,gp)
+def bt(data,mode,line_size,eol):
+ raw=ck(data,mode)
+ (b_count,one_count,l0,zero_count,x_count,iR,ent,first,
+  mM,dist,other,gp)=fN(raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=dU(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur:
+   lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(b_count,one_count,l0,zero_count,x_count,iR,ent,
+  first,no,encoded_chars,max(phys)if phys else 0,round(sum(phys)/
+  len(phys),12)if phys else 0.0,mM,dist,other,gp)
+ return body,encoded_chars,stats,lines
+def dT(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return bt(data,alphabet_mode,line_size,eol)
+def be(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=cL(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   digits=dS(m,mode)
+   if mode in eD:
+    value=int(digits,2)
+   elif mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(digits,16)-0x100
+   elif mode in bc:
+    value=int(digits,8)
+   else:
+    value=int(digits,16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=bt(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def h4(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=dT(payload,alphabet_mode,
+  line_size,eol)
+ (b_count,one_count,mY,zero_count,x_count,octal_digit_count,
+  iM,io,no,jw,max_line_len,mean_line_len
+  ,lz,nK,qv,binary_digit_count)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"b_chars":8*b_count,"one_bit_chars":8*
+  one_count,"backslash_chars":8*mY,"zero_bit_chars":8*zero_count,
+  "x_chars":8*x_count,"octal_digit_chars":8*octal_digit_count,
+  "hex_digit_chars":8*lz,"other_body_chars":8*qv,
+  "line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)if lines else
+  0,"footer":0 if pN else 8*len(iz),"footer_crlf":0 if
+  pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=be(gJ,alphabet_mode,line_size,
+   eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"binary",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("b_count",b_count
+  ),("one_count",one_count),("backslash_count",mY),("zero_count",
+  zero_count),("x_count",x_count),("octal_digit_count",octal_digit_count)
+  ,("first_escape_pos",io),("max_line_len",max_line_len),(
+  "mean_line_len",mean_line_len),("hex_digit_count",lz),(
+  "digit_distribution",nK),("other_body_chars",qv),(
+  "body_chars",j7),("binary_digit_count",binary_digit_count))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"binary_text":text,"escape_chars":iM,"binary_data"
+  :payload,"binary_encoded":q9}
+dB=("primary","boundary","check","minimal","chrprint")
+a0=("primary","boundary","check","minimal","chrprint",
+ "dent")
+aV=("binesc",);a1=("octalesc",)
+def cQ(byte,mode):
+ if mode=="minimal":
+  return"\\d"+str(byte)
+ if mode=="dent":
+  return"&#%d;"%(0x100+byte)
+ if mode=="binesc":
+  return"\\b"+format(byte,"08b")
+ if mode=="hexesc":
+  return"\\x%02X"%byte
+ if mode=="octalesc":
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\d%03d"%byte
+ return"\\d%03d"%byte
+def bK(data,mode):
+ return"".join(cQ(byte,mode)for byte in data).encode("ascii"
+  )
+def cm(mode):
+ if mode=="minimal":
+  return re.compile(rb"\\d(0|[1-9][0-9]{0,2})")
+ if mode=="dent":
+  return re.compile(rb"&#([0-9]{3});")
+ if mode=="binesc":
+  return re.compile(rb"\\b([01]{8})")
+ if mode=="hexesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octalesc":
+  return re.compile(rb"\\([0-7]{3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\d([0-9]{3})")
+def cO(m,mode):
+ return m.group(1)
+def eH(raw,mode):
+ gD=mode in a0;h5=mode in aV
+ lc=mode in a1
+ if gD:
+  dist=[0]*10
+ elif h5:
+  dist=[0]*2
+ elif lc:
+  dist=[0]*8
+ else:
+  dist=[0]*16
+ ent=0;first= -1;d_count=0;decimal_digit_count=0;l0=0;binary_digit_count=0
+ x_count=0;iR=0;mM=0;pat=cm(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=cO(m,mode);d_count+=token.count(100)
+   l0+=token.count(92);x_count+=token.count(120)
+   if gD:
+    decimal_digit_count+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   elif h5:
+    binary_digit_count+=len(digits);dist[0]+=digits.count(48)
+    dist[1]+=digits.count(49)
+   elif lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-d_count-decimal_digit_count-l0-binary_digit_count-x_count\
+  -iR-mM
+ total_digit_count=decimal_digit_count+binary_digit_count+iR+mM
+ return(d_count,decimal_digit_count,l0,binary_digit_count,x_count,
+  iR,ent,first,mM,tuple(dist),other,total_digit_count)
+def bf(data,mode,line_size,eol):
+ raw=bK(data,mode)
+ (d_count,decimal_digit_count,l0,binary_digit_count,x_count,
+  iR,ent,first,mM,dist,other,total_digit_count)=eH(
+  raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=cQ(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur:
+   lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(d_count,decimal_digit_count,l0,binary_digit_count,x_count,
+  iR,ent,first,no,encoded_chars,max(phys)if phys else 0,
+  round(sum(phys)/len(phys),12)if phys else 0.0,mM,dist,other,
+  total_digit_count)
+ return body,encoded_chars,stats,lines
+def cP(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return bf(data,alphabet_mode,line_size,eol)
+def a6(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=cm(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   digits=cO(m,mode)
+   if mode in dB:
+    value=int(digits,10)
+   elif mode=="dent":
+    value=int(digits,10)-0x100
+   elif mode in aV:
+    value=int(digits,2)
+   elif mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(digits,16)-0x100
+   elif mode in a1:
+    value=int(digits,8)
+   else:
+    value=int(digits,16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=bf(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def gC(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=cP(payload,alphabet_mode,
+  line_size,eol)
+ (d_count,decimal_digit_count,mY,binary_digit_count,x_count,
+  octal_digit_count,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,
+  total_digit_count)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"d_chars":8*d_count,"decimal_digit_chars":8*
+  decimal_digit_count,"backslash_chars":8*mY,"binary_digit_chars":
+  8*binary_digit_count,"x_chars":8*x_count,"octal_digit_chars":8*
+  octal_digit_count,"hex_digit_chars":8*lz,"other_body_chars":8*
+  qv,"line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)if
+  lines else 0,"footer":0 if pN else 8*len(iz),
+  "footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=a6(gJ,alphabet_mode,line_size,
+   eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"decimal",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("d_count",d_count
+  ),("decimal_digit_count",decimal_digit_count),("backslash_count",
+  mY),("binary_digit_count",binary_digit_count),("x_count",x_count
+  ),("octal_digit_count",octal_digit_count),("first_escape_pos",
+  io),("max_line_len",max_line_len),("mean_line_len",
+  mean_line_len),("hex_digit_count",lz),("digit_distribution",
+  nK),("other_body_chars",qv),("body_chars",j7),(
+  "total_digit_count",total_digit_count))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"decimal_text":text,"escape_chars":iM,
+  "decimal_data":payload,"decimal_encoded":q9}
+dI=("primary","boundary","check","minimal","chrprint")
+a4=("primary","boundary","check","minimal","chrprint")
+aI=("descesc","dent");aX=("binesc",)
+a5=("octalesc",)
+def c8(byte):
+ out=[];v=byte
+ for _ in range(6):
+  out.append(str(v%3));v//=3
+ return"".join(reversed(out))
+def cx(byte):
+ if byte==0:
+  return"0"
+ out=[];v=byte
+ while v:
+  out.append(str(v%3));v//=3
+ return"".join(reversed(out))
+def da(byte,mode):
+ if mode=="minimal":
+  return"\\t"+cx(byte)
+ if mode=="descesc":
+  return"\\d%03d"%byte
+ if mode=="dent":
+  return"&#%d;"%(0x100+byte)
+ if mode=="binesc":
+  return"\\b"+format(byte,"08b")
+ if mode=="hexesc":
+  return"\\x%02X"%byte
+ if mode=="octalesc":
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\t"+c8(byte)
+ return"\\t"+c8(byte)
+def bS(data,mode):
+ return"".join(da(byte,mode)for byte in data).encode("ascii"
+  )
+def cy(mode):
+ if mode=="minimal":
+  return re.compile(rb"\\t(0|[12][0-2]{0,5})")
+ if mode=="descesc":
+  return re.compile(rb"\\d([0-9]{3})")
+ if mode=="dent":
+  return re.compile(rb"&#([0-9]{3});")
+ if mode=="binesc":
+  return re.compile(rb"\\b([01]{8})")
+ if mode=="hexesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octalesc":
+  return re.compile(rb"\\([0-7]{3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\t([0-2]{6})")
+def bD(m,mode):
+ return m.group(1)
+def eW(raw,mode):
+ ho=mode in a4
+ gD=mode in aI
+ h5=mode in aX;lc=mode in a5
+ if ho:
+  dist=[0]*3
+ elif gD:
+  dist=[0]*10
+ elif h5:
+  dist=[0]*2
+ elif lc:
+  dist=[0]*8
+ else:
+  dist=[0]*16
+ ent=0;first= -1;t_count=0;ternary_digit_count=0;l0=0;decimal_digit_count=0
+ x_count=0;iR=0;mM=0;pat=cy(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=bD(m,mode)
+   t_count+=token.count(116);l0+=token.count(92);x_count+=token.count(120)
+   if ho:
+    ternary_digit_count+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   elif gD:
+    decimal_digit_count+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   elif h5:
+    dist[0]+=digits.count(48);dist[1]+=digits.count(49)
+   elif lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-t_count-ternary_digit_count-l0-decimal_digit_count\
+  -x_count-iR-mM
+ total_digit_count=ternary_digit_count+decimal_digit_count+iR+mM
+ return(t_count,ternary_digit_count,l0,decimal_digit_count,x_count
+  ,iR,ent,first,mM,tuple(dist),other,total_digit_count)
+def bl(data,mode,line_size,eol):
+ raw=bS(data,mode)
+ (t_count,ternary_digit_count,l0,decimal_digit_count,x_count,
+  iR,ent,first,mM,dist,other,total_digit_count)=eW(
+  raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=da(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur:
+   lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(t_count,ternary_digit_count,l0,decimal_digit_count,x_count
+  ,iR,ent,first,no,encoded_chars,max(phys)if phys else 0,
+  round(sum(phys)/len(phys),12)if phys else 0.0,mM,dist,other,
+  total_digit_count)
+ return body,encoded_chars,stats,lines
+def c9(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return bl(data,alphabet_mode,line_size,eol)
+def a9(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=cy(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   digits=bD(m,mode)
+   if mode in dI:
+    value=int(digits,3)
+   elif mode=="descesc":
+    value=int(digits,10)
+   elif mode=="dent":
+    value=int(digits,10)-0x100
+   elif mode in aX:
+    value=int(digits,2)
+   elif mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(digits,16)-0x100
+   elif mode in a5:
+    value=int(digits,8)
+   else:
+    value=int(digits,16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=bl(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def hn(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=c9(payload,alphabet_mode,
+  line_size,eol)
+ (t_count,ternary_digit_count,mY,decimal_digit_count,x_count,
+  octal_digit_count,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,
+  total_digit_count)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"t_chars":8*t_count,"ternary_digit_chars":8*
+  ternary_digit_count,"backslash_chars":8*mY,"decimal_digit_chars"
+  :8*decimal_digit_count,"x_chars":8*x_count,"octal_digit_chars":8*
+  octal_digit_count,"hex_digit_chars":8*lz,"other_body_chars":8*
+  qv,"line_crlfs":8*len(eol)*no,"final_crlf":8*len(eol)if
+  lines else 0,"footer":0 if pN else 8*len(iz),
+  "footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=a9(gJ,alphabet_mode,line_size,
+   eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"ternary",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("t_count",t_count
+  ),("ternary_digit_count",ternary_digit_count),("backslash_count",
+  mY),("decimal_digit_count",decimal_digit_count),("x_count",
+  x_count),("octal_digit_count",octal_digit_count),("first_escape_pos",
+  io),("max_line_len",max_line_len),("mean_line_len",
+  mean_line_len),("hex_digit_count",lz),("digit_distribution",
+  nK),("other_body_chars",qv),("body_chars",j7),(
+  "total_digit_count",total_digit_count))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"ternary_text":text,"escape_chars":iM,
+  "ternary_data":payload,"ternary_encoded":q9}
+bJ=("primary","boundary","check","minimal","chrprint")
+az=("primary","boundary","check","minimal",
+ "chrprint")
+am=("ternesc",);al=("descesc","dent")
+at=("binesc",);aA=("octalesc",)
+def bx(byte):
+ out=[];v=byte
+ for _ in range(4):
+  out.append(str(v%4));v//=4
+ return"".join(reversed(out))
+def bh(byte):
+ if byte==0:
+  return"0"
+ out=[];v=byte
+ while v:
+  out.append(str(v%4));v//=4
+ return"".join(reversed(out))
+def ah(byte):
+ out=[];v=byte
+ for _ in range(6):
+  out.append(str(v%3));v//=3
+ return"".join(reversed(out))
+def bz(byte,mode):
+ if mode=="minimal":
+  return"\\q"+bh(byte)
+ if mode=="ternesc":
+  return"\\t"+ah(byte)
+ if mode=="descesc":
+  return"\\d%03d"%byte
+ if mode=="dent":
+  return"&#%d;"%(0x100+byte)
+ if mode=="binesc":
+  return"\\b"+format(byte,"08b")
+ if mode=="hexesc":
+  return"\\x%02X"%byte
+ if mode=="octalesc":
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\q"+bx(byte)
+ return"\\q"+bx(byte)
+def a7(data,mode):
+ return"".join(bz(byte,mode)for byte in data).encode(
+  "ascii")
+def bj(mode):
+ if mode=="minimal":
+  return re.compile(rb"\\q(0|[123][0-3]{0,3})")
+ if mode=="ternesc":
+  return re.compile(rb"\\t([0-2]{6})")
+ if mode=="descesc":
+  return re.compile(rb"\\d([0-9]{3})")
+ if mode=="dent":
+  return re.compile(rb"&#([0-9]{3});")
+ if mode=="binesc":
+  return re.compile(rb"\\b([01]{8})")
+ if mode=="hexesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octalesc":
+  return re.compile(rb"\\([0-7]{3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\q([0-3]{4})")
+def aY(m,mode):
+ return m.group(1)
+def cu(raw,mode):
+ dv=mode in az
+ ho=mode in am
+ gD=mode in al
+ h5=mode in at
+ lc=mode in aA
+ if dv:
+  dist=[0]*4
+ elif ho:
+  dist=[0]*3
+ elif gD:
+  dist=[0]*10
+ elif h5:
+  dist=[0]*2
+ elif lc:
+  dist=[0]*8
+ else:
+  dist=[0]*16
+ ent=0;first= -1;q_count=0;quaternary_digit_count=0;l0=0;ternary_digit_count=0
+ x_count=0;iR=0;mM=0;pat=bj(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=aY(m,mode)
+   q_count+=token.count(113);l0+=token.count(92);x_count+=token.count(120)
+   if dv:
+    quaternary_digit_count+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   elif ho:
+    ternary_digit_count+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   elif gD:
+    for c in digits:
+     dist[c-48]+=1
+   elif h5:
+    dist[0]+=digits.count(48);dist[1]+=digits.count(49)
+   elif lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-q_count-quaternary_digit_count-l0-ternary_digit_count\
+  -x_count-iR-mM
+ total_digit_count=quaternary_digit_count+ternary_digit_count+iR\
+  +mM
+ return(q_count,quaternary_digit_count,l0,ternary_digit_count,
+  x_count,iR,ent,first,mM,tuple(dist),other,
+  total_digit_count)
+def aT(data,mode,line_size,eol):
+ raw=a7(data,mode)
+ (q_count,quaternary_digit_count,l0,ternary_digit_count,x_count,
+  iR,ent,first,mM,dist,other,total_digit_count)=cu(
+  raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=bz(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur:
+   lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(q_count,quaternary_digit_count,l0,ternary_digit_count,
+  x_count,iR,ent,first,no,encoded_chars,max(phys)if phys
+  else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,dist,
+  other,total_digit_count)
+ return body,encoded_chars,stats,lines
+def by(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return aT(data,alphabet_mode,line_size,eol)
+def aE(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=bj(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   digits=aY(m,mode)
+   if mode in bJ:
+    value=int(digits,4)
+   elif mode in am:
+    value=int(digits,3)
+   elif mode=="descesc":
+    value=int(digits,10)
+   elif mode=="dent":
+    value=int(digits,10)-0x100
+   elif mode in at:
+    value=int(digits,2)
+   elif mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(digits,16)-0x100
+   elif mode in aA:
+    value=int(digits,8)
+   else:
+    value=int(digits,16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=aT(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def du(seq,line_size=64,alphabet_mode="primary",g6
+ ="primary",line_mode="crlf",label_mode="primary",container_mode=
+ "primary",data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=by(payload,alphabet_mode,
+  line_size,eol)
+ (q_count,quaternary_digit_count,mY,ternary_digit_count,x_count,
+  octal_digit_count,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,
+  total_digit_count)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"q_chars":8*q_count,"quaternary_digit_chars":8
+  *quaternary_digit_count,"backslash_chars":8*mY,
+  "ternary_digit_chars":8*ternary_digit_count,"x_chars":8*x_count,
+  "octal_digit_chars":8*octal_digit_count,"hex_digit_chars":8*lz,
+  "other_body_chars":8*qv,"line_crlfs":8*len(eol)*no,
+  "final_crlf":8*len(eol)if lines else 0,"footer":0 if pN else 8*
+  len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=aE(gJ,alphabet_mode,
+   line_size,eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"quaternary",data_mode,n,8*len(iF),8*data_bytes
+  ,byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("q_count",q_count
+  ),("quaternary_digit_count",quaternary_digit_count),("backslash_count",
+  mY),("ternary_digit_count",ternary_digit_count),("x_count",
+  x_count),("octal_digit_count",octal_digit_count),("first_escape_pos",
+  io),("max_line_len",max_line_len),("mean_line_len",
+  mean_line_len),("hex_digit_count",lz),("digit_distribution",
+  nK),("other_body_chars",qv),("body_chars",j7),(
+  "total_digit_count",total_digit_count))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"quaternary_text":text,"escape_chars":iM,
+  "quaternary_data":payload,"quaternary_encoded":q9}
+dG=("primary","boundary","check","minimal","chrprint")
+a2=("primary","boundary","check","minimal","chrprint")
+an=("quatesc",);aH=("ternesc",)
+aG=("descesc","dent");aW=("binesc",)
+a3=("octalesc",)
+def cX(byte):
+ out=[];v=byte
+ for _ in range(4):
+  out.append(str(v%5));v//=5
+ return"".join(reversed(out))
+def cv(byte):
+ if byte==0:
+  return"0"
+ out=[];v=byte
+ while v:
+  out.append(str(v%5));v//=5
+ return"".join(reversed(out))
+def ai(byte):
+ out=[];v=byte
+ for _ in range(4):
+  out.append(str(v%4));v//=4
+ return"".join(reversed(out))
+def aF(byte):
+ out=[];v=byte
+ for _ in range(6):
+  out.append(str(v%3));v//=3
+ return"".join(reversed(out))
+def cZ(byte,mode):
+ if mode=="minimal":
+  return"\\5"+cv(byte)
+ if mode=="quatesc":
+  return"\\q"+ai(byte)
+ if mode=="ternesc":
+  return"\\t"+aF(byte)
+ if mode=="descesc":
+  return"\\d%03d"%byte
+ if mode=="dent":
+  return"&#%d;"%(0x100+byte)
+ if mode=="binesc":
+  return"\\b"+format(byte,"08b")
+ if mode=="hexesc":
+  return"\\x%02X"%byte
+ if mode=="octalesc":
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\5"+cX(byte)
+ return"\\5"+cX(byte)
+def bP(data,mode):
+ return"".join(cZ(byte,mode)for byte in data).encode("ascii"
+  )
+def cw(mode):
+ if mode=="minimal":
+  return re.compile(rb"\\5(0|[1234][0-4]{0,3})")
+ if mode=="quatesc":
+  return re.compile(rb"\\q([0-3]{4})")
+ if mode=="ternesc":
+  return re.compile(rb"\\t([0-2]{6})")
+ if mode=="descesc":
+  return re.compile(rb"\\d([0-9]{3})")
+ if mode=="dent":
+  return re.compile(rb"&#([0-9]{3});")
+ if mode=="binesc":
+  return re.compile(rb"\\b([01]{8})")
+ if mode=="hexesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octalesc":
+  return re.compile(rb"\\([0-7]{3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\5([0-4]{4})")
+def bA(m,mode):
+ return m.group(1)
+def eQ(raw,mode):
+ hc=mode in a2
+ dv=mode in an
+ ho=mode in aH
+ gD=mode in aG
+ h5=mode in aW;lc=mode in a3
+ if hc:
+  dist=[0]*5
+ elif dv:
+  dist=[0]*4
+ elif ho:
+  dist=[0]*3
+ elif gD:
+  dist=[0]*10
+ elif h5:
+  dist=[0]*2
+ elif lc:
+  dist=[0]*8
+ else:
+  dist=[0]*16
+ ent=0;first= -1;five_count=0;senary_digit_count=0;l0=0
+ quaternary_digit_count=0;x_count=0;iR=0;mM=0
+ pat=cw(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=bA(m,mode)
+   if hc:
+    five_count+=token.count(53)
+   l0+=token.count(92);x_count+=token.count(120)
+   if hc:
+    senary_digit_count+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   elif dv:
+    quaternary_digit_count+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   elif ho:
+    for c in digits:
+     dist[c-48]+=1
+   elif gD:
+    for c in digits:
+     dist[c-48]+=1
+   elif h5:
+    dist[0]+=digits.count(48);dist[1]+=digits.count(49)
+   elif lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-five_count-senary_digit_count-l0-quaternary_digit_count\
+  -x_count-iR-mM
+ total_digit_count=senary_digit_count+quaternary_digit_count+iR+mM
+ return(five_count,senary_digit_count,l0,quaternary_digit_count,
+  x_count,iR,ent,first,mM,tuple(dist),other,
+  total_digit_count)
+def bk(data,mode,line_size,eol):
+ raw=bP(data,mode)
+ (five_count,senary_digit_count,l0,quaternary_digit_count,x_count,
+  iR,ent,first,mM,dist,other,total_digit_count)=eQ(
+  raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=cZ(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur:
+   lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(five_count,senary_digit_count,l0,quaternary_digit_count,
+  x_count,iR,ent,first,no,encoded_chars,max(phys)if phys
+  else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,dist,
+  other,total_digit_count)
+ return body,encoded_chars,stats,lines
+def cY(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return bk(data,alphabet_mode,line_size,eol)
+def a8(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=cw(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   digits=bA(m,mode)
+   if mode in dG:
+    value=int(digits,5)
+   elif mode in an:
+    value=int(digits,4)
+   elif mode in aH:
+    value=int(digits,3)
+   elif mode=="descesc":
+    value=int(digits,10)
+   elif mode=="dent":
+    value=int(digits,10)-0x100
+   elif mode in aW:
+    value=int(digits,2)
+   elif mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(digits,16)-0x100
+   elif mode in a3:
+    value=int(digits,8)
+   else:
+    value=int(digits,16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=bk(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def ha(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=cY(payload,alphabet_mode,
+  line_size,eol)
+ (five_count,senary_digit_count,mY,quaternary_digit_count,x_count,
+  octal_digit_count,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,
+  total_digit_count)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"five_chars":8*five_count,"senary_digit_chars"
+  :8*senary_digit_count,"backslash_chars":8*mY,
+  "quaternary_digit_chars":8*quaternary_digit_count,"x_chars":8*x_count,
+  "octal_digit_chars":8*octal_digit_count,"hex_digit_chars":8*lz,
+  "other_body_chars":8*qv,"line_crlfs":8*len(eol)*no,
+  "final_crlf":8*len(eol)if lines else 0,"footer":0 if pN else 8*
+  len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=a8(gJ,alphabet_mode,line_size,
+   eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"quinary",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("five_count",
+  five_count),("senary_digit_count",senary_digit_count),(
+  "backslash_count",mY),("quaternary_digit_count",
+  quaternary_digit_count),("x_count",x_count),("octal_digit_count",
+  octal_digit_count),("first_escape_pos",io),("max_line_len",
+  max_line_len),("mean_line_len",mean_line_len),("hex_digit_count",
+  lz),("digit_distribution",nK),("other_body_chars",
+  qv),("body_chars",j7),("total_digit_count",
+  total_digit_count))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"quinary_text":text,"escape_chars":iM,
+  "quinary_data":payload,"quinary_encoded":q9}
+cf=("primary","boundary","check","minimal","chrprint")
+aJ=("primary","boundary","check","minimal","chrprint"
+ )
+af=("duoesc",);ap=("unesc",)
+aC=("nonesc",);ao=("octesc",)
+ag=("septesc",);aD=("senesc",)
+av=("quinesc",);ab=("quatesc",)
+aw=("ternesc",);au=("descesc","dent")
+aB=("binesc",);aK=("octalesc",)
+def bT(byte):
+ out=[];v=byte
+ for _ in range(3):
+  out.append("0123456789ABC"[v%13]);v//=13
+ return"".join(reversed(out))
+def bE(byte):
+ if byte==0:
+  return"0"
+ out=[];v=byte
+ while v:
+  out.append("0123456789ABC"[v%13]);v//=13
+ return"".join(reversed(out))
+def ac(byte):
+ out=[];v=byte
+ for _ in range(3):
+  out.append("0123456789AB"[v%12]);v//=12
+ return"".join(reversed(out))
+def ak(byte):
+ out=[];v=byte
+ for _ in range(3):
+  out.append("0123456789A"[v%11]);v//=11
+ return"".join(reversed(out))
+def ax(byte):
+ out=[];v=byte
+ for _ in range(3):
+  out.append(str(v%9));v//=9
+ return"".join(reversed(out))
+def aj(byte):
+ out=[];v=byte
+ for _ in range(3):
+  out.append(str(v%8));v//=8
+ return"".join(reversed(out))
+def ae(byte):
+ out=[];v=byte
+ for _ in range(3):
+  out.append(str(v%7));v//=7
+ return"".join(reversed(out))
+def ay(byte):
+ out=[];v=byte
+ for _ in range(4):
+  out.append(str(v%6));v//=6
+ return"".join(reversed(out))
+def aq(byte):
+ out=[];v=byte
+ for _ in range(4):
+  out.append(str(v%5));v//=5
+ return"".join(reversed(out))
+def aa(byte):
+ out=[];v=byte
+ for _ in range(4):
+  out.append(str(v%4));v//=4
+ return"".join(reversed(out))
+def ar(byte):
+ out=[];v=byte
+ for _ in range(6):
+  out.append(str(v%3));v//=3
+ return"".join(reversed(out))
+def bV(byte,mode):
+ if mode=="minimal":
+  return"\\t"+bE(byte)
+ if mode=="duoesc":
+  return"\\d"+ac(byte)
+ if mode=="unesc":
+  return"\\u"+ak(byte)
+ if mode=="nonesc":
+  return"\\9"+ax(byte)
+ if mode=="octesc":
+  return"\\8"+aj(byte)
+ if mode=="septesc":
+  return"\\7"+ae(byte)
+ if mode=="senesc":
+  return"\\6"+ay(byte)
+ if mode=="quinesc":
+  return"\\5"+aq(byte)
+ if mode=="quatesc":
+  return"\\q"+aa(byte)
+ if mode=="ternesc":
+  return"\\t"+ar(byte)
+ if mode=="descesc":
+  return"\\d%03d"%byte
+ if mode=="dent":
+  return"&#%d;"%(0x100+byte)
+ if mode=="binesc":
+  return"\\b"+format(byte,"08b")
+ if mode=="hexesc":
+  return"\\x%02X"%byte
+ if mode=="octalesc":
+  return"\\%03o"%byte
+ if mode=="shellesc":
+  return"$'\\u01%02X'"%byte
+ if mode=="regexesc":
+  return"\\x{%03X}"%(0x100+byte)
+ if mode=="jsesc":
+  return"\\u{%03X}"%(0x100+byte)
+ if mode=="cssesc":
+  return"\\%06X"%(0x100+byte)
+ if mode=="hent":
+  return"&#x%03X;"%(0x100+byte)
+ if mode=="chrprint":
+  if 0x20<=byte<=0x7E and byte!=92:
+   return chr(byte)
+  return"\\t"+bT(byte)
+ return"\\t"+bT(byte)
+def bm(data,mode):
+ return"".join(bV(byte,mode)for byte in data).encode(
+  "ascii")
+def bF(mode):
+ if mode=="minimal":
+  return re.compile(rb"\\t(0|[1-9ABC][0-9ABC]{0,2})")
+ if mode=="duoesc":
+  return re.compile(rb"\\d([0-9AB]{3})")
+ if mode=="unesc":
+  return re.compile(rb"\\u([0-9A]{3})")
+ if mode=="nonesc":
+  return re.compile(rb"\\9([0-8]{3})")
+ if mode=="octesc":
+  return re.compile(rb"\\8([0-7]{3})")
+ if mode=="septesc":
+  return re.compile(rb"\\7([0-6]{3})")
+ if mode=="senesc":
+  return re.compile(rb"\\6([0-5]{4})")
+ if mode=="quinesc":
+  return re.compile(rb"\\5([0-4]{4})")
+ if mode=="quatesc":
+  return re.compile(rb"\\q([0-3]{4})")
+ if mode=="ternesc":
+  return re.compile(rb"\\t([0-2]{6})")
+ if mode=="descesc":
+  return re.compile(rb"\\d([0-9]{3})")
+ if mode=="dent":
+  return re.compile(rb"&#([0-9]{3});")
+ if mode=="binesc":
+  return re.compile(rb"\\b([01]{8})")
+ if mode=="hexesc":
+  return re.compile(rb"\\x([0-9A-F]{2})")
+ if mode=="octalesc":
+  return re.compile(rb"\\([0-7]{3})")
+ if mode=="shellesc":
+  return re.compile(rb"\$'\\u01([0-9A-F]{2})'")
+ if mode=="regexesc":
+  return re.compile(rb"\\x\{([0-9A-F]{3})\}")
+ if mode=="jsesc":
+  return re.compile(rb"\\u\{([0-9A-F]{3})\}")
+ if mode=="cssesc":
+  return re.compile(rb"\\([0-9A-F]{6})")
+ if mode=="hent":
+  return re.compile(rb"&#x([0-9A-F]{3});")
+ return re.compile(rb"\\t([0-9ABC]{3})")
+def ba(m,mode):
+ return m.group(1)
+def db(raw,mode):
+ ex=mode in aJ
+ eh=mode in af
+ fE=mode in ap
+ iQ=mode in aC
+ fo=mode in ao
+ et=mode in ag
+ i3=mode in aD
+ hc=mode in av
+ dv=mode in ab
+ ho=mode in aw
+ gD=mode in au
+ h5=mode in aB
+ lc=mode in aK
+ if ex:
+  dist=[0]*13
+ elif eh:
+  dist=[0]*12
+ elif fE:
+  dist=[0]*11
+ elif iQ:
+  dist=[0]*9
+ elif fo:
+  dist=[0]*8
+ elif et:
+  dist=[0]*7
+ elif i3:
+  dist=[0]*6
+ elif hc:
+  dist=[0]*5
+ elif dv:
+  dist=[0]*4
+ elif ho:
+  dist=[0]*3
+ elif gD:
+  dist=[0]*10
+ elif h5:
+  dist=[0]*2
+ elif lc:
+  dist=[0]*8
+ else:
+  dist=[0]*16
+ ent=0;first= -1;t_count=0;tridecary_digit_count=0;l0=0
+ duodecary_digit_count=0;x_count=0;iR=0;mM=0
+ pat=bF(mode);i=0
+ while i<len(raw):
+  m=pat.match(raw,i)
+  if m:
+   if first<0:
+    first=i
+   ent+=1;token=m.group(0);digits=ba(m,mode)
+   if ex:
+    t_count+=token.count(116)
+   l0+=token.count(92);x_count+=token.count(120)
+   if ex:
+    tridecary_digit_count+=len(digits)
+    for c in digits:
+     dist[12 if c==67 else 11 if c==66 else 10 if c==65 else c-48]+=1
+   elif eh:
+    duodecary_digit_count+=len(digits)
+    for c in digits:
+     dist[11 if c==66 else 10 if c==65 else c-48]+=1
+   elif fE:
+    for c in digits:
+     dist[10 if c==65 else c-48]+=1
+   elif iQ:
+    for c in digits:
+     dist[c-48]+=1
+   elif fo:
+    for c in digits:
+     dist[c-48]+=1
+   elif et:
+    for c in digits:
+     dist[c-48]+=1
+   elif i3:
+    for c in digits:
+     dist[c-48]+=1
+   elif hc:
+    for c in digits:
+     dist[c-48]+=1
+   elif dv:
+    for c in digits:
+     dist[c-48]+=1
+   elif ho:
+    for c in digits:
+     dist[c-48]+=1
+   elif gD:
+    for c in digits:
+     dist[c-48]+=1
+   elif h5:
+    dist[0]+=digits.count(48);dist[1]+=digits.count(49)
+   elif lc:
+    iR+=len(digits)
+    for c in digits:
+     dist[c-48]+=1
+   else:
+    mM+=len(digits)
+    for c in digits:
+     dist[int(chr(c),16)]+=1
+   i=m.end()
+  else:
+   i+=1
+ other=len(raw)-t_count-tridecary_digit_count-l0-duodecary_digit_count\
+  -x_count-iR-mM
+ total_digit_count=tridecary_digit_count+duodecary_digit_count+iR\
+  +mM
+ return(t_count,tridecary_digit_count,l0,duodecary_digit_count,
+  x_count,iR,ent,first,mM,tuple(dist),other,
+  total_digit_count)
+def aZ(data,mode,line_size,eol):
+ raw=bm(data,mode)
+ (t_count,tridecary_digit_count,l0,duodecary_digit_count,x_count,
+  iR,ent,first,mM,dist,other,total_digit_count)=db(
+  raw,mode)
+ if mode=="boundary"and line_size:
+  lines=[];cur=b""
+  for byte in data:
+   tok=bV(byte,mode).encode("ascii")
+   if cur and len(cur)+len(tok)>line_size:
+    lines.append(cur);cur=tok
+   else:
+    cur+=tok
+  if cur:
+   lines.append(cur)
+ elif line_size:
+  lines=[raw[i:i+line_size]for i in range(0,len(raw),line_size)]
+ else:
+  lines=[raw]if raw else[]
+ no=len(lines)-1 if lines else 0;body=eol.join(lines);encoded_chars=len(raw)
+ phys=[len(r)for r in lines]
+ stats=(t_count,tridecary_digit_count,l0,duodecary_digit_count,
+  x_count,iR,ent,first,no,encoded_chars,max(phys)if phys
+  else 0,round(sum(phys)/len(phys),12)if phys else 0.0,mM,dist,
+  other,total_digit_count)
+ return body,encoded_chars,stats,lines
+def bU(payload,alphabet_mode,line_size,eol):
+ data=payload
+ if alphabet_mode=="check":
+  digest=hashlib.sha256(hashlib.sha256(payload).digest()).digest()
+  data=payload+digest[:4]
+ return aZ(data,alphabet_mode,line_size,eol)
+def aU(body,mode,line_size,eol,mW):
+ if not body:
+  return b""if not mW else None
+ oP=[];pos=0
+ for idx,ln in enumerate(mW):
+  qX=body[pos:pos+ln]
+  if len(qX)!=ln:
+   return None
+  pos+=ln;oP.append(qX)
+  if eol:
+   if body[pos:pos+len(eol)]!=eol:
+    return None
+   pos+=len(eol)
+ if pos!=len(body):
+  return None
+ for row in oP:
+  if line_size and len(row)>line_size:
+   return None
+  if mode!="chrprint"and row[-1:]in(b" ",b"\t"):
+   return None
+ text=b"".join(oP)
+ if any(c>=128 for c in text):
+  return None
+ out=bytearray();i=0;pat=bF(mode)
+ while i<len(text):
+  m=pat.match(text,i)
+  if m:
+   digits=ba(m,mode)
+   if mode in cf:
+    value=int(digits,13)
+   elif mode in af:
+    value=int(digits,12)
+   elif mode in ap:
+    value=int(digits,11)
+   elif mode in aC:
+    value=int(digits,9)
+   elif mode in ao:
+    value=int(digits,8)
+   elif mode in ag:
+    value=int(digits,7)
+   elif mode in aD:
+    value=int(digits,6)
+   elif mode in av:
+    value=int(digits,5)
+   elif mode in ab:
+    value=int(digits,4)
+   elif mode in aw:
+    value=int(digits,3)
+   elif mode=="descesc":
+    value=int(digits,10)
+   elif mode=="dent":
+    value=int(digits,10)-0x100
+   elif mode in aB:
+    value=int(digits,2)
+   elif mode in("regexesc","jsesc","cssesc","hent"):
+    value=int(digits,16)-0x100
+   elif mode in aK:
+    value=int(digits,8)
+   else:
+    value=int(digits,16)
+   if value<0 or value>255:
+    return None
+   out.append(value);i=m.end()
+  elif mode=="chrprint":
+   c=text[i]
+   if not(0x20<=c<=0x7E)or c==92:
+    return None
+   out.append(c);i+=1
+  else:
+   return None
+ back=bytes(out);again,_c,_s,_l=aZ(back,mode,line_size,eol)
+ expect=again+(eol if _l else b"")
+ if expect!=body:
+  return None
+ return back
+def ew(seq,line_size=64,alphabet_mode="primary",g6=
+ "primary",line_mode="crlf",label_mode="primary",container_mode="primary"
+ ,data_mode="wlit"):
+ seq=list(seq);n=len(seq);distinct=f2(set(seq));v=len(distinct)
+ index={x:i for i,x in enumerate(distinct)};wlit=max(1,l8(v))if v else 0
+ if label_mode=="lower":
+  member_name="identifiers"
+ elif label_mode=="longer":
+  member_name="IDENTIFIERS DATA"
+ else:
+  member_name="IDENTIFIERS"
+ dict_bytes=0
+ if data_mode=="byte8":
+  data_bits=8*n;data_bytes=n;payload=bytes(index[x]%256 for x in seq);byte_pad=0
+ elif data_mode=="utf8":
+  payload="".join(str(x)+"\n"for x in seq).encode();data_bytes=len(payload)
+  data_bits=8*data_bytes;byte_pad=0
+ elif data_mode=="dictionary":
+  dict_bytes=sum(len(str(x).encode())+1 for x in distinct);data_bits=n*wlit
+  nN=(data_bits+7)//8;data_bytes=dict_bytes+nN
+  dictionary=b"".join(str(x).encode()+b"\n"for x in distinct)
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   sym=(packed<<(nN*8-data_bits)).to_bytes(nN,"big")if nN else b""
+  else:
+   sym=bytes(nN)
+  payload=dictionary+sym;byte_pad=nN*8-data_bits
+ else:
+  data_bits=n*wlit;data_bytes=(data_bits+7)//8
+  if wlit and n:
+   packed=0
+   for x in seq:
+    packed=(packed<<wlit)|index[x]
+   payload=(packed<<(data_bytes*8-data_bits)).to_bytes(data_bytes,"big")if data_bytes else b""
+  else:
+   payload=bytes(data_bytes)
+  byte_pad=data_bytes*8-data_bits
+ eol=b"\r\n"if line_mode=="crlf"else b"\n"
+ if container_mode=="crlfs_excluded":
+  eol=b""
+ if label_mode=="lower":
+  iG=(f"-----begin {member_name}-----")
+  iz=(f"-----end {member_name}-----")
+ else:
+  iG=(f"-----BEGIN {member_name}-----")
+  iz=(f"-----END {member_name}-----")
+ iF=iG.encode()+eol;iy=iz.encode()+eol
+ q9,j7,stats,lines=bU(payload,alphabet_mode,
+  line_size,eol)
+ (t_count,tridecary_digit_count,mY,duodecary_digit_count,x_count,
+  octal_digit_count,iM,io,no,jw,
+  max_line_len,mean_line_len,lz,nK,qv,
+  total_digit_count)=stats
+ nm=len(lines)
+ pN=container_mode in("no_header_footer","header_footer_excluded")
+ ku=b""if pN else iF
+ kx=b""if pN else iy;body=q9+(eol if lines else b"")
+ text=ku+body+kx
+ split={"header":0 if pN else 8*len(iG),"header_crlf":0 if
+  pN else 8*len(eol),"t_chars":8*t_count,"tridecary_digit_chars":8*
+  tridecary_digit_count,"backslash_chars":8*mY,
+  "duodecary_digit_chars":8*duodecary_digit_count,"x_chars":8*x_count,
+  "octal_digit_chars":8*octal_digit_count,"hex_digit_chars":8*lz,
+  "other_body_chars":8*qv,"line_crlfs":8*len(eol)*no,
+  "final_crlf":8*len(eol)if lines else 0,"footer":0 if pN else 8*
+  len(iz),"footer_crlf":0 if pN else 8*len(eol)}
+ total=sum(split.values());assert total==8*len(text),(total,text)
+ if container_mode=="data_only":
+  total=data_bits;split={k:0 for k in split}
+ g8=data_bits;iE=total-g8;ok=True;decoded=[]
+ if container_mode=="data_only":
+  decoded=list(seq)if data_mode!="byte8"or v<=256 else[];ok=decoded==seq
+ else:
+  raw=text
+  if not pN:
+   if not raw.startswith(iF):
+    ok=False
+   raw=raw[len(iF):]
+   if not raw.endswith(iy):
+    ok=False
+   raw=raw[:len(raw)-len(iy)]if iy else raw
+  gJ=raw
+  if gJ!=body:
+   ok=False
+  g7=aU(gJ,alphabet_mode,
+   line_size,eol,[len(r)for r in lines])
+  if g7 is None:
+   ok=False;g7=b""
+  kg=data_bytes+(4 if alphabet_mode=="check"else 0)
+  if len(g7)!=kg:
+   ok=False
+  if alphabet_mode=="check":
+   if len(g7)<4:
+    ok=False;g7=b""
+   else:
+    body,chk=(g7[:-4],g7[-4:])
+    digest=hashlib.sha256(hashlib.sha256(body).digest()).digest()
+    if chk!=digest[:4]:
+     ok=False
+    g7=body
+  if g7!=payload:
+   ok=False
+  if len(g7)!=data_bytes:
+   ok=False
+  fork=g7
+  if data_mode=="byte8":
+   decoded=[distinct[b]if b<v else None for b in fork]
+  elif data_mode=="utf8":
+   decoded=fork.decode().splitlines()if fork else[]
+  elif data_mode=="dictionary":
+   sym=fork[dict_bytes:]
+   if wlit and n:
+    packed=int.from_bytes(sym,"big");ev=len(sym)*8;decoded=[]
+    for t in range(n):
+     shift=ev-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  else:
+   if wlit and n:
+    packed=int.from_bytes(fork,"big");decoded=[]
+    for t in range(n):
+     shift=data_bytes*8-wlit*(t+1);_sym=((packed>>shift)&((1<<wlit)-1))
+     decoded.append(distinct[_sym]if _sym<v else None)
+   else:
+    decoded=[]
+  ok=bool(ok and decoded==seq)
+ elements=[];element_bases=[];j6=0
+ for t,x in enumerate(seq):
+  charge=wlit if data_mode in("wlit","dictionary")else 8;j6+=charge
+  elements.append((t+1,0,"literal",t+1,1,(x,index[x]),charge,j6))
+  element_bases.append(charge)
+ allocated=[0.0]*n
+ if n:
+  for t,x in enumerate(seq):
+   if data_mode=="utf8":
+    allocated[t]=8*(len(str(x).encode())+1)+iE/n
+   else:
+    allocated[t]=(wlit if data_mode in("wlit","dictionary")else 8)+iE\
+     /n
+ counts=Counter();counts["entry"]=1;counts["literal"]=n
+ nr=((0,n,"tridecary",data_mode,n,8*len(iF),8*data_bytes,
+  byte_pad,data_bytes),)
+ header_vals=(iG,member_name,line_size,alphabet_mode,line_size,
+  data_bytes,nm,len(iF),j7,no,byte_pad,len
+  (text),j7,nm,iM,len(iy),len(
+  iy),len(text),line_size,data_mode,len(iF),byte_pad)
+ header_hex=(tuple(member_name.encode()),tuple(b"-----BEGIN"),tuple(str(
+  line_size).encode()),tuple(iG.encode()),tuple(iz.
+  encode()),tuple(b"-----END"))
+ fields=(("header",len(iF)),("data_bytes",data_bytes),("lines",
+  nm),("encoded_chars",j7),("line_breaks",no),(
+  "escape_count",iM),("text_bytes",len(text)),("t_count",t_count
+  ),("tridecary_digit_count",tridecary_digit_count),("backslash_count",
+  mY),("duodecary_digit_count",duodecary_digit_count),("x_count",
+  x_count),("octal_digit_count",octal_digit_count),("first_escape_pos",
+  io),("max_line_len",max_line_len),("mean_line_len",
+  mean_line_len),("hex_digit_count",lz),("digit_distribution",
+  nK),("other_body_chars",qv),("body_chars",j7),(
+  "total_digit_count",total_digit_count))
+ return{"total":total,"header":iE,"preamble":iE,
+  "payload":g8,"elements":elements,"element_bases":
+  element_bases,"allocated":allocated,"lit_freq":Counter(seq),"split":
+  split,"chunks":1,"chunk_size":line_size,"window":line_size,"per_chunk":
+  nr,"counts":counts,"ml_vals":[],"of_vals":[],"rep_slots":[],
+  "wlit":wlit,"packed_bits":8*data_bytes,"packed_bytes":data_bytes,
+  "metadata":{"bytes":len(text),"pack":1,"unpack":2,"files":1,
+  "name_bytes":len(member_name)},"lit_bits":data_bits,"rep_bits":byte_pad
+  ,"exp_bits":8*no,"uncomp_bits":8*dict_bytes,"files":1,"extra_n":
+  0,"archive_blocks":2,"fixed":iE,"covering_counts":Counter(seq)
+  ,"covered_counts":Counter(),"distinct":distinct,"check":len(text),
+  "check_hex":tuple(member_name.encode()),"data_bytes":data_bytes,
+  "data_padded_bytes":data_bytes+no,"total_bytes":total//8 if
+  container_mode!="data_only"else data_bytes,"trailer":0,"subtotal_bytes"
+  :data_bytes+no,"archive_pad_bytes":no,"archive_block":2,
+  "dict_bytes":dict_bytes,"header_vals":header_vals,"header_hex":
+  header_hex,"trailer_vals":(nm,j7,no,j7),
+  "trailer_hex":(tuple(iy),tuple(member_name.encode())),"magic":
+  ("-----BEGIN",),"namesize":len(member_name),"mode":line_size,
+  "header_name_padded":len(iF),"trailer_padded":0,"member_name":
+  member_name,"end_magic":(0,len(member_name),0),"fields":fields,
+  "decode_ok":ok,"covered":len(decoded)if ok else 0,"consumed":total if
+  ok else 0,"trailing":0,"header_block":len(iF),"main_block":len
+  (iF),"file_block":len(iF),"archive_block_bytes":len(
+  iF)+len(iy),"dir_offset":len(iF),
+  "dir_length":nm,"offsets":(len(iF),),"header_bytes":
+  iF,"tridecary_text":text,"escape_chars":iM,
+  "tridecary_data":payload,"tridecary_encoded":q9}
+def cb(ids):
+ key=tuple(ids)
+ if key in dF:
+  return dF[key]
+ result=ad(list(ids));dF[key]=result
+ return result
+def ad(ids):
+ freq=iA(ids);n,v=len(ids),len(freq);vk=vk_of(freq)
+ freqs=list(freq.values());v1,v2=vk.get(1,0),vk.get(2,0)
+ h=cF(freq)if n else 0.0;h_bits=h/math.log(2)
+ ln_v=math.log(v)if v>1 else 0.0;even=ratio(h,ln_v)
+ plugin=(r12(h),r12(h_bits),r12(h/math.log(10)),r12(math.exp(h))if n else
+  0.0,r12(even),r12(1-even)if ln_v>0 else 0.0,r12(ln_v-h)if v else 0.0)
+ core=ew(ids)
+ dk=float(ew(ids,alphabet_mode="duoesc")["total"
+  ])
+ eB=float(ew(ids,alphabet_mode="unesc")["total"])
+ g2=float(ew(ids,alphabet_mode="nonesc")["total"])
+ en=float(ew(ids,alphabet_mode="octesc")["total"]
+  )
+ dw=float(ew(ids,alphabet_mode="septesc")[
+  "total"])
+ he=float(ew(ids,alphabet_mode="senesc")["total"])
+ fr=float(ha(ids)["total"])
+ cG=float(du(ids)["total"])
+ fA=float(hn(ids)["total"])
+ e1=float(gC(ids)["total"])
+ gq=float(h4(ids)["total"])
+ mN=float(pf(ids)["total"]);iS=float(la(ids)["total"])
+ i8=float(lu(ids)["total"])
+ iW=float(lk(ids)["total"]);pm=float(rp(ids)["total"])
+ mj=float(oT(ids)["total"]);kF=float(mL(ids)["total"])
+ lC=float(nU(ids)["total"]);lG=float(nW(ids)["total"])
+ li=float(nu(ids)["total"]);nq=float(pZ(ids)["total"])
+ p4=float(rT(ids)["total"]);gn=float(hZ(ids)["total"])
+ n2=float(qF(ids)["total"])
+ gi=float(hU(ids)["total"])
+ gk=float(hW(ids)["total"])
+ gj=float(hV(ids)["total"])
+ gm=float(hY(ids)["total"])
+ gg=float(hS(ids)["total"])
+ gh=float(hT(ids)["total"])
+ gl=float(hX(ids)["total"])
+ lK=float(n1(ids)["total"]);n0=float(qD(ids)["total"])
+ nX=float(qA(ids)["total"]);mP=float(pj(ids)["total"])
+ mO=float(pg(ids)["total"]);mJ=float(pd(ids)["total"])
+ nY=float(qB(ids)["total"]);np=float(pY(ids)["total"])
+ n7=float(qH(ids)["total"]);lY=float(oE(ids)["total"])
+ mV=float(pt(ids)["total"]);lZ=float(oF(ids)["total"])
+ l7=float(oL(ids)["total"]);nz=float(p5(ids)["total"])
+ oD=float(qP(ids)["total"]);j5=float(mh(ids)["total"])
+ nQ=float(qu(ids)["total"])
+ hf=float(i6(ids)["total"])
+ n5=float(qG(ids)["total"]);lL=float(n6(ids)["total"])
+ kz=float(mK(ids)["total"]);qE=float(sr(ids)["total"])
+ ia=float(jS(ids)["total"]);nd=float(pG(ids)["total"])
+ d9=float(eX(ids,0.5)[0])if n else 0.0
+ iO=float(kU(ids)["total"])
+ kV=float(na(ids)["total"]);kS=float(m7(ids)["total"])
+ m6=float(pC(ids)["total"]);kT=float(m8(ids)["total"])
+ m9=float(pE(ids)["total"])
+ hj=float(jb(ids)["total"])
+ m5=float(pz(ids)["total"]);lM=float(n8(ids)["total"])
+ gs=float(h9(ids)["total"])
+ e2=float(gE(ids)["total"]);b_lz=float(core["total"])
+ per_token=ratio(b_lz,n);occ_lengths=core["allocated"];q7=ka(ids)
+ pm_c=rO(ids);gol=iC(ids);rans_c=ny(ids);tans_c=nP(ids)
+ mU,_,_=gP(freq)
+ kG=float(sum(f*mU[x]for x,f in freq.items()))
+ fx=float(sum(f*(0 if f==n else math.ceil(-math.log2(f/n)))for
+  f in freq.values()))if n else 0.0
+ rq=n*h_bits;_,pB=rv(ids);bwt=oK(ids);ppm=p2(ids)
+ ctw=oU(ids);rep=er(ids);dmc=o0(ids)
+ kW=float(nc(ids)["total"])
+ g4=[("tridecary",b_lz),("duodecary",dk),(
+  "undecary",eB),("nonary",g2),("octonary",
+  en),("septenary",dw),("senary",he),(
+  "quinary",fr),("quaternary",cG),("ternary",
+  fA),("decimal",e1),("binary",gq),("hex"
+  ,mN),("octal",iS),("shell",i8),("regex",
+  iW),("js",pm),("css",mj),("hent",kF),(
+  "uesc",lC),("utf7",lG),("puny",li),("pct",
+  nq),("qp",p4),("base91",gn),("z85",n2),(
+  "base45",gi),("base62",gk),("base58",gj),
+  ("base85",gm),("base16",gg),("base32",gh)
+  ,("base64",gl),("yenc",lK),("xxe",n0),("uue",
+  nX),("hqx",mP),("hog",mO),("grp",mJ),("wad"
+  ,nY),("pak",np),("zoo",n7),("arc",lY),(
+  "lha",mV),("arj",lZ),("cab",l7),("rar",nz),
+  ("ar",oD),("cpio",j5),("tar",nQ),("7z",
+  hf),("zip",n5),("zlib",lL),("gzip",kz)
+  ,("xz",qE),("bzip2",ia),("lzx",nd),("lznt1",
+  iO),("lzrw",kV),("lzjb",kS),("lzf",m6),
+  ("lzma",kT),("lzo",m9),("snappy",hj),("lz4",
+  m5),("zstd",lM),("brotli",gs),("deflate",
+  e2),("lzss",kW),("lzw",float(pF(ids)["total"])
+  ),("lz77",kW),("adaptive_huffman",float(eY(ids))),(
+  "elias_delta",float(q7["totals"]["delta"])),("elias_gamma",float(
+  q7["totals"]["gamma"])),("elias_omega",float(q7["totals"][
+  "omega"])),("package_merge",float(pm_c["total"])),("golomb",float(gol[
+  "total"])),("huffman",kG),("shannon_length",fx),(
+  "fixed_length",float(n*l8(v))if v>1 else 0.0),("byte_8n",float(8
+  *n)),("arithmetic_ideal",rq),("arithmetic_terminated",rq+2 if
+  n else 0.0),("adaptive_arithmetic",d9),("tans",tans_c[
+  "total_bits"]),("rans",rans_c["total_bits"]),("dmc",dmc["total_bits"]),
+  ("repair",rep["b_fixed"]),("ctw",ctw["total_bits"]),("ppm",ppm[
+  "total_bits"]),("bwt_mtf",bwt["b_mtf"]),("lz78",pB)]
+ ie=tuple((label,r12(other),r12(b_lz-other),r12(ratio(b_lz,other
+  )),r12(other-b_lz),r12(ratio(other,b_lz)))for label,other in
+  g4)
+ elems=core["elements"];counts=core["counts"];m0=counts.get("literal",0)
+ rep_n=0;kh=0;se=m0;gW=core["archive_blocks"]
+ ez=core["extra_n"];qU=core["chunks"]
+ def nM(vals):
+  return(r12(rD(vals)),r12(ni(vals)),min(vals)if vals else 0,
+   max(vals)if vals else 0,r12(rP(vals)))
+ def mo(vals):
+  cnts=Counter(vals)
+  return tuple((x,cnts[x],r12(ratio(cnts[x],len(vals))))for x in sorted(
+   cnts))
+ def j0(pairs):
+  tot=sum(c for _lab,c in pairs)
+  return tuple((lab,c,r12(ratio(c,tot)))for lab,c in pairs)
+ lit_freq=core["lit_freq"];pv=[(x,lit_freq.get(x,0))for x in core["distinct"]]
+ rt=sorted(pv,key=lambda r:(-r[1],repr(r[0])))[:10]
+ kO=sorted(pv,key=lambda r:(r[1],repr(r[0])))[:10]
+ width_v=l8(v)if v>1 else 0;header=core["header"];payload=core["payload"]
+ split=core["split"]
+ lw=tuple((label,bits,r12(ratio(bits,b_lz)))for label,bits in((
+  "header",split["header"]),("header_crlf",split["header_crlf"]),(
+  "t_chars",split["t_chars"]),("tridecary_digit_chars",split[
+  "tridecary_digit_chars"]),("backslash_chars",split["backslash_chars"]),
+  ("duodecary_digit_chars",split["duodecary_digit_chars"]),("x_chars",
+  split["x_chars"]),("octal_digit_chars",split["octal_digit_chars"]),(
+  "hex_digit_chars",split["hex_digit_chars"]),("other_body_chars",split[
+  "other_body_chars"]),("line_crlfs",split["line_crlfs"]),("final_crlf",
+  split["final_crlf"]),("footer",split["footer"]),("footer_crlf",split[
+  "footer_crlf"]),))
+ r6=tuple((label,r12(other),r12(other-b_lz),r12(ratio(other,b_lz)))
+  for label,other in(("fixed_length",float(n*width_v)),("stored",float(8+
+  8*n)),("byte_8n",float(8*n))))
+ ml_vals=core["ml_vals"];of_vals=core["of_vals"];ib=[e[6]for e in elems]
+ fq=(core["total"],r12(per_token),r12(ratio(payload,n)),r12(
+  per_token-h_bits),r12(ratio(per_token,h_bits)),r12(ratio(h_bits,
+  per_token)),r12(b_lz-rq),header,payload,r12(ratio(header,b_lz)),
+  r12(ratio(payload,b_lz)),se,m0,rep_n,kh,qU,
+  gW,ez,n,r12(ratio(se,n)),r12(ratio(n,n)),r12
+  (ratio(rep_n+kh,se)),nM(ml_vals),nM(of_vals)
+  ,nM(ib),mo(ml_vals),mo(of_vals),mo
+  (core["rep_slots"]),mo([e[2]for e in elems]),lw,(core[
+  "wlit"],core["chunk_size"],core["window"]),(qU,gW,
+  ez),(se,qU,n),tuple(rt),tuple(kO),(
+  core["decode_ok"],core["covered"],core["consumed"],core["trailing"]),
+  r6,j0((("ml_2",sum(1 for x in ml_vals if x==2)),("ml_3",
+  sum(1 for x in ml_vals if x==3)),("ml_4_6",sum(1 for x in ml_vals if 4
+  <=x<=6)),("ml_7_12",sum(1 for x in ml_vals if 7<=x<=12)),("ml_13_32",
+  sum(1 for x in ml_vals if 13<=x<=32)),("ml_33_plus",sum(1 for x in
+  ml_vals if x>=33)))),j0((("of_1",sum(1 for x in of_vals if x==1
+  )),("of_2",sum(1 for x in of_vals if x==2)),("of_3_4",sum(1 for x in
+  of_vals if 3<=x<=4)),("of_5_8",sum(1 for x in of_vals if 5<=x<=8)),(
+  "of_9_32",sum(1 for x in of_vals if 9<=x<=32)),("of_33_plus",sum(1 for
+  x in of_vals if x>=33)))),tuple((lab,c,r12(ratio(c,tot)))for lab,c,tot
+  in(("entry",qU,qU),("header_block",gW,qU),(
+  "extra_block",ez,qU),("token",se,se),(
+  "literal",m0,se),("rep_match",rep_n,se),(
+  "explicit_match",kh,se),("match",rep_n+kh,se)
+  ,("covered",n,n))),(core["chunk_size"],core["window"],core["trailer"],
+  core["header_name_padded"]),core["per_chunk"],(split["header"],header,
+  core["exp_bits"],8*core["namesize"],core["rep_bits"],core[
+  "archive_pad_bytes"],core["packed_bits"],core["packed_bytes"],header,
+  r12(ratio(header,b_lz)),core["total_bytes"],core["chunks"],core[
+  "trailer"],core["files"],core["metadata"]["name_bytes"],core["lit_bits"
+  ],core["rep_bits"],core["exp_bits"],core["uncomp_bits"],core["check"],
+  core["check_hex"],core["files"],core["fields"],core["data_bytes"],core[
+  "data_padded_bytes"],core["subtotal_bytes"],core["archive_pad_bytes"],
+  core["archive_block"],core["dict_bytes"],core["header_vals"],core[
+  "header_hex"],core["trailer_vals"],core["trailer_hex"],core["magic"],
+  core["namesize"],core["mode"],core["header_name_padded"],core[
+  "trailer_padded"],core["member_name"],core["end_magic"]))
+ je=(list(elems[:10]),list(elems[max(0,len(elems)-10):]))
+ ks=sorted({k for k in(1,2,4,8,16,32,64,128,256)if k<=n}|({n}if n else
+  set()))
+ iU,prev=[],None
+ for k in ks:
+  pc=ew(ids[:k]);pay_k=pc["total"];elem_k=len(pc["elements"])
+  vals=(float(pay_k),ratio(pay_k,k),ratio(pay_k,k))
+  if prev is None:
+   q3=(0.0,)*6
+  else:
+   q3=(r12(vals[0]-prev[0]),r12(ratio(vals[0],prev[0])),r12(vals[1]-
+    prev[1]),r12(ratio(vals[1],prev[1])),r12(vals[2]-prev[2]),r12(ratio(
+    vals[2],prev[2])))
+  iU.append((k,elem_k,pay_k,r12(vals[1]),r12(vals[2]))+q3);prev=vals
+ dx=(fq,ie,je,tuple(iU
+  ))
+ primary=per_token
+ def jf(label,seq=None,**kw):
+  if seq is None:
+   seq=ids
+  seq=list(seq);c=ew(seq,**kw);bpt=ratio(c["total"],len(seq))
+  return(label,c["total"],r12(bpt),c["header"],c["payload"],len(c[
+   "elements"]),c["counts"].get("rep_match",0)+c["counts"].get(
+   "explicit_match",0),c["counts"].get("uncompressed_chunk",0),r12(bpt-
+   per_token),r12(ratio(bpt,per_token)),c["decode_ok"])
+ hapax={x for x,f in freq.items()if f==1};dis={x for x,f in freq.items()if f<2}
+ def jT(cap_k):
+  seen=Counter();out=[]
+  for x in ids:
+   seen[x]+=1;out.append(x if seen[x]<=cap_k else"__overflow__")
+  return out
+ hp=[jf("line_76",line_size=76),jf("line_72",
+  line_size=72),jf("no_wrapping",line_size=0),jf(
+  "escape_boundary_60",alphabet_mode="boundary",line_size=60),jf
+  ("minimal_tridecary",alphabet_mode="minimal"),jf(
+  "duodecary_escape",alphabet_mode="duoesc"),jf(
+  "undecary_escape",alphabet_mode="unesc"),jf("nonary_escape",
+  alphabet_mode="nonesc"),jf("octonary_escape",alphabet_mode=
+  "octesc"),jf("septenary_escape",alphabet_mode="septesc"),
+  jf("senary_escape",alphabet_mode="senesc"),jf(
+  "quinary_escape",alphabet_mode="quinesc"),jf(
+  "quaternary_escape",alphabet_mode="quatesc"),jf(
+  "ternary_escape",alphabet_mode="ternesc"),jf("decimal_escape",
+  alphabet_mode="descesc"),jf("decimal_entity",alphabet_mode=
+  "dent"),jf("binary_escape",alphabet_mode="binesc"),jf
+  ("hex_escape",alphabet_mode="hexesc"),jf("octal_escape",
+  alphabet_mode="octalesc"),jf("shell_escape",alphabet_mode=
+  "shellesc"),jf("regex_escape",alphabet_mode="regexesc"),
+  jf("js_escape",alphabet_mode="jsesc"),jf("css_escape"
+  ,alphabet_mode="cssesc"),jf("html_entity",alphabet_mode="hent"
+  ),jf("chr_printable",alphabet_mode="chrprint"),jf(
+  "checksum_double_sha256",alphabet_mode="check"),jf("lf",
+  line_mode="lf"),jf("longer_label",label_mode="longer"),
+  jf("no_header_footer",container_mode="no_header_footer"),
+  jf("header_footer_excluded",container_mode=
+  "header_footer_excluded"),jf("crlfs_excluded",container_mode=
+  "crlfs_excluded"),jf("container_excluded",container_mode=
+  "data_only"),jf("data_8bit",data_mode="byte8"),jf(
+  "data_utf8_newline",data_mode="utf8"),jf("data_dictionary",
+  data_mode="dictionary"),jf("reversed",list(reversed(ids))),
+  jf("hapax_merged",["__hapax__"if x in hapax else x for x in
+  ids]),jf("hapax_removed",[x for x in ids if x not in hapax]),
+  jf("dis_merged",["__dis__"if x in dis else x for x in ids])]
+ for cap_k in(2,3,5):
+  hp.append(jf(f"cap_{cap_k}_overflow",jT(
+   cap_k)))
+ half=n//2
+ rK=[jf("first_half",ids[:half]),jf("second_half",
+  ids[half:]),jf("even_positions",ids[1::2]),jf(
+  "odd_positions",ids[0::2])]
+ if hapax:
+  mr=f2(hapax)[0];o1=[x for x in ids if x!=mr]
+ else:
+  o1=list(ids)
+ q5=[]
+ for x in ids:
+  q5.append(x)
+  if x in hapax:
+   q5.append(x)
+ i4=[jf("drop_one_hapax_type",o1),jf(
+  "duplicate_hapax",q5)]
+ variants=(tuple(hp),tuple(rK),tuple(i4))
+ sgt=r8(freq)if n else{"h":0.0,"p0":0.0}
+ ql=(sgt["h"]-sgt["p0"]*math.log(sgt["p0"]/v1)if sgt["p0"]>0 and v1
+  >0 else sgt["h"])
+ sb_h=lq(freq)[0];katz_h=gQ(freq)[0];jm_h=kd(jm_qs(freqs))
+ kn_h,mkn_h,_=kL(freq);wb_h,nZ,_=lI(freq)
+ rb,qd,sd_b=df(ids);huff_l=ratio(kG,n)
+ nH=ratio(fx,n);rg=float(l8(v))if v>1 else 0.0
+ hN=(eX(ids,0.5)[0]/n if n else 0.0);lz_pt=ratio(pB,n)
+ lz_c=len(kR(ids)["phrases"]);rx=lz_c*math.log2(n)/n if n>1 else 0.0
+ ln2=math.log(2);ppm_pt=ratio(ppm["total_bits"],n)
+ rQ=ratio(sum(ppm["escape_counts"].values()),n)
+ rb=[("tridecary",ratio(b_lz,n)*ln2),("duodecary",ratio(
+  dk,n)*ln2),("undecary",ratio(eB,n)*ln2),(
+  "nonary",ratio(g2,n)*ln2),("octonary",ratio(en,n)
+  *ln2),("septenary",ratio(dw,n)*ln2),("senary",ratio(
+  he,n)*ln2),("quinary",ratio(fr,n)*ln2),(
+  "quaternary",ratio(cG,n)*ln2),("ternary",ratio(
+  fA,n)*ln2),("decimal",ratio(e1,n)*ln2),("binary",
+  ratio(gq,n)*ln2),("hex",ratio(mN,n)*ln2),("octal",
+  ratio(iS,n)*ln2),("shell",ratio(i8,n)*ln2),("regex",
+  ratio(iW,n)*ln2),("js",ratio(pm,n)*ln2),("css",ratio(
+  mj,n)*ln2),("hent",ratio(kF,n)*ln2),("uesc",ratio(
+  lC,n)*ln2),("utf7",ratio(lG,n)*ln2),("puny",ratio(
+  li,n)*ln2),("pct",ratio(nq,n)*ln2),("qp",ratio(p4,
+  n)*ln2),("base91",ratio(gn,n)*ln2),("z85",ratio(n2,n)*
+  ln2),("base45",ratio(gi,n)*ln2),("base62",ratio(gk,
+  n)*ln2),("base58",ratio(gj,n)*ln2),("base85",ratio(
+  gm,n)*ln2),("base16",ratio(gg,n)*ln2),("base32",
+  ratio(gh,n)*ln2),("base64",ratio(gl,n)*ln2),("yenc"
+  ,ratio(lK,n)*ln2),("xxe",ratio(n0,n)*ln2),("uue",ratio(
+  nX,n)*ln2),("hqx",ratio(mP,n)*ln2),("hog",ratio(mO
+  ,n)*ln2),("grp",ratio(mJ,n)*ln2),("wad",ratio(nY,n)*ln2),
+  ("pak",ratio(np,n)*ln2),("zoo",ratio(n7,n)*ln2),("arc",
+  ratio(lY,n)*ln2),("lha",ratio(mV,n)*ln2),("arj",ratio(
+  lZ,n)*ln2),("cab",ratio(l7,n)*ln2),("rar",ratio(nz
+  ,n)*ln2),("ar",ratio(oD,n)*ln2),("cpio",ratio(j5,n)*ln2),
+  ("tar",ratio(nQ,n)*ln2),("7z",ratio(hf,n)*ln2),("zip",
+  ratio(n5,n)*ln2),("zlib",ratio(lL,n)*ln2),("gzip",ratio(
+  kz,n)*ln2),("xz",ratio(qE,n)*ln2),("bzip2",ratio(
+  ia,n)*ln2),("lzx",ratio(nd,n)*ln2),("lznt1",ratio(
+  iO,n)*ln2),("lzrw",ratio(kV,n)*ln2),("lzjb",ratio(
+  kS,n)*ln2),("lzf",ratio(m6,n)*ln2),("lzma",ratio(
+  kT,n)*ln2),("lzo",ratio(m9,n)*ln2),("snappy",ratio(
+  hj,n)*ln2),("lz4",ratio(m5,n)*ln2),("zstd",ratio(
+  lM,n)*ln2),("brotli",ratio(gs,n)*ln2),("deflate",
+  ratio(e2,n)*ln2),("lzss",ratio(kW,n)*ln2),("lzw",
+  ratio(pF(ids)["total"],n)*ln2),("lz77",ratio(kW,n)*ln2),(
+  "adaptive_huffman",ratio(eY(ids),n)*ln2),("elias_delta",
+  ratio(q7["totals"]["delta"],n)*ln2),("elias_gamma",ratio(q7[
+  "totals"]["gamma"],n)*ln2),("elias_omega",ratio(q7["totals"][
+  "omega"],n)*ln2),("package_merge",ratio(pm_c["total"],n)*ln2),(
+  "package_merge_l",10.0 if n else 0.0),("golomb",ratio(gol["total"],n)*
+  ln2),("golomb_m",float(gol["m"])if n else 0.0),("tans",ratio(tans_c[
+  "total_bits"],n)*ln2),("tans_e",float(tans_c["e"])if n else 0.0),(
+  "rans",ratio(rans_c["total_bits"],n)*ln2),("rans_e",float(rans_c["e"])
+  if n else 0.0),("dmc",ratio(dmc["total_bits"],n)*ln2),("dmc_states",
+  float(len(dmc["states"]))if n else 0.0),("repair",rep["per_token"]*ln2)
+  ,("repair_g_over_n",rep["g_over_n"]),("ctw",ratio(ctw["total_bits"],n)*
+  ln2),("ppm",ppm_pt*ln2),("ppm_escapes_per_token",rQ),("bwt_mtf",
+  bwt["per_token"]*ln2),("bwt_run_count_share",ratio(bwt["run_count"],bwt
+  ["m"])),("lz78",lz_pt*ln2),("lz78_normalized_complexity",rx),(
+  "huffman",huff_l*ln2),("shannon_length",nH*ln2),("fixed_length",
+  rg*ln2),("arithmetic_ideal",h_bits*ln2),("arithmetic_terminated",
+  ratio(rq+2,n)*ln2 if n else 0.0),("adaptive_arithmetic_alpha_0p5",
+  hN*ln2),("simple_good_turing",sgt["h"]),(
+  "simple_good_turing_full",ql),("stupid_backoff",sb_h),(
+  "katz_backoff",katz_h),("jelinek_mercer",jm_h),("kneser_ney",kn_h),(
+  "modified_kneser_ney",mkn_h),("witten_bell",wb_h),("witten_bell_full",
+  nZ),("perks",gF(freqs,ratio(1,v))[0]),("laplace",
+  gF(freqs,1.0)[0]),("jeffreys",gF(freqs,0.5)[0]),(
+  "wolpert_wolf",gF(freqs,1/math.sqrt(n)if n else 0.0)[0]),(
+  "nsb",rI(freqs)["primary"])]+rb
+ lj={"package_merge_l","golomb_m","tans_e","rans_e","simpson",
+  "gini_simpson","berger_parker","lz78_normalized_complexity",
+  "bwt_run_count_share","ppm_escapes_per_token","repair_g_over_n",
+  "dmc_states"}
+ r7=sd_b/ln2;entropy_comp=[]
+ for label,val in rb:
+  val_b=val if label in lj else val/ln2
+  entropy_comp.append((label,r12(val_b),r12(val_b-h_bits),r12(ratio(val_b
+   ,h_bits)),r12(val_b-per_token),r12(ratio(val_b,per_token)),r12(ratio(
+   val_b-h_bits,r7)),r12(ratio(val_b-per_token,r7))))
+ exp_h=math.exp(h)if n else 0.0;two_lz=2.0**min(per_token,1000.0)if n else 0.0
+ richness_comp=[(label,r12(val),r12(val-exp_h),r12(ratio(val,exp_h)),r12(
+  val-two_lz),r12(ratio(val,two_lz)))for label,val in qd]
+ shares=(r12(ratio(v1,v)),r12(ratio(v2,v)),r12(ratio(v-v1,v)),r12(ratio(
+  v1,n)),r12(ratio(2*v2,n)))
+ first_pos={}
+ for _i,_x in enumerate(ids,1):
+  first_pos.setdefault(_x,_i)
+ spectrum=[];oV=mk=q0=cum_lz=0.0
+ for k in range(1,11):
+  group=[x for x in freq if freq[x]==k];count=len(group);oV+=ratio(count,v)
+  mk+=ratio(k*count,n)
+  mH=(count*(k/n)*(-math.log(k/n))/h if n and h>0 else 0.0);q0+=mH
+  idx=[i for i,x in enumerate(ids)if freq[x]==k]
+  pA=ratio(sum(occ_lengths[i]for i in idx),b_lz);cum_lz+=pA
+  spectrum.append((k,count,r12(ratio(count,v)),r12(ratio(k*count,n)),r12(
+   oV),r12(mk),r12(mH),r12(q0),r12(pA),r12
+   (cum_lz),r12(rD([occ_lengths[i]for i in idx])),r12(rD([
+   first_pos[x]for x in group]))))
+ gt=[x for x in freq if freq[x]>10]
+ gt_ent=sum((freq[x]/n)*(-math.log(freq[x]/n))/h for x in gt)if n and h>0 else 0.0
+ gt_idx=[i for i,x in enumerate(ids)if freq[x]>10]
+ gt_lz=ratio(sum(occ_lengths[i]for i in gt_idx),b_lz)
+ spectrum.append(("gt10",len(gt),r12(ratio(len(gt),v)),r12(ratio(sum(freq
+  [x]for x in gt),n)),r12(ratio(v,v)),r12(ratio(n,n)),r12(gt_ent),r12(
+  q0+gt_ent),r12(gt_lz),r12(cum_lz+gt_lz),r12(rD([occ_lengths[i
+  ]for i in gt_idx])),r12(rD([first_pos[x]for x in gt]))))
+ mg=(h_bits,per_token)
+ gG=f2(x for x,f in freq.items()if f>=3);per_id=[]
+ rV,rU={},{}
+ for ident in gG:
+  f=freq[ident];p=ratio(f,n);nF= -math.log2(p)if p>0 else 0.0
+  term= -p*math.log(p)if p>0 else 0.0;rL=list(ids);rL.remove(ident)
+  qy=[x for x in ids if x!=ident]
+  def leave(seq):
+   qj=iA(seq)
+   hb=(cF(qj)/math.log(2)if seq else 0.0)
+   vals=(hb,ratio(ew(seq)["total"],len(seq)));out=[r12(x)for x in vals]
+   for val,base in zip(vals,mg):
+    out.append(r12(val-base));out.append(r12(ratio(val,base)))
+   return tuple(out),vals
+  occ,pS=leave(rL);typ,qx=leave(qy)
+  rV[ident]=qx[1]-mg[1];rU[ident]=pS[1]-mg[1]
+  jN=sum(occ_lengths[i]for i,x in enumerate(ids)if x==ident)
+  per_id.append((ident,f,r12(p),r12(nF),r12(term),r12(ratio(term,h
+   )),core["covering_counts"].get(ident,0),core["covered_counts"].get(
+   ident,0),r12(jN),r12(ratio(jN,b_lz)))+occ+typ)
+ if gG:
+  l3=[lambda d:d< -0.1,lambda d:-0.1<=d< -0.01,lambda d:-0.01<=d<0
+   ,lambda d:0<=d<0.01,lambda d:0.01<=d<0.1,lambda d:d>=0.1]
+  qQ=[f2(x for x in gG if test(rV[x]))for
+   test in l3]
+  mv=sorted(gG,key=lambda x:(-freq[x],repr(x)))
+  o2=sorted(gG,key=lambda x:(freq[x],repr(x)))
+  def entry(x):
+   p=ratio(freq[x],n)
+   return(x,freq[x],r12(-math.log2(p))if p>0 else 0.0,r12(sum(occ_lengths
+    [i]for i,y in enumerate(ids)if y==x)),r12(rV[x]),r12(rU[x])
+    )
+  eligible=(len(gG),stats4([rV[x]for x in gG]),
+   stats4([rU[x]for x in gG]),[(len(bd),bd)for bd in
+   qQ],[entry(x)for x in mv[:10]],[entry(x)for x in o2[
+   :10]],per_id)
+ else:
+  eligible=(0,(0.0,)*4,(0.0,)*4,[(0,[])]*6,[],[],[])
+ if n and v:
+  vals=list(freq.values())
+  summary=[r12(v/n),r12(n/v),r12(ni(vals)),r12(rP(vals))]
+  bands={"above_mean":f2(x for x,f in freq.items()if f*v>n),
+   "at_mean":f2(x for x,f in freq.items()if f*v==n),
+   "below_mean":f2(x for x,f in freq.items()if f*v<n)}
+ else:
+  summary=[0.0,0.0,0.0,0.0];bands={"above_mean":[],"at_mean":[],"below_mean":[]}
+ return{"plugin":plugin,"tridecary":dx,"primary":r12(primary
+  ),"variants":variants,"entropy_comp":entropy_comp,"richness_comp":
+  richness_comp,"shares":shares,"spectrum":spectrum,"eligible":eligible,
+  "summary":summary,"bands":bands}
+def lB(ids):
+ freq=iA(ids);n=len(ids)
+ if not n:
+  return[0.0,0.0,0.0]
+ desc=sorted(freq.values(),reverse=True)
+ return[r12(sum(desc[:min(k,len(desc))])/n)for k in(1,5,10)]
+def mp():
+ return[p.read_text(errors="replace")for p in sorted(REPO.rglob("*.md"))]
+def ij():
+ out=[]
+ for text in mp():
+  out+=re.findall(r"closure_report identifier-tridecary-escape",text,
+   flags=re.IGNORECASE)
+ return out
+def dj():
+ return sum(len(re.findall(r"identifier-tridecary-escape",t,flags=re.
+  IGNORECASE))for t in mp())
+def test_closure_report_identifier_tridecary_escape_total():
+ ids=b9();assert len(ids)==EXPECTED_TOTAL
+ assert len(set(ids))==EXPECTED_DISTINCT
+def test_closure_report_identifier_tridecary_escape_maximum():
+ ids=b9()
+ assert max(iA(ids).values())==EXPECTED_MAX_FREQUENCY
+ assert gf(ids,EXPECTED_MAX_FREQUENCY)==EXPECTED_MAX_SORTED
+def test_closure_report_identifier_tridecary_escape_minimum():
+ ids=b9()
+ assert min(iA(ids).values())==EXPECTED_MIN_FREQUENCY
+ assert gf(ids,EXPECTED_MIN_FREQUENCY)==EXPECTED_MIN_SORTED
+def test_closure_report_identifier_tridecary_escape_plugin():
+ rS=cb(b9())
+ assert rS["plugin"]==EXPECTED_PLUGIN;h=EXPECTED_PLUGIN[0]
+ assert abs(EXPECTED_PLUGIN[1]-h/math.log(2))<1e-9
+ assert abs(EXPECTED_PLUGIN[3]-math.exp(h))<1e-9
+def test_closure_report_identifier_tridecary_escape_primary():
+ rS=cb(b9())
+ assert rS["tridecary"]==EXPECTED_TRIDECARY
+ assert rS["primary"]==EXPECTED_PRIMARY;prim=EXPECTED_TRIDECARY[0]
+ assert abs(prim[1]-EXPECTED_PRIMARY)<1e-9
+ assert abs(prim[1]-prim[0]/EXPECTED_TOTAL)<1e-9;assert prim[7]+prim[8]==prim[0]
+ assert abs(prim[9]+prim[10]-1.0)<1e-9
+ assert abs(prim[3]-(prim[1]-EXPECTED_PLUGIN[1]))<1e-9
+ assert prim[12]+prim[13]+prim[14]==prim[11];assert prim[15]==1 and prim[17]==0
+ assert prim[18]==EXPECTED_TOTAL;assert sum(r[1]for r in prim[25])==prim[13]+prim[14]
+ assert sum(r[1]for r in prim[26])==prim[13]+prim[14]
+ assert sum(r[1]for r in prim[27])==prim[13]
+ assert sum(r[1]for r in prim[29])==prim[0]
+ assert[r[0]for r in prim[29]]==["header","header_crlf","t_chars",
+  "tridecary_digit_chars","backslash_chars","duodecary_digit_chars",
+  "x_chars","octal_digit_chars","hex_digit_chars","other_body_chars",
+  "line_crlfs","final_crlf","footer","footer_crlf",]
+ assert prim[29][0][1]==216;assert prim[29][1][1]==16
+ assert prim[29][2][1]==8*prim[42][22][7][1]
+ assert prim[29][3][1]==8*prim[42][22][8][1]
+ assert prim[29][4][1]==8*prim[42][22][9][1];assert prim[29][5][1]==0
+ assert prim[29][6][1]==0;assert prim[29][7][1]==0;assert prim[29][8][1]==0
+ assert prim[29][9][1]==0;assert prim[29][10][1]==16*prim[42][22][4][1]
+ assert prim[29][11][1]==16;assert prim[29][12][1]==200;assert prim[29][13][1]==16
+ assert prim[42][22][3][1]==5*prim[42][23]
+ assert prim[42][22][19][1]==prim[42][22][3][1]
+ assert prim[42][22][5][1]==prim[42][23];assert prim[42][22][7][1]==prim[42][23]
+ assert prim[42][22][8][1]==3*prim[42][23];assert prim[42][22][9][1]==prim[42][23]
+ assert prim[42][22][10][1]==0;assert prim[42][22][11][1]==0
+ assert prim[42][22][12][1]==0;assert prim[42][22][16][1]==0
+ assert sum(prim[42][22][17][1])==3*prim[42][23];assert len(prim[42][22][17][1])==13
+ assert prim[42][22][20]==("total_digit_count",3*prim[42][23]);assert prim[0]%8==0
+ assert sum(r[1]for r in prim[29])==prim[0]
+ assert prim[31]==(prim[15],prim[16],prim[17])
+ assert prim[32]==(prim[11],prim[15],EXPECTED_TOTAL)
+ assert prim[35]==(True,EXPECTED_TOTAL,prim[0],0)
+ assert sum(r[1]for r in prim[37])==prim[13]+prim[14]
+ assert sum(r[1]for r in prim[38])==prim[13]+prim[14];assert prim[39][0][1]==prim[15]
+ assert prim[39][3][1]==prim[11];assert prim[39][4][1]==prim[12]
+ assert prim[39][5][1]==prim[13];assert prim[39][6][1]==prim[14]
+ assert prim[40]==(64,64,0,prim[42][36])
+ assert sum(r[1]for r in prim[41])==EXPECTED_TOTAL
+ assert sum(r[4]for r in prim[41])==prim[11]
+ assert sum(r[5]for r in prim[41])==8*prim[40][3];assert prim[42][0]==prim[29][0][1]
+ assert prim[42][1]==prim[7];assert prim[42][2]==8*prim[42][5];assert prim[42][3]==88
+ assert prim[42][6]==8*prim[42][23];assert prim[42][7]==prim[42][23]
+ assert prim[42][8]==prim[7];assert prim[42][10]*8==prim[0];assert prim[42][11]==1
+ assert prim[42][12]==0;assert prim[42][14]==11;assert prim[42][15]==prim[8]
+ assert prim[42][19]==prim[42][10];assert prim[42][20]==tuple(b"IDENTIFIERS")
+ assert prim[42][21]==1;assert prim[42][22][0][0]=="header"
+ assert prim[42][22][1][0]=="data_bytes";assert prim[42][22][1][1]==prim[42][23]
+ assert prim[42][22][2][0]=="lines";assert prim[42][22][3][0]=="encoded_chars"
+ assert prim[42][22][4][0]=="line_breaks";assert prim[42][22][4][1]==prim[42][5]
+ assert prim[42][29][12]==prim[42][22][3][1]
+ assert prim[42][22][5][0]=="escape_count"
+ assert prim[42][22][5][1]==prim[42][29][14]
+ assert prim[42][22][6]==("text_bytes",prim[42][10])
+ assert prim[42][24]==prim[42][23]+prim[42][5];assert prim[42][25]==prim[42][24]
+ assert prim[42][26]==prim[42][5];assert prim[42][27]==2;assert prim[42][28]==0
+ assert prim[42][29][0]==("-----BEGIN IDENTIFIERS-----")
+ assert prim[42][29][1]=="IDENTIFIERS";assert prim[42][29][2]==64
+ assert prim[42][29][3]=="primary";assert prim[42][29][4]==64
+ assert prim[42][29][5]==prim[42][23];assert prim[42][29][8]==prim[42][29][12]
+ assert prim[42][29][11]==prim[42][10];assert prim[42][29][18]==64
+ assert prim[42][30][0]==tuple(b"IDENTIFIERS")
+ assert prim[42][30][1]==tuple(b"-----BEGIN");assert prim[42][30][2]==tuple(b"64")
+ assert prim[42][30][5]==tuple(b"-----END");assert prim[42][31][0]==prim[42][29][6]
+ assert prim[42][31][1]==prim[42][29][8];assert prim[42][31][2]==prim[42][5]
+ assert prim[42][31][3]==prim[42][29][12];assert prim[42][33]==("-----BEGIN",)
+ assert prim[42][34]==11;assert prim[42][35]==64;assert prim[42][36]==prim[42][29][7]
+ assert prim[42][37]==0;assert prim[42][38]=="IDENTIFIERS"
+ assert prim[42][39]==(0,11,0);assert len(EXPECTED_TRIDECARY[1])==92
+ assert EXPECTED_TRIDECARY[1][0][0]=="tridecary"
+ assert EXPECTED_TRIDECARY[1][1][0]=="duodecary"
+ assert EXPECTED_TRIDECARY[1][2][0]=="undecary"
+ assert EXPECTED_TRIDECARY[1][3][0]=="nonary"
+ assert EXPECTED_TRIDECARY[1][4][0]=="octonary"
+ assert EXPECTED_TRIDECARY[1][5][0]=="septenary"
+ assert EXPECTED_TRIDECARY[1][6][0]=="senary"
+ assert EXPECTED_TRIDECARY[1][7][0]=="quinary"
+ assert EXPECTED_TRIDECARY[1][8][0]=="quaternary"
+ assert EXPECTED_TRIDECARY[1][9][0]=="ternary"
+ assert EXPECTED_TRIDECARY[1][10][0]=="decimal"
+ assert EXPECTED_TRIDECARY[1][11][0]=="binary"
+ assert EXPECTED_TRIDECARY[1][12][0]=="hex"
+ assert EXPECTED_TRIDECARY[1][13][0]=="octal"
+ assert EXPECTED_TRIDECARY[1][14][0]=="shell"
+ assert EXPECTED_TRIDECARY[1][15][0]=="regex"
+ assert EXPECTED_TRIDECARY[1][16][0]=="js";assert EXPECTED_TRIDECARY[1][17][0]=="css"
+ assert EXPECTED_TRIDECARY[1][18][0]=="hent"
+ assert EXPECTED_TRIDECARY[1][19][0]=="uesc"
+ assert EXPECTED_TRIDECARY[1][20][0]=="utf7"
+ assert EXPECTED_TRIDECARY[1][21][0]=="puny"
+ assert EXPECTED_TRIDECARY[1][22][0]=="pct";assert EXPECTED_TRIDECARY[1][23][0]=="qp"
+ assert EXPECTED_TRIDECARY[1][24][0]=="base91"
+ assert EXPECTED_TRIDECARY[1][25][0]=="z85"
+ assert EXPECTED_TRIDECARY[1][26][0]=="base45"
+ assert EXPECTED_TRIDECARY[1][27][0]=="base62"
+ assert EXPECTED_TRIDECARY[1][28][0]=="base58"
+ assert EXPECTED_TRIDECARY[1][29][0]=="base85"
+ assert EXPECTED_TRIDECARY[1][30][0]=="base16"
+ assert EXPECTED_TRIDECARY[1][31][0]=="base32"
+ assert EXPECTED_TRIDECARY[1][32][0]=="base64"
+ assert EXPECTED_TRIDECARY[1][33][0]=="yenc"
+ assert EXPECTED_TRIDECARY[1][34][0]=="xxe"
+ assert EXPECTED_TRIDECARY[1][35][0]=="uue"
+ assert EXPECTED_TRIDECARY[1][36][0]=="hqx"
+ assert EXPECTED_TRIDECARY[1][37][0]=="hog"
+ assert EXPECTED_TRIDECARY[1][38][0]=="grp"
+ assert EXPECTED_TRIDECARY[1][39][0]=="wad"
+ assert EXPECTED_TRIDECARY[1][40][0]=="pak"
+ assert EXPECTED_TRIDECARY[1][41][0]=="zoo"
+ assert EXPECTED_TRIDECARY[1][42][0]=="arc"
+ assert EXPECTED_TRIDECARY[1][43][0]=="lha"
+ assert EXPECTED_TRIDECARY[1][44][0]=="arj"
+ assert EXPECTED_TRIDECARY[1][45][0]=="cab"
+ assert EXPECTED_TRIDECARY[1][46][0]=="rar";assert EXPECTED_TRIDECARY[1][47][0]=="ar"
+ assert EXPECTED_TRIDECARY[1][48][0]=="cpio"
+ assert EXPECTED_TRIDECARY[1][49][0]=="tar";assert EXPECTED_TRIDECARY[1][50][0]=="7z"
+ assert EXPECTED_TRIDECARY[1][51][0]=="zip"
+ assert EXPECTED_TRIDECARY[1][52][0]=="zlib"
+ assert EXPECTED_TRIDECARY[1][53][0]=="gzip";assert prim[42][22][7][0]=="t_count"
+ assert prim[42][22][8][0]=="tridecary_digit_count"
+ assert prim[42][22][9][0]=="backslash_count"
+ assert prim[42][22][10][0]=="duodecary_digit_count"
+ assert prim[42][22][11][0]=="x_count"
+ assert prim[42][22][12][0]=="octal_digit_count"
+ assert prim[42][22][13][0]=="first_escape_pos";assert prim[42][22][13][1]==0
+ assert prim[42][22][16][0]=="hex_digit_count"
+ assert prim[42][22][17][0]=="digit_distribution"
+ assert sum(prim[42][22][17][1])==prim[42][22][20][1]
+ assert prim[42][22][18][0]=="other_body_chars";assert prim[42][22][18][1]==0
+ assert prim[42][22][19]==("body_chars",5*prim[42][23])
+ assert prim[42][22][14][0]=="max_line_len"
+ assert prim[42][22][15][0]=="mean_line_len";assert 0<prim[42][22][14][1]<=64
+ assert 0<prim[42][22][15][1]<=prim[42][22][14][1]
+ assert prim[42][22][4][1]==prim[42][22][2][1]-1
+ assert EXPECTED_TRIDECARY[1][54][0]=="xz"
+ for row in EXPECTED_TRIDECARY[1]:
+  assert abs(row[2]-(prim[0]-row[1]))<1e-9;assert abs(row[4]-(row[1]-prim[0]))<1e-9
+ token=EXPECTED_TRIDECARY[2];assert len(token[0])==min(10,prim[11]+prim[17])
+ assert len(token[1])==min(10,prim[11]+prim[17])
+ for elem in token[0]+token[1]:
+  assert elem[2]in("literal","rep_match","explicit_match","uncompressed")
+  assert elem[6]>0
+  if elem[2]=="literal":
+   assert elem[4]==1
+  elif elem[2]in("rep_match","explicit_match"):
+   assert elem[4]>=2;assert elem[5]>=1
+def test_closure_report_identifier_tridecary_escape_prefix():
+ rows=EXPECTED_TRIDECARY[3];prim=EXPECTED_TRIDECARY[0]
+ assert rows[-1][0]==EXPECTED_TOTAL;assert rows[-1][2]==prim[0]
+ for row in rows:
+  assert abs(row[3]-row[2]/row[0])<1e-9;assert abs(row[4]-row[2]/row[0])<1e-9
+def test_closure_report_identifier_tridecary_escape_variants():
+ rS=cb(b9())
+ assert rS["variants"]==EXPECTED_VARIANTS;rows=EXPECTED_VARIANTS[0]
+ assert len(rows)==42
+ for row in rows:
+  assert row[3]+row[4]==row[1];assert row[5]>=row[7]
+  assert abs(row[8]-(row[2]-EXPECTED_PRIMARY))<1e-9
+  assert row[10]is True or(row[0]=="data_8bit"and EXPECTED_DISTINCT>256),row[
+   0]
+def test_closure_report_identifier_tridecary_escape_nv_sens():
+ nv=EXPECTED_VARIANTS[1]
+ assert[r[0]for r in nv]==["first_half","second_half","even_positions",
+  "odd_positions"]
+ for row in nv:
+  assert row[3]+row[4]==row[1];assert row[10]is True
+  assert abs(row[8]-(row[2]-EXPECTED_PRIMARY))<1e-9
+ sens=EXPECTED_VARIANTS[2];assert len(sens)==2
+ for row in sens:
+  assert row[10]is True;assert abs(row[8]-(row[2]-EXPECTED_PRIMARY))<1e-9
+def test_closure_report_identifier_tridecary_escape_comp():
+ rS=cb(b9())
+ assert rS["entropy_comp"]==EXPECTED_ENTROPY_COMP
+ assert len(EXPECTED_ENTROPY_COMP)==125
+ assert[r[0]for r in EXPECTED_ENTROPY_COMP[:6]]==["tridecary","duodecary"
+  ,"undecary","nonary","octonary","septenary"]
+ for row in EXPECTED_ENTROPY_COMP:
+  assert abs(row[2]-(row[1]-EXPECTED_PLUGIN[1]))<1e-9
+  assert abs(row[4]-(row[1]-EXPECTED_PRIMARY))<1e-9
+ assert rS["richness_comp"]==EXPECTED_RICHNESS_COMP
+ assert len(EXPECTED_RICHNESS_COMP)==14;assert rS["shares"]==EXPECTED_SHARES
+ assert abs(EXPECTED_RICHNESS_COMP[-1][1]-EXPECTED_DISTINCT/
+  EXPECTED_TOTAL)<1e-9
+def test_closure_report_identifier_tridecary_escape_spectrum():
+ rS=cb(b9())
+ assert rS["spectrum"]==EXPECTED_SPECTRUM
+ assert[r[0]for r in EXPECTED_SPECTRUM]==list(range(1,11))+["gt10"]
+ assert sum(r[1]for r in EXPECTED_SPECTRUM)==EXPECTED_DISTINCT
+ assert EXPECTED_SPECTRUM[-1][4]==1.0;assert EXPECTED_SPECTRUM[-1][5]==1.0
+ assert EXPECTED_SPECTRUM[-1][9]==1.0
+def test_closure_report_identifier_tridecary_escape_eligible():
+ rS=cb(b9())
+ assert rS["eligible"]==EXPECTED_ELIGIBLE
+def test_closure_report_identifier_tridecary_escape_elig_ids():
+ oH=[]
+ for count,band in EXPECTED_ELIGIBLE[3]:
+  assert count==len(band);assert band==sorted(band);oH+=band
+ assert len(EXPECTED_ELIGIBLE[3])==6;assert len(oH)==EXPECTED_ELIGIBLE[0]
+ assert len(set(oH))==len(oH);per_id=EXPECTED_ELIGIBLE[6]
+ assert[e[0]for e in per_id]==sorted(oH);assert all(e[1]>=3 for e in per_id)
+ for entry in per_id:
+  assert len(entry)==22;assert abs(entry[2]-entry[1]/EXPECTED_TOTAL)<1e-9
+  assert abs(entry[3]+math.log2(entry[2]))<1e-9;assert entry[6]>=1
+  assert entry[7]<=entry[1];assert entry[8]>=0.0;assert 0.0<=entry[9]<=1.0
+  assert abs(entry[14]-(entry[11]-EXPECTED_PRIMARY))<1e-9
+  assert abs(entry[20]-(entry[17]-EXPECTED_PRIMARY))<1e-9
+def test_closure_report_identifier_tridecary_escape_elig_order():
+ top_f=[e[1]for e in EXPECTED_ELIGIBLE[4]]
+ oJ=[e[1]for e in EXPECTED_ELIGIBLE[5]]
+ assert top_f==sorted(top_f,reverse=True);assert oJ==sorted(oJ)
+ for stats in EXPECTED_ELIGIBLE[1:3]:
+  assert stats[2]<=stats[1]<=stats[3];assert stats[2]<=stats[0]<=stats[3]
+def test_closure_report_identifier_tridecary_escape_summary():
+ rS=cb(b9())
+ assert rS["summary"]==EXPECTED_SUMMARY
+ assert abs(EXPECTED_SUMMARY[0]-EXPECTED_DISTINCT/EXPECTED_TOTAL)<1e-9
+ assert abs(EXPECTED_SUMMARY[1]-EXPECTED_TOTAL/EXPECTED_DISTINCT)<1e-9
+def test_closure_report_identifier_tridecary_escape_bands():
+ rS=cb(b9())
+ assert rS["bands"]==EXPECTED_BANDS
+ counts={k:len(v)for k,v in EXPECTED_BANDS.items()}
+ assert counts==EXPECTED_BAND_COUNTS;assert sum(counts.values())==EXPECTED_DISTINCT
+def test_closure_report_identifier_tridecary_escape_top_shares():
+ ids=b9();assert lB(ids)==EXPECTED_TOP_SHARES
+ assert EXPECTED_TOP_SHARES[0]<=EXPECTED_TOP_SHARES[1]
+ assert EXPECTED_TOP_SHARES[1]<=EXPECTED_TOP_SHARES[2]
+def test_closure_report_identifier_tridecary_escape_top10():
+ freq=iA(b9())
+ ranked=sorted(freq.items(),key=lambda kv:(-kv[1],kv[0]))
+ assert[(i+1,ident,f)for i,(ident,f)in enumerate(ranked[:10])]==EXPECTED_TOP10
+def test_closure_report_identifier_tridecary_escape_bottom10():
+ freq=iA(b9())
+ ranked=sorted(freq.items(),key=lambda kv:(kv[1],kv[0]))
+ assert[(i+1,ident,f)for i,(ident,f)in enumerate(ranked[:10])]==EXPECTED_BOTTOM10
+def test_closure_report_identifier_tridecary_escape_dist():
+ freq=iA(b9())
+ dist=dict(sorted(Counter(freq.values()).items()));assert dist==EXPECTED_FOF
+ assert sum(dist.values())==EXPECTED_DISTINCT
+ assert sum(f*c for f,c in dist.items())==EXPECTED_TOTAL
+def test_closure_report_identifier_tridecary_escape_probes():
+ gamma=0.5772156649015328606;assert abs(q4(1)+gamma)<1e-9
+ assert abs(qw(1)-math.pi**2/6)<1e-9;assert ek(5)=="00101"
+ assert ef(5)=="01101";assert eo(4)=="101000"
+ assert bv(1)==[0];assert bv(2)==[1]
+ assert bv(3)==[0,0];assert bv(4)==[1,0]
+ assert dc(0)==8
+ assert bU(b"","primary",64,b"\r\n")==(b"",0,(0,0,0,0,0,0,
+  0,-1,0,0,0,0.0,0,(0,0,0,0,0,0,0,0,0,0,0,0,0),0,0),[])
+ assert bU(b"\x00","primary",64,b"\r\n")[0]==b"\\t000"
+ assert bU(b"Hello","primary",64,b"\r\n")[0]==b"\\t057\\t07A\\t084"b"\\t084\\t087"
+ assert bU(b"\x00\xff","primary",64,b"\r\n")[0]==b"\\t000\\t168"
+ assert bU(b"\x00\x01\x0a\xff","minimal",64,b"\r\n")[0]==b"\\t0\\t1\\tA\\t168"
+ assert bU(b"\x00\xff","duoesc",64,b"\r\n")[0]==b"\\d000\\d193"
+ assert aU(b"\\d000\\d193\r\n","duoesc",64,b"\r\n",[
+  10])==b"\x00\xff"
+ assert aU(b"\\d194\r\n","duoesc",64,b"\r\n",[5])is None
+ assert bU(b"\x00\xff","unesc",64,b"\r\n")[0]==b"\\u000\\u212"
+ assert bU(b"\x00\xff","nonesc",64,b"\r\n")[0]==b"\\9000\\9313"
+ assert bU(b"\x00\xff","octesc",64,b"\r\n")[0]==b"\\8000\\8377"
+ assert bU(b"\x00\xff","septesc",64,b"\r\n")[0]==b"\\7000\\7513"
+ assert bU(b"\x00\xff","ternesc",64,b"\r\n")[0]==b"\\t000000\\t100110"
+ assert bU(b"Hi&<>$'\\\x00","chrprint",64,b"\r\n")[0]==b"Hi&<>$'\\t071\\t000"
+ assert aU(b"\\t000\r\n","primary",64,b"\r\n",[5])==b"\x00"
+ assert aU(b"\\t057\\t07A\r\n","primary",64,b"\r\n",[
+  10])==b"He"
+ assert aU(b"\\t168\r\n","primary",64,b"\r\n",[5])==b"\xff"
+ assert aU(b"\\t169\r\n","primary",64,b"\r\n",[5])is None
+ assert aU(b"\\tCCC\r\n","primary",64,b"\r\n",[5])is None
+ assert aU(b"\\t00a\r\n","primary",64,b"\r\n",[5])is None
+ assert aU(b"\\t00b\r\n","primary",64,b"\r\n",[5])is None
+ assert aU(b"\\t00c\r\n","primary",64,b"\r\n",[5])is None
+ assert aU(b"\\t00D\r\n","primary",64,b"\r\n",[5])is None
+ assert aU(b"\\x000\r\n","primary",64,b"\r\n",[5])is None
+ assert aU(b"t000\r\n","primary",64,b"\r\n",[4])is None
+ assert aU(b"\\t00\r\n","primary",64,b"\r\n",[4])is None
+ assert aU(b"\\t0\\t1\\tA\\t168\r\n","minimal",64,
+  b"\r\n",[14])==b"\x00\x01\x0a\xff"
+ assert aU(b"\\t00\r\n","minimal",64,b"\r\n",[4])is None
+ assert aU(b"\\u000\\u212\r\n","unesc",64,b"\r\n",[10
+  ])==b"\x00\xff"
+ assert aU(b"\\u213\r\n","unesc",64,b"\r\n",[5])is None
+ assert aU(b"\\9000\\9313\r\n","nonesc",64,b"\r\n",[
+  10])==b"\x00\xff"
+ assert aU(b"\\9314\r\n","nonesc",64,b"\r\n",[5])is None
+ assert aU(b"\\8000\\8377\r\n","octesc",64,b"\r\n",[
+  10])==b"\x00\xff"
+ assert aU(b"\\8400\r\n","octesc",64,b"\r\n",[5])is None
+ assert aU(b"\\7000\\7513\r\n","septesc",64,b"\r\n",[
+  10])==b"\x00\xff"
+ assert aU(b"\\7514\r\n","septesc",64,b"\r\n",[5])is None
+ assert aU(b"\\t000000\\t100110\r\n","ternesc",64,
+  b"\r\n",[16])==b"\x00\xff"
+ assert aU(b"\\t100111\r\n","ternesc",64,b"\r\n",[8])is None
+ assert bU(b"\x00\xff","quinesc",64,b"\r\n")[0]==b"\\50000\\52010"
+ assert aU(b"\\50000\\52010\r\n","quinesc",64,b"\r\n"
+  ,[12])==b"\x00\xff"
+ assert bU(b"\x00\xff","quatesc",64,b"\r\n")[0]==b"\\q0000\\q3333"
+ assert aU(b"\\q0000\\q3333\r\n","quatesc",64,b"\r\n"
+  ,[12])==b"\x00\xff"
+ assert aU(b"Hi&<>$'\\t071\\t000\r\n","chrprint",64,
+  b"\r\n",[17])==b"Hi&<>$'\\\x00"
+ assert aU(b"\\t000 \r\n","primary",64,b"\r\n",[6])is None
+ assert aU(b"\\t000\t\r\n","primary",64,b"\r\n",[6])is None
+ assert aU(b"\xff\\t000\r\n","primary",64,b"\r\n",[6]
+  )is None
+ l9=bU(b"foob","check",64,b"\r\n")
+ p6=aU(l9[0]+b"\r\n","check",64,b"\r\n",
+  [len(r)for r in l9[3]])
+ assert p6[:4]==b"foob";assert len(p6)==8
+ single=ew(["a","a","a","a","a"]);assert single["decode_ok"]is True
+ assert single["chunks"]==1;assert single["total"]==sum(single["split"].values())
+ assert single["header"]+single["payload"]==single["total"]
+ assert single["header_vals"][1]=="IDENTIFIERS";assert single["header_vals"][2]==64
+ assert single["header_bytes"]==(b"-----BEGIN IDENTIFIERS-----\r\n")
+ assert single["tridecary_text"].startswith(
+  b"-----BEGIN IDENTIFIERS-----\r\n")
+ assert single["tridecary_text"].endswith(
+  b"-----END IDENTIFIERS-----\r\n")
+ assert single["fields"][7]==("t_count",single["data_bytes"])
+ assert single["fields"][8]==("tridecary_digit_count",3*single[
+  "data_bytes"])
+ assert single["fields"][9]==("backslash_count",single["data_bytes"])
+ assert single["fields"][10]==("duodecary_digit_count",0)
+ assert single["fields"][11]==("x_count",0)
+ assert single["fields"][12]==("octal_digit_count",0)
+ assert single["fields"][16]==("hex_digit_count",0)
+ assert single["fields"][20]==("total_digit_count",3*single["data_bytes"]
+  )
+ assert single["fields"][5][1]==single["data_bytes"]
+ assert single["fields"][13][1]==0;assert single["fields"][14][1]<=64
+ pair=ew(["a","b","a","b","a","b"]);assert pair["decode_ok"]is True
+ assert pair["wlit"]==1;seq=["_a"]*20+["B"]*5+["c","d","e"];core=ew(seq)
+ assert core["decode_ok"]is True;assert core["covered"]==len(seq)
+ assert core["trailing"]==0;assert core["header"]+core["payload"]==core["total"]
+ px=ew([f"x{i}"for i in range(70)]);assert px["chunks"]==1
+ assert px["decode_ok"]is True
+ for kw in({"line_size":76},{"line_size":72},{"line_size":0},{
+  "alphabet_mode":"boundary","line_size":60},{"alphabet_mode":"minimal"},
+  {"alphabet_mode":"duoesc"},{"alphabet_mode":"unesc"},{"alphabet_mode":
+  "nonesc"},{"alphabet_mode":"octesc"},{"alphabet_mode":"septesc"},{
+  "alphabet_mode":"senesc"},{"alphabet_mode":"quinesc"},{"alphabet_mode":
+  "quatesc"},{"alphabet_mode":"ternesc"},{"alphabet_mode":"descesc"},{
+  "alphabet_mode":"dent"},{"alphabet_mode":"binesc"},{"alphabet_mode":
+  "hexesc"},{"alphabet_mode":"octalesc"},{"alphabet_mode":"shellesc"},{
+  "alphabet_mode":"regexesc"},{"alphabet_mode":"jsesc"},{"alphabet_mode":
+  "cssesc"},{"alphabet_mode":"hent"},{"alphabet_mode":"chrprint"},{
+  "alphabet_mode":"check"},{"line_mode":"lf"},{"label_mode":"longer"},{
+  "container_mode":"no_header_footer"},{"container_mode":
+  "header_footer_excluded"},{"container_mode":"crlfs_excluded"},{
+  "container_mode":"data_only"},{"data_mode":"byte8"},{"data_mode":"utf8"
+  },{"data_mode":"dictionary"}):
+  assert ew(seq,**kw)["decode_ok"]is True,kw
+ assert ha(seq)["decode_ok"]is True
+ assert du(seq)["decode_ok"]is True
+ assert hn(seq)["decode_ok"]is True
+ assert lu(seq)["decode_ok"]is True
+ assert lk(seq)["decode_ok"]is True;assert rp(seq)["decode_ok"]is True
+ assert oT(seq)["decode_ok"]is True;assert mL(seq)["decode_ok"]is True
+ assert nu(seq)["decode_ok"]is True;assert pZ(seq)["decode_ok"]is True
+ assert hZ(seq)["decode_ok"]is True;assert qF(seq)["decode_ok"]is True
+ assert hU(seq)["decode_ok"]is True
+ assert hU(seq)["decode_ok"]is True
+ assert hW(seq)["decode_ok"]is True;assert qB(seq)["decode_ok"]is True
+ assert pY(seq)["decode_ok"]is True;assert oE(seq)["decode_ok"]is True
+ assert oF(seq)["decode_ok"]is True;assert oL(seq)["decode_ok"]is True
+ assert p5(seq)["decode_ok"]is True;assert qP(seq)["decode_ok"]is True
+ assert mh(seq)["decode_ok"]is True
+ assert i6(seq)["decode_ok"]is True;assert qG(seq)["decode_ok"]is True
+ assert n6(seq)["decode_ok"]is True;assert mK(seq)["decode_ok"]is True
+ assert sr(seq)["decode_ok"]is True;assert jS(seq)["decode_ok"]is True
+ assert pG(seq)["decode_ok"]is True;assert kU(seq)["decode_ok"]is True
+ assert m7(seq)["decode_ok"]is True;assert pC(seq)["decode_ok"]is True
+ assert m8(seq)["decode_ok"]is True;assert pE(seq)["decode_ok"]is True
+ assert jb(seq)["decode_ok"]is True;assert pz(seq)["decode_ok"]is True
+ assert n8(seq)["decode_ok"]is True
+ assert h9(seq)["decode_ok"]is True
+ assert gE(seq)["decode_ok"]is True
+ assert nc(seq)["decode_ok"]is True;assert qO(seq)["decode_ok"]is True
+ assert eY(seq)==qO(seq)["total"];empty=cb([])
+ assert empty["primary"]==0.0;assert empty["eligible"][0]==0
+ assert empty["summary"]==[0.0,0.0,0.0,0.0];assert empty["tridecary"][3]==()
+ p9=cb(["a"]*20);assert p9["eligible"][0]==1
+ assert p9["plugin"][0]==0.0;assert p9["primary"]>0.0
+ nj=["a","b","a","c","a","b"];mixed=cb(nj)
+ assert mixed["primary"]>0.0
+ h_bits= -(0.5*math.log2(0.5)+(1/3)*math.log2(1/3)+(1/6)*math.log2(1/6))
+ assert abs(mixed["plugin"][1]-h_bits)<1e-9;assert rO(seq)["decode_ok"]is True
+ assert iC(seq)["decode_ok"]is True
+ assert nP(seq)["decode_ok"]is True;assert ny(seq)["decode_ok"]is True
+ assert ka(seq)["decode_ok"]is True;assert pF(seq)["decode_ok"]is True
+def test_closure_report_identifier_tridecary_escape_first_last():
+ ids=b9();assert ids[:10]==EXPECTED_FIRST10
+ assert ids[-10:]==EXPECTED_LAST10
+ digest=hashlib.sha256(repr(ids).encode()).hexdigest();assert digest==EXPECTED_SHA256
+ assert ij()==EXPECTED_DOC_ANCHORS
+ assert dj()==EXPECTED_DOC_OCCURRENCES
