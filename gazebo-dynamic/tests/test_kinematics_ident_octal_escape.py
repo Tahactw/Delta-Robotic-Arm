@@ -14703,13 +14703,20 @@ def _profile(seq, freq):
                     val=int(od,8); assert 0<=val<=255
                     dec_list.append(val); i+=4
                 elif fmt in ("minimal","two"):
-                    from functools import lru_cache
-                    @lru_cache(maxsize=None)
-                    def _parse(pos,left):
+                    # iterative backtracking parse to exactly
+                    # len(raw_for_enc) escapes in encoder form
+                    # (labelled); no recursion-limit dependence
+                    parsed=None; seen=set()
+                    stack=[(0,len(raw_for_enc),())]
+                    while stack:
+                        pos,left,acc=stack.pop()
                         if left==0:
-                            return () if pos==len(txt) else None
-                        if pos>=len(txt) or txt[pos]!="\\":
-                            return None
+                            if pos==len(txt): parsed=acc; break
+                            continue
+                        if (pos,left) in seen: continue
+                        seen.add((pos,left))
+                        if pos>=len(txt) or txt[pos]!="\\": continue
+                        opts=[]
                         for ln in (1,2,3):
                             od=txt[pos+1:pos+1+ln]
                             if len(od)!=ln or not all(c in "01234567" for c in od):
@@ -14718,11 +14725,8 @@ def _profile(seq, freq):
                             if val>255: continue
                             enc="\\"+(format(val,"o") if fmt=="minimal" else ("%02o"%val if val<64 else "%03o"%val))
                             if enc!=txt[pos:pos+1+ln]: continue
-                            rest=_parse(pos+1+ln,left-1)
-                            if rest is not None:
-                                return (val,)+rest
-                        return None
-                    parsed=_parse(0,len(raw_for_enc))
+                            opts.append((pos+1+ln,left-1,acc+(val,)))
+                        for opt in reversed(opts): stack.append(opt)
                     assert parsed is not None
                     dec_list.extend(parsed); i=len(txt)
                 elif fmt=="shell":
