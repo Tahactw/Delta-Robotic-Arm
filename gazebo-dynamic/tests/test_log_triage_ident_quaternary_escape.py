@@ -17015,28 +17015,29 @@ def _profile(seq, freq):
                     cp=int(hx,10); assert 256<=cp<=511
                     dec_list.append(cp-256); i+=6
                 elif fmt=="minimal":
-                    parsed=None; seen=set()
-                    stack=[(0,len(raw_for_enc),())]
-                    while stack:
-                        pos,left,acc=stack.pop()
-                        if left==0:
-                            if pos==len(txt): parsed=acc; break
-                            continue
-                        if (pos,left) in seen: continue
-                        seen.add((pos,left))
-                        if txt[pos:pos+2]!="\\q": continue
-                        opts=[]
-                        for ln in range(1,5):
-                            hx=txt[pos+2:pos+2+ln]
-                            if len(hx)!=ln or not all(c in "0123" for c in hx):
-                                continue
-                            val=int(hx,4)
-                            if val>255: continue
-                            if "\\q"+_quat(val,pad=0)!=txt[pos:pos+2+ln]: continue
-                            opts.append((pos+2+ln,left-1,acc+(val,)))
-                        for opt in reversed(opts): stack.append(opt)
-                    assert parsed is not None
-                    dec_list.extend(parsed); i=len(txt)
+                    # Iterative DP parse (no recursion, no
+                    # exponential backtracking): layer k =
+                    # positions reachable after k escapes.
+                    layers=[{0}]; parents=[]
+                    for _k in range(len(raw_for_enc)):
+                        nxt={}; 
+                        for pos in layers[-1]:
+                            if txt[pos:pos+2]!="\\q": continue
+                            for ln in range(1,5):
+                                hx=txt[pos+2:pos+2+ln]
+                                if len(hx)!=ln or not all(c in "0123" for c in hx):
+                                    continue
+                                val=int(hx,4)
+                                if val>255: continue
+                                if "\\q"+_quat(val,pad=0)!=txt[pos:pos+2+ln]: continue
+                                nxt.setdefault(pos+2+ln,(pos,val))
+                        assert nxt
+                        parents.append(nxt); layers.append(set(nxt))
+                    assert len(txt) in layers[-1]
+                    vals=[]; pos=len(txt)
+                    for k in range(len(raw_for_enc)-1,-1,-1):
+                        prev,val=parents[k][pos]; vals.append(val); pos=prev
+                    dec_list.extend(reversed(vals)); i=len(txt)
                 elif fmt=="shell":
                     assert txt[i:i+4]=="$'\\u" and txt[i+8]=="'",txt[i:i+10]
                     hx=txt[i+4:i+8]
