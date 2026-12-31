@@ -1,206 +1,4 @@
-"""Identifier-quaternary-escape parity for log_triage.py (Issue #8692, static, no sim).
-
-Target read as text, parsed with ast only; never imported/executed.
-Identifiers in sequence order: Name.id, arg.arg,
-FunctionDef/AsyncFunctionDef/ClassDef.name, Attribute.attr,
-keyword.arg (skip None), ordered by (lineno, col_offset) of owning
-node, collection order tie-break, distinct case-sensitively.
-Sequence x_1..x_N, N=total, V=distinct, f_i freq, p_i=f_i/N,
-V_k counts at f_i==k (V_1 hapax, V_2 dis), mu=N/V (0.0 if V==0),
-median type-7 Q(0.5), population std, floats 12dp (0.0 on
-zero/non-positive denominator unless fallback stated). Digamma psi
-via recurrence to x>=10 plus asymptotic (comparators only).
-Plugin H=-sum p_i ln p_i (nats), H_bits=H/ln2, H_log10=H/ln10,
-effective exp(H), evenness H/lnV, redundancy 1-evenness, gap lnV-H.
-Primary QUATERNARY-ESCAPE-model profile: one pinned
-PEM-style quaternary escape rendering (labelled pinned
-rendering): header exactly
------BEGIN IDENTIFIERS----- + CRLF; render each data
-byte b as exactly 6 ASCII chars: backslash, lowercase
-q, then 4 quaternary digits (0000-3333
-representing 0-255 exactly, zero-padded; labelled), no separators;
-resulting ASCII body wrapped at exactly 64 chars per
-physical line except possibly the last (wrapping may
-split an escape across lines, labelled),
-lines joined CRLF, final line CRLF (zero lines / no
-body CRLF if data_bytes==0), no trailing whitespace;
-footer exactly -----END IDENTIFIERS----- + CRLF; no
-other bytes. Total bytes = header + encoded body incl
-CRLFs + footer; B_quaternary=8*total bytes.
-Symbols distinct sorted, index 0..V-1,
-Wlit=max(1,ceil(log2 V)) (0 if V==0); data symbols packed
-MSB-first at Wlit bits: data_bits=N*Wlit,
-data_bytes=ceil(data_bits/8), byte-padding
-bits=data_bytes*8-data_bits. payload=data_bits;
-header=B_quaternary-payload (container/encoding overhead incl
-byte padding); control=B_quaternary-8*data_bytes.
-Every split component/share pinned in container_bytes:
-[header without CRLF,header CRLF,literal chars 0,
-escape count=data_bytes,body chars=6*data_bytes,
-line limit 64,body CRLF bytes (line CRLFs incl.
-final),footer without CRLF,footer CRLF,total bytes,
-physical lines,data_bytes,data_bits,byte-padding
-bits,line breaks,code point count=data_bytes],
-header fields [line limit,label,header bytes,footer
-bytes,body content chars,escape count,physical lines,
-data_bytes,total bytes,literal chars,backslash count,
-zero-digit count,line breaks,max physical
-line length,
-mean physical line length,final CRLF bytes,checksum
-bytes,physical line lengths,quaternary digit value
-distribution (4 counts digits 0-3),byte map
-offset 0,[quaternary digit count,error]], data_bytes,total
-bytes,physical lines,body content chars,escape count,
-byte-padding bits,data_bits,entries,[header bytes,
-body bytes incl. CRLFs,footer bytes],[line limit,
-label,data_bytes],label,backslash count,dict_bytes,
-entries,extra,entry data list,extended,method,
-quaternary-escape. Backslash/q/quaternary-digit char counts
-each pinned (=escape count,=escape count,=4*escape count primary;
-digit-value histogram pinned in distribution;
-follow escape count and body length).
-Inside data pinned: symbol bits data_bits, byte
-padding.
-Indices [core,[variants,N/V rows],sens,comparators,pairs_vs,shares]:
-core [H,H_bits,H/ln10,exp(H),evenness,redundancy,gap,B_quaternary,
-B_quaternary/N,redundancy B_quaternary/N-H_bits,ratio,efficiency
-H_bits/(B_quaternary/N),excess B_quaternary-N*H_bits,header,payload,Wlit,
-header bits,0,byte-padding bits,
-container_bytes as above,header share,
-control share,0,padding share,
-0.0,payload share,payload/N,symbol count,symbol count,
-match count 0,rep count 0,explicit count 0,symbol share,match share,
-rep per entry,explicit per entry,covered by symbols,covered by
-matches,covered literal share,covered match share,entry symbol-count distribution,match-length distribution (empty),match-offset
-distribution (empty),[rep,explicit,0,entries],match-length classes
-(all zero),offset classes (all zero),symbol
-top-10,bottom-10 [id,occurrence count,share,Wlit],
-first10,last10 symbols [index,identifier,symbol index,cumulative data bits],
-prefix,savings,decode,comparisons,entry-size stats,match-length
-stats (zero),offset stats (zero),symbol charge stats,entry profile
-[entry,start+1,end,symbols,positions,0,0,
-text-minus-data bytes,data_bytes,0,symbols,0,0,covered symbols,
-covered match 0],rep-slot dist (empty),match-length dist (empty),offset dist (empty),
-padding dist,symbol-charge dist,text-minus-data-bytes dist,distinct
-offsets 0,distinct match lengths 0,data bits,match bits 0,payload]
-stats [mean,median type-7,min,max,pop std].
-prefix rows k sorted unique [1,2,4,8,16,32,64,128,256] cap k<=N
-plus k=N: [k,symbols in prefix,bits=B_quaternary of prefix (full
-container recomputed per prefix, labelled),bits/k,bits/k,
-successive diff/ratio of bits, of bits/k, of bits/k] (first
-diffs/ratios 0.0).
-savings [[label,total,saving total-B_quaternary,saving/total,
-B_quaternary/total]] vs fixed-length N*ceil(log2 V), literal-only
-(data bits in container, no matches), stored 8+8N, 8N.
-decode [ok,covered,bits consumed,B_quaternary,trailing]:
-header/footer verified, line CRLFs stripped, body
-length == 6*data_bytes, parse consecutive 6-char
-escapes (backslash + lowercase q + 4 quaternary digits),
-every 4-digit quaternary value 0000-3333 decodes to
-exactly 0..255 (no out-of-range values exist), recover data
-bytes, decoded byte count==data_bytes,
-re-encoding recovered bytes under pinned rendering
-reproduces pinned body exactly (canonical check),
-non-quaternary digits (4-9), missing
-backslash or q,
-short escapes, non-ASCII
-body chars
-and trailing whitespace rejected, physical lines
-<=64, unpacking Wlit symbols equals original
-sequence, covered==N, consumed==B_quaternary, no trailing,
-pinned True.
-comparisons [[label,total,B_quaternary-total,B_quaternary/total,
-total-B_quaternary]] vs QUATERNARY-ESCAPE, TERNARY-ESCAPE, DECIMAL-ESCAPE, BINARY-ESCAPE, HEX-ESCAPE, OCTAL-ESCAPE, SHELL-ESCAPE, REGEX-ESCAPE, JS-ESCAPE, CSS-ESCAPE, HTML-ENTITY, UNICODE-ESCAPE, UTF7, PUNYCODE, PERCENT-ENCODING, QUOTED-PRINTABLE, BASE91, Z85, BASE45, BASE62, BASE58, BASE85, BASE16, BASE32, BASE64, YENC, XXE, UUE, HQX, HOG, GRP, WAD, PAK, ZOO, ARC, LHA, ARJ, CAB, RAR, AR, CPIO, TAR, 7Z, ZIP, ZLIB, GZIP, XZ, BZIP2, LZX,
-LZNT1, LZRW, LZJB, LZF, LZMA, LZO, SNAPPY, LZ4, ZSTD, BROTLI,
-DEFLATE, LZSS, LZW, LZ77, adaptive-Huffman, Elias
-delta/gamma/omega, package-merge L=10, Golomb m* (1..64),
-static Huffman, Shannon-length, fixed, 8N, arithmetic
-ideal/+2, tANS L=4096, rANS M=4096, DMC, Re-Pair, CTW D=2,
-PPM K=2 PPM-C, BWT-MTF, LZ78 as previously pinned.
-variants rows [label,N',V',B',B'/N',header,payload,
-delta vs primary B_quaternary/N,ratio,decode ok,symbols,
-symbols,matches,rep,explicit]: line=76; line=72; no
-wrapping (single CRLF-terminated line, labelled);
-wrap on escape boundaries only, max 60 chars/line
-(labelled); no zero-padding, minimal quaternary digits
-(labelled; decode by backtracking parse to exactly
-data_bytes escapes in encoder form, labelled
-assumption); ternary escape backslash-t + 6 ternary
-digits of raw byte b (labelled; Issue text
-"quaternary escape \t + 6 quaternary digits"
-read as the previously pinned ternary escape,
-labelled assumption); decimal escape backslash-d-DDD of raw byte b
-(labelled); decimal entity ampersand-hash-DDD-
-semicolon of U+0100+b (labelled); binary escape
-backslash-b + 8 binary digits of raw byte b (labelled);
-hex escape backslash-x-XX of raw byte b (labelled);
-octal escape backslash-OOO of
-raw byte b (labelled); shell ANSI-C escape
-dollar-quote-backslash-u-01XX-quote of U+0100+b
-(labelled); regex escape
-backslash-x-brace-1XX-brace (labelled); JS escape
-backslash-u-brace-1XX-brace (labelled); CSS escape
-backslash-0001XX (labelled); HTML entity
-ampersand-hash-x-1XX-semicolon (labelled); byte map
-chr(b) printable ASCII literal except backslash and
-control/non-ASCII bytes as pinned quaternary escapes
-(labelled); 4-byte
-double-SHA256 checksum appended to data before
-mapping/encoding (labelled); LF line endings; longer
-label IDENTIFIERS DATA (labelled); no header/footer
-(labelled non-canonical); header/footer excluded;
-CRLFs excluded; container excluded (data_bits only);
-data 8-bit symbols; data UTF-8 newline; data
-dict+stream; reversed; hapax-merged; hapax-removed;
-dis-merged (f_i<2 merged, literally); cap 2,3,5;
-first/second-half, even/odd positions.
-N/V rows: B_quaternary denominator N/2,2N [label,value,delta,ratio];
-literal width recomputed at V replaced V_1 / V-V_1:
-header+ceil(log2 Vx)*symbols [label,total,delta,ratio]
-(labelled approximation).
-sens variant rows: drop-one-hapax-type (alphabetically first
-hapax type removed entirely; identity if V_1=0);
-duplicate-hapax-occurrences (each hapax occurrence duplicated
-immediately after itself -- labelled rule).
-comparators [QUATERNARY-ESCAPE bits/token,TERNARY-ESCAPE,DECIMAL-ESCAPE,BINARY-ESCAPE,HEX-ESCAPE,OCTAL-ESCAPE,SHELL-ESCAPE,REGEX-ESCAPE,JS-ESCAPE,CSS-ESCAPE,HTML-ENTITY,UNICODE-ESCAPE,UTF7,PUNYCODE,PERCENT-ENCODING,QUOTED-PRINTABLE,BASE91,Z85,BASE45,BASE62,BASE58,BASE85,BASE16,BASE32,BASE64,YENC,XXE,UUE,HQX,HOG,GRP,WAD,PAK,ZOO,ARC,LHA,ARJ,CAB,RAR,AR,CPIO,TAR,7Z,ZIP,ZLIB,GZIP,XZ,BZIP2,LZX,LZNT1,LZRW,LZJB,LZF,
-LZMA,LZO,SNAPPY,LZ4,ZSTD,BROTLI,DEFLATE,LZSS,LZW,LZ77,
-adaptive-Huffman,Elias delta/gamma/omega,package-merge L=10,
-Golomb,m*,tANS,E,rANS,E,DMC,states,Re-Pair B_rep/N,G/N,CTW D=2,
-PPM K=2 PPM-C,escapes/token,BWT-MTF,R/M,LZ78,normalized
-complexity,Huffman L_huff,redundancy,Shannon expected,fixed
-bits,arithmetic L_ideal/N,(L_ideal+2)/N,adaptive arithmetic
-alpha=0.5,simple-good-turing H_sgt,H_full,stupid-backoff,Katz,
-Jelinek-Mercer,Kneser-Ney,modified,Witten-Bell H_wb,H_full_wb,
-Perks,Laplace,Jeffreys,Wolpert-Wolf,NSB,Miller-Madow,
-Panzeri-Treves,Grassberger,Hausser-Strimmer,Chao-Shen,jackknife,
-Renyi-2,Basharin sd_b,Var_b,Simpson,Gini-Simpson,Berger-Parker,
-Chao1,Chao1_bc,jack1,jack2,bootstrap,Good-Turing V/C,Zelterman,
-Chao-Bunge,Chao-Lee,Efron-Thisted/Good-Toulmin S_10(1.0),
-Margalef,Menhinick,TTR] (as previously defined; entropies nats).
-pairs_vs entropy comparators in bits diffs/ratios vs H_bits and
-vs B_quaternary/N, Basharin sd units vs both; richness diffs/ratios
-vs exp(H) and vs 2^(B_quaternary/N).
-shares [V_1/V,V_2/V,(V-V_1)/V,V_1/N,2V_2/N].
-Spectrum k=1..10,>10: [k,V_k,type share,token share,cum type,
-cum token,plugin term share,cum,QUATERNARY-ESCAPE bits share (position
-charge: Wlit data bits per position, all container/padding
-bits split over N, labelled; allocated bits summed over
-f_i==k / B_quaternary),cum,mean allocated bits/token in class,mean
-first-occurrence position] cumulative at >10.
-Eligible f_i>=3 per-id [id,f_i,p_i,self-information,-p_i ln p_i,
-share H,tokens covering type,occurrences covered by match
-tokens,allocated QUATERNARY-ESCAPE bits,share B_quaternary,loo H_bits,delta,ratio,
-B_quaternary/N',delta,ratio,B' loo,lot H_bits,delta,ratio,B_quaternary/N',
-delta,ratio,B' lot] loo=remove first occurrence full QUATERNARY-ESCAPE rerun,
-lot=exclude all occurrences rerun.
-Agg count+mean/median/min/max lot B_quaternary/N delta,loo delta;
-lot bands (-inf,-0.1),[-0.1,-0.01),[-0.01,0),[0,0.01),[0.01,0.1),
-[0.1,inf); top/bottom-10 eligible [id,f_i,self-information,
-items covering,match-covered,lot delta,loo delta].
-First-10/last-10 sequence occurrences in rankings test.
-Zero identifier-quaternary-escape anchors in repo Markdown
-(code search total_count=0) -- code-only divergence pinned.
-"""
+"""Identifier-quaternary-escape parity for log_triage.py (Issue #8692, static, no sim; ast only, pinned PEM \q+4 quaternary-digit rendering, decode pinned True, zero Markdown anchors)."""
 import ast
 import collections
 import hashlib
@@ -307,9 +105,6 @@ def _profile(seq, freq):
             u={v:(weights[v]/tot if tot>0 else 0.0) for v in fr}
         qmap={v:(1-lam)*(fr[v]/N)+lam*u[v] for v in fr}
         return qmap,entropy_p(list(qmap.values()))
-    def lam_wb(fr):
-        N=sum(fr.values()); Vkx=vk_of(fr)
-        return div(Vkx[1],N+Vkx[1])
     def katz(fr,K=5,d=0.75,weights=None,Nx=None,Vx=None):
         N=sum(fr.values()) if Nx is None else Nx; V=len(fr)
         if V==0 or N<=0: return {},0.0,0.0,0.0,[],[]
@@ -433,16 +228,6 @@ def _profile(seq, freq):
         we=math.exp(math.log(w)+root[2]-root[3]) if (root[3]!=0 or root[2]!=0) else w
         return dict(N=N,V=V,B=B,bpt=div(B,N),bits=bits_list,probs=probs,
                     nodes=nodes,root_logPw=root[3],root_logPe=root[2],w_e=we,D=D)
-    def kt_depth(tokens,depth,alpha=0.5,Vx=None):
-        tokens=list(tokens); V=len(set(tokens)) if Vx is None else Vx
-        contexts={}; bits=0.0
-        for t,x in enumerate(tokens):
-            d=min(depth,t); ctx=tuple(tokens[t-d:t]) if d>0 else ()
-            counter=contexts.get(ctx,{}); T=sum(counter.values())
-            qq=(counter.get(x,0)+alpha)/(T+alpha*V) if V>0 else 1.0
-            bits+=-math.log(qq,2)
-            counter[x]=counter.get(x,0)+1; contexts[ctx]=counter
-        return bits,div(bits,len(tokens))
     def cyc_order(ranks):
         m=len(ranks)
         if m==0: return []
@@ -562,18 +347,6 @@ def _profile(seq, freq):
             S=newS
             rounds.append([k,repr(pr),counts[pr],repl,before,len(S),yield_len[R]])
         return dict(S=S,rules=rules,rounds=rounds,yield_len=yield_len,depth=depth)
-    def expand(S,rules):
-        out=[]
-        for sym in S:
-            if sym[0]=='T': out.append(sym[1])
-            else:
-                stack=[sym]
-                while stack:
-                    x=stack.pop()
-                    if x[0]=='T': out.append(x[1])
-                    else:
-                        a,b=rules[x[1]-1]; stack.append(b); stack.append(a)
-        return out
     def rep_metrics(tokens,**kw):
         tokens=list(tokens); N=len(tokens); V=len(set(tokens))
         res=repair(tokens,**kw); Rc=len(res["rules"]); M=len(res["S"])
@@ -845,8 +618,6 @@ def _profile(seq, freq):
                 return it[2]
             return it[2]
         def merge_sort(items):
-            # symbols (kind0) key identifier (or desc), packages
-            # (kind1) key creation seq; kind separates key types
             return sorted(items,key=lambda it:(it[0],
                 -it[1] if kind_desc else it[1],
                 (0,skey(it)) if it[1]==0 else (1,it[2])))
@@ -897,7 +668,6 @@ def _profile(seq, freq):
         rev={c:a for a,c in cw.items()}
         dec=[]; pos=0; ok=True
         if V==1:
-            # length-1 codeword "0"
             ok=all(bits[i]=="0" for i in range(len(bits)))
             dec=list(tokens) if ok else []
             pos=len(bits)
@@ -1070,7 +840,6 @@ def _profile(seq, freq):
         for f in reversed(fibs[:-1]):
             if f<=rem: bits.append("1"); rem-=f
             else: bits.append("0")
-        # bits high-to-low; reversed (F2 first) + terminating 1
         return "".join(reversed(bits))+"1"
     def unary_cw(nn): return "0"*(nn-1)+"1"
     CW={"delta":delta_cw,"gamma":gamma_cw,"omega":omega_cw,
@@ -1159,7 +928,6 @@ def _profile(seq, freq):
                 med=l; break
         return [r(m),r(float(med)),r(math.sqrt(var)),
                 min(lenmap.values()),max(lenmap.values())]
-    # unary-prefix vs suffix shares gamma/delta (token-weighted)
     g_pre=g_suf=d_pre=d_suf=0
     for a in freq:
         fl=rankmap[a].bit_length()-1
@@ -1293,17 +1061,10 @@ def _profile(seq, freq):
     else:
         rm=list(seq)
     sens.append(variant_row_e("remove-first-hapax",rm))
-    # override primaries for spectrum/per-id/pairs_vs downstream
     B_pm=B_elias; bpt0=bpt_e
-    # ---- identifier-adaptive-huffman primary (overrides elias) ----
     import bisect as _bisect
     def _ah_tree(counts, seen_list, V, nyt_present, nyt_weight,
                  init_alpha=None):
-        # leaves: seen symbols (or all symbols if init_alpha) with
-        # weight count (+init_alpha), plus NYT leaf index V.
-        # heap key (weight,height,min-index NYT last,creation-seq);
-        # creation-seq = symbol index for leaves, V for NYT, then
-        # increasing for internal nodes (leaves before internal).
         heap=[]
         if init_alpha is not None:
             for i in range(V):
@@ -1387,8 +1148,6 @@ def _profile(seq, freq):
                 repeat_bits+=len(code)
                 kind="repeat"
             if init_alpha is not None or update_before:
-                # split not pinned for these variants; attribute all
-                # to repeat bucket for internal consistency
                 repeat_bits+=len(code)
             if is_new:
                 new_count+=1; first_pos[tok]=pos
@@ -1403,7 +1162,6 @@ def _profile(seq, freq):
                 if is_new: _bisect.insort(seen_list,x)
                 counts[x]+=1
         bitstring="".join(bits_parts)
-        # decode simulation (not applicable update-before: non-causal)
         if update_before:
             dec=[False,0]
         elif N==0:
@@ -1455,37 +1213,6 @@ def _profile(seq, freq):
                     nyt_bits=nyt_bits,fixed_bits=fixed_bits,
                     repeat_bits=repeat_bits,first_pos=first_pos,
                     first_bits=first_bits,attr=attr,width=width)
-    def ah_total_fast(tokens):
-        # primary-rule total only: depth of target leaf (NYT if new)
-        # tracked through merges; exact same heap key as ah_full.
-        alpha=sorted(set(tokens)); idx={a:i for i,a in enumerate(alpha)}
-        V=len(alpha); width=clog2(V)
-        counts=[0]*V; seen_list=[]; B=0
-        hp=heapq.heappop; hpush=heapq.heappush; heapify=heapq.heapify
-        for tok in tokens:
-            x=idx[tok]; is_new=(counts[x]==0)
-            target=V if is_new else x
-            heap=[(counts[i],0,i,i,1 if i==target else 0,0)
-                  for i in seen_list]
-            if len(seen_list)<V:
-                heap.append((1,0,V,V,1 if target==V else 0,0))
-            if len(heap)<=1:
-                d=0
-            else:
-                heapify(heap); seqn=V+1
-                while len(heap)>1:
-                    a=hp(heap); b=hp(heap)
-                    cont=a[4] or b[4]
-                    dep=((a[5] if a[4] else b[5])+1) if cont else 0
-                    hpush(heap,(a[0]+b[0],max(a[1],b[1])+1,
-                                a[2] if a[2]<b[2] else b[2],
-                                seqn,cont,dep))
-                    seqn+=1
-                d=heap[0][5]
-            B+=d+(width if is_new else 0)
-            if is_new: _bisect.insort(seen_list,x)
-            counts[x]+=1
-        return B
     prim_ah=ah_full(seq)
     B_ah=prim_ah["B"]; bpt_ah=prim_ah["bpt"]
     attr_bits={a:prim_ah["attr"].get(a,0) for a in freq}
@@ -1493,7 +1220,6 @@ def _profile(seq, freq):
     first_bits_map={a:prim_ah["first_bits"].get(a,0) for a in freq}
     ranked_ids=sorted(freq,key=lambda a:(-freq[a],a))
     bottom_ids=sorted(freq,key=lambda a:(freq[a],a))
-    # final tree (all seen, NYT omitted)
     _alpha_sorted=sorted(freq); _aidx={a:i for i,a in enumerate(_alpha_sorted)}
     _fcounts=[freq[a] for a in _alpha_sorted]
     _fpaths=_ah_tree(_fcounts,list(range(n)),n,False,1.0) if n else {}
@@ -1529,7 +1255,6 @@ def _profile(seq, freq):
         else:
             for a,bv in zip(cur,prev): row+=[r(a-bv),r(div(a,bv))]
         prefix.append(row); prev=cur
-    # final-tree profile
     depths=[final_depth[a] for a in freq]
     wmean=div(sum(freq[a]*final_depth[a] for a in freq),total)
     kraft=sum(2.0**(-final_depth[a]) for a in freq) if freq else 0.0
@@ -1629,9 +1354,7 @@ def _profile(seq, freq):
     else:
         rm=list(seq)
     sens.append(variant_row_ah("remove-first-hapax",rm))
-    # override primaries for spectrum/per-id/pairs_vs downstream
     B_pm=B_ah; bpt0=bpt_ah
-    # ---- identifier-zstd primary (overrides brotli) ----
     import bisect as _bisect4
     def _lz77_total(tokens):
         tokens=list(tokens); N=len(tokens); V=len(set(tokens))
@@ -1714,9 +1437,6 @@ def _profile(seq, freq):
             code+=1
         return cw
     def _deflate_total(tokens):
-        # DEFLATE comparator as previously pinned: W=64 Lmax=16
-        # min-match 2 overlap, litlen alphabet V+16, dist 1..64,
-        # package-merge max 15, header 3+4*((V+16)+64).
         tokens=list(tokens); N=len(tokens)
         fr=collections.Counter(tokens); V=len(fr)
         pair_pos={}
@@ -1816,7 +1536,6 @@ def _profile(seq, freq):
                 parse.append((i,"match",(ell,dist),ell)); i+=ell
             else:
                 parse.append((i,"literal",tokens[i],1)); i+=1
-        # group into insert-and-copy commands
         commands=[]; pending=[]
         for st,kind,val,span in parse:
             if kind=="literal":
@@ -2017,12 +1736,6 @@ def _profile(seq, freq):
     def brotli_total_fast(tokens):
         return _brotli_encode(tokens,collect=False)["B"]
     def _fse_literals(lit_tokens,alpha,L):
-        # tANS/FSE as previously pinned: q_i>=1, remaining L-V slots
-        # by largest remainder of (L-V)*lf_i/Nlit (ties: larger lf,
-        # then identifier asc); C_i cumulative in alpha order; slot s
-        # rank r=(s*2654435761)%L, symbol whose [C,C+q) holds r;
-        # encode reverse from state L, renorm bits nb=R-floor(log2 t),
-        # t=q_i+j; literal bits=E+R final-state bits.
         lf={a:0 for a in alpha}
         for a in lit_tokens: lf[a]+=1
         V=len(alpha); Nlit=len(lit_tokens)
@@ -2149,7 +1862,6 @@ def _profile(seq, freq):
             nb_by_pos=[lit_lens_huff[a] for a in lit_tokens]
         else:
             lit_bits=fse["bits"]; nb_by_pos=fse["nb_by_pos"]
-        # per-sequence literal renorm charge
         k=0
         for s in seqs:
             s["lit_charge"]=sum(nb_by_pos[k:k+len(s["literals"])])
@@ -2220,7 +1932,6 @@ def _profile(seq, freq):
         B=header+payload
         dec_ok=True; covered=0; consumed=payload
         if collect:
-            # sequence Huffman bitstring decode
             cw_ll=_canonical_alpha(ll_alpha,ll_lens)
             cw_ml=_canonical_alpha(ml_alpha,ml_lens)
             cw_of=_canonical_alpha(of_alpha,of_lens)
@@ -2238,7 +1949,6 @@ def _profile(seq, freq):
             max_ll=max(ll_lens.values(),default=0)
             max_ml=max(ml_lens.values(),default=0)
             max_of=max(of_lens.values(),default=0)
-            # literal decode
             if lit_mode=="huffman":
                 cw_lit=_canonical_alpha(alpha,lit_lens_huff)
                 lit_bitstr="".join(cw_lit[a] for a in lit_tokens)
@@ -2282,10 +1992,6 @@ def _profile(seq, freq):
                     out.append(lit_tokens[lit_idx]); lit_idx+=1
                     covered+=1
                 if not dec_ok: break
-                # match present iff not final tail: determined by
-                # remaining sequences; use original structure count
-                # via position: a sequence has a match unless it is
-                # the literals-only tail (last, covering to N).
                 if len(out)>=N:
                     continue
                 msym=read_code(rev_ml,max_ml)
@@ -2317,7 +2023,6 @@ def _profile(seq, freq):
         if collect:
             for s in seqs:
                 span=[]
-                # literal charges: renorm nb per literal
                 span+=[a for _p,a in s["literals"]]
                 if s["match"] is not None:
                     ML,D=s["match"]
@@ -2349,8 +2054,6 @@ def _profile(seq, freq):
                     eob_len=eob_len,final_bits=final_bits,
                     explicit_vals=explicit_vals,
                     ring=ring,ring_hist=ring_hist)
-    def zstd_total_fast(tokens):
-        return _zstd_encode(tokens,collect=False)["B"]
     def _lz4_encode(tokens,W=256,Lmax=64,min_match=4,overlap=True,
                     lazy=False,tie_largest=False,offset_width=16,
                     lit_mode="fixed",token_bits=8,
@@ -3413,7 +3116,6 @@ def _profile(seq, freq):
             lit_charge_of=lambda a: Wlit
         header=header_bits*n_chunks
         n_items=len(elems)
-        # per-chunk item counts, block grouping resets per chunk
         chunk_items=collections.Counter(e["chunk"] for e in elems)
         block_sizes=[]; block_starts=[]
         for ch in range(n_chunks):
@@ -3559,7 +3261,6 @@ def _profile(seq, freq):
                     if best_ell>=maxell and not tie_largest: break
             return (best_ell,best_dist)
         def slot_of(OF,ring):
-            # returns (slot,extra_bits,plain,aligned,new_ring,repeat)
             if repeat_ring:
                 if OF==ring[0]:
                     return (0,0,0,0,list(ring),True)
@@ -3599,7 +3300,6 @@ def _profile(seq, freq):
                     parse.append((i,bl,"literal",tokens[i],1,-1,
                                   -1,-1,0,0,0,False))
                     i+=1
-        # per-block Huffman lengths for main / length trees
         Wlit=max(1,clog2(V))
         block_items=collections.Counter(p[1] for p in parse)
         main_lens_by_block={}; len_lens_by_block={}
@@ -3686,7 +3386,6 @@ def _profile(seq, freq):
                         out.append(a); covered+=1
                 else:
                     ML,OF=e_out["match"]
-                    # resolve through ring: slot must map back to OF
                     if e_out["repeat"]:
                         if ring[e_out["slot"]]!=OF:
                             dec_ok=False; break
@@ -3797,7 +3496,6 @@ def _profile(seq, freq):
         SENT=chr(0)+"sentinel"
         n_blocks=(N+block_size-1)//block_size if N else 0
         def bwt_of(block,alpha):
-            # alpha includes sentinel; returns (bwt symbols,primary)
             s=block+[SENT]; m=len(s)
             rank={a:i for i,a in enumerate(alpha)}
             ranks=[rank[t] for t in s]
@@ -3805,7 +3503,6 @@ def _profile(seq, freq):
             primary=order.index(0)
             return [s[i-1] for i in order],primary
         def run_symbols(L):
-            # digits of L+1 excluding leading 1, LSB first
             v=L+1; digs=[]
             while v>1:
                 digs.append(v&1); v>>=1
@@ -3832,7 +3529,6 @@ def _profile(seq, freq):
             else:
                 bwt,primary=bwt_of(block,alpha)
             primaries.append(primary)
-            # MTF
             if no_mtf:
                 mtf=None
                 coded=[alpha.index(s) for s in bwt]+[A]
@@ -3903,7 +3599,6 @@ def _profile(seq, freq):
                 hdr_total+coded_bits,A,primary,
                 sum(1 for k in kinds if k=="runa")+sum(1 for k in kinds if k=="runb"),
                 n_groups,block_hdr,selector,table,coded_bits])
-            # decode check per block
             if collect:
                 if no_mtf:
                     rec_bwt=[alpha[s] for s in coded[:-1]]
@@ -3919,7 +3614,6 @@ def _profile(seq, freq):
                         if no_rle:
                             rec_mtf.append(0 if s==0 else s-1); idx+=1
                         elif s in (0,1):
-                            # bijective: value accumulates
                             val=0; mult=1
                             while idx<len(coded) and coded[idx] in (0,1):
                                 val+=(coded[idx]+1)*mult; mult*=2; idx+=1
@@ -3935,14 +3629,12 @@ def _profile(seq, freq):
                     rec=rec_bwt[:-1] if rec_bwt and rec_bwt[-1]==SENT else []
                     ok=ok and rec==block
                 else:
-                    # inverse BWT via LF mapping
                     m=len(rec_bwt)
                     ranks_b=[alpha.index(s) for s in rec_bwt]
                     order_sorted=sorted(range(m),key=lambda x:ranks_b[x])
                     lf=[0]*m
                     for rank_i,row in enumerate(order_sorted):
                         lf[row]=rank_i
-                    # standard: T[lf[i]] etc; reconstruct rotation primary
                     rec=[]; row=primary
                     for _ in range(m):
                         rec.append(rec_bwt[row]); row=lf[row]
@@ -3951,14 +3643,11 @@ def _profile(seq, freq):
                 dec_ok=bool(dec_ok and ok)
                 covered+=len(block)
             hdr_share_pos=(hdr_total/len(block)) if block else 0.0
-            # position charges for attr: symbol covering BWT pos
             pos_charge=[0.0]*len(bwt)
             for ci,s in enumerate(coded):
                 if kinds[ci] in ("runa","runb"):
                     L=run_of[ci]
-                    # total run bits split evenly: sum lens of run syms
                     pass
-            # compute run bit totals
             ci=0
             while ci<len(coded):
                 if kinds[ci] in ("runa","runb"):
@@ -3979,12 +3668,10 @@ def _profile(seq, freq):
                 for p,sym in enumerate(bwt):
                     if sym==SENT: continue
                     attr[sym]=attr.get(sym,0.0)+pos_charge[p]+hdr_share_pos
-                # tok_contains: coded symbols covering type
                 for ci2,s in enumerate(coded):
                     if kinds[ci2]=="eob": continue
                     cov=bwt[starts[ci2]:starts[ci2]+max(spans[ci2],0)]
                     if kinds[ci2] in ("runa","runb") and spans[ci2]==0:
-                        # subsequent run symbols cover same run
                         cov=bwt[starts[ci2]:starts[ci2]+run_of[ci2]]
                     for a in set(cov):
                         if a!=SENT:
@@ -4001,7 +3688,6 @@ def _profile(seq, freq):
                 if is_run: n_run_sym+=1
                 if kind=="nonzero": n_nonzero+=1
                 if kind=="eob": n_eob+=1
-                # literal identifier for nonzero/zero positions
                 lit_tok=None
                 if kind in ("nonzero","zero") and starts[ci]<len(bwt):
                     lit_tok=bwt[starts[ci]]
@@ -4216,7 +3902,6 @@ def _profile(seq, freq):
         lit_bits=0; rep_bits=0; explicit_bits=0; end_bits=0
         fixed=header-chunk_hdr_total
         dec_ok=True; covered=0
-        # count elems first for hdr share
         n_elem=sum(1 if c["choice"] else len(c["toks"])
                    for c in chunks)
         hdr_share=(header/n_elem if n_elem else 0.0)
@@ -4245,7 +3930,6 @@ def _profile(seq, freq):
                  savings_unc,c_lit,c_rep,c_exp,c_covlit,
                  c_covmatch])
             if collect:
-                # decode chunk
                 if c["choice"]:
                     rec=list(tokens[bs:be])
                 else:
@@ -4473,7 +4157,6 @@ def _profile(seq, freq):
                                      ml=0,of=0,tok=tokens[i]))
                     i+=1
             members.append((bs,be,toks))
-        # per-member Huffman / charges
         B=0; payload=0; header_total=0
         control_total=0; lit_payload_total=0; short_total=0
         elems=[]; elems_out=[]; chunk_profile=[]
@@ -4485,7 +4168,6 @@ def _profile(seq, freq):
         lit_bits=0; match_bits=0; eob_bits_total=0
         dec_ok=True; covered=0
         n_elem=sum(len(t) for _,_,t in members)
-        # first pass charges to get header for share
         member_data=[]
         for bs,be,toks in members:
             positions=be-bs
@@ -4532,8 +4214,6 @@ def _profile(seq, freq):
                             take=min(run,10)
                             rle.append((17,3)); j+=take
                         elif j>0 and run>=3:
-                            # first emitted literally below via
-                            # handling: emit one literal then repeats
                             rle.append((v,0)); j+=1; run-=1
                             while run>=3:
                                 take=min(run,6)
@@ -4560,9 +4240,6 @@ def _profile(seq, freq):
                     tok_bits+=t["charge"]
                 eob=ll_lens[256]
                 pad=(-(block_hdr+table+tok_bits+eob))%8
-            # ZIP container per entry: local header+name
-            # (30+11)*8=328, central directory+name
-            # (46+11)*8=456; EOCD 22*8=176 once (below).
             if container_override is not None:
                 m_control=container_override
             else:
@@ -4851,7 +4528,6 @@ def _profile(seq, freq):
         payload=sum(c["payload"] for c in chunks)
         chunk_hdr_total=sum(c["hdr"] for c in chunks)
         padding_total=sum(c["pad"] for c in chunks)
-        # metadata
         if coder=="lzma1":
             coder_bytes=1+3+_u64_7z(5)+5; num_coders=1
         elif coder=="copy":
@@ -5093,7 +4769,6 @@ def _profile(seq, freq):
                     overhead=header)
     def _tar_header(name,data_bytes,gnu=False,typeflag=b"0",
                     prefix=b""):
-        # one 512-byte USTAR (or labelled GNU) header block
         h=bytearray(512)
         def put(off,val):
             h[off:off+len(val)]=val
@@ -5126,7 +4801,6 @@ def _profile(seq, freq):
         fr=collections.Counter(tokens); V=len(fr)
         Wlit=(max(1,clog2(V)) if V else 0)
         alpha=sorted(fr); index={a:i for i,a in enumerate(alpha)}
-        # entry data payload (labelled by data_mode)
         if data_mode=="8bit":
             data_bits=8*N; data_bytes=N; dict_bytes=0
         elif data_mode=="utf8":
@@ -5202,14 +4876,12 @@ def _profile(seq, freq):
                          end_bytes,record_pad,total_bytes,
                          chksum,field_split,dict_bytes,
                          n_entries+extra_entries]
-        # symbol elements / decode (packed primary semantics)
         elems=[]; elems_out=[]; attr={}
         lit_counts=collections.Counter(); lit_lens={}
         tok_contains={}; match_cov={}
         overhead_per=(header/N if N else 0.0)
         dec_ok=True; covered=N
         if collect:
-            # pack MSB-first and unpack, verify round-trip
             acc=0; nbits=0; packed=bytearray()
             for t in tokens:
                 acc=(acc<<Wlit)|index[t]; nbits+=Wlit
@@ -5317,7 +4989,6 @@ def _profile(seq, freq):
         fr=collections.Counter(tokens); V=len(fr)
         Wlit=(max(1,clog2(V)) if V else 0)
         alpha=sorted(fr); index={a:i for i,a in enumerate(alpha)}
-        # packed data bytes (for CRC check / decode)
         packed=bytearray()
         if Wlit:
             acc=0; nbits=0
@@ -5367,7 +5038,6 @@ def _profile(seq, freq):
             e,_,_=entry_bytes(name,0,4)
             extra_bytes+=e; extra_entries+=1
         if fmt=="odc":
-            # 76-byte octal header, name unaligned, no data pad
             entry_hdr=76+len(name)+1; name_pad=0; data_pad=0
             trailer_bytes=(76+11) if trailer else 0
             entries=[(0,N,data_bytes,data_bytes)]
@@ -5707,8 +5377,6 @@ def _profile(seq, freq):
                 crc=(crc>>1)^(3988292384 if crc&1 else 0)
         return crc^4294967295
     def _rar_block(fields_after_size,extra=b""):
-        # fields_after_size: list of ints (vints); extra raw bytes
-        # (name) appended after vints, counted in header_size.
         body=b"".join(_rar_vint(v) for v in fields_after_size)+extra
         header_size=len(body)
         rest=_rar_vint(header_size)+body
@@ -5773,7 +5441,6 @@ def _profile(seq, freq):
         elif fmt=="directory":
             name="identifiers/"; stored=0; payload=0
         name_bytes=name.encode()
-        # main header: type1 flags0 archive_flags
         if fmt=="rar4":
             main_crc=0; main_hsize=13; main_fields=[1,0,archive_flags]
             main_vintlens=[1,1,1]
@@ -5994,7 +5661,6 @@ def _profile(seq, freq):
         elif fmt=="directory":
             name="identifiers/"; stored=0; payload=0
         name_bytes=name.encode()
-        # entries: token-count chunks
         if (multi_file4096 or multi_folder4096) \
                 and data_mode=="packed":
             counts=[min(4096,N-bs) for bs in range(0,N,4096)] \
@@ -6013,7 +5679,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # CFDATA blocks per entry
         entry_blocks=[]; chunk_bytes=[]
         for db in entry_data:
             nb=max(1,(db+block_size-1)//block_size)
@@ -6029,8 +5694,6 @@ def _profile(seq, freq):
         cfdata_bytes=8*nblocks
         coff_files=cfheader_bytes+extra_bytes+cffolder_bytes
         coff_cab_start=coff_files+cffile_bytes
-        # per-folder coffCabStart: data of folder i follows all
-        # headers/files then prior folders' CFDATA+data
         folder_starts=[]; _off=coff_cab_start
         if multi_folder4096:
             for i in range(n_entries):
@@ -6252,8 +5915,6 @@ def _profile(seq, freq):
         end_bytes=4
         total_bytes=(main_block_bytes+file_block_bytes
                      +data_block_bytes+end_bytes)
-        # CRCs over basic header (30 bytes after ID+size) +
-        # name+NUL+comment+NUL, little-endian fields, labelled.
         def _u16(v): return (v&65535).to_bytes(2,"little")
         def _u32(v): return (v&4294967295).to_bytes(4,"little")
         main_basic=(bytes([30,11,1,2,main_flags,0,2,0])
@@ -6468,13 +6129,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # Level-1 header after size+checksum: method 5 +
-        # compressed u32 + original u32 + timestamp u32 +
-        # attr u8 + level u8 + namelen u8 + name + CRC16 u16
-        # + OS u8 + extended size u16 = 25+len(name) bytes.
-        # Level 0 omits CRC/OS/extended (20+len(name) after
-        # size+checksum). Level 2 replaces size+checksum u8s
-        # with a u16 header size (labelled), same byte count.
         if level==0:
             after=20+len(name.encode())
         else:
@@ -6681,10 +6335,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # ARC entry header 29 bytes: marker u8 0x1A + method
-        # u8 + filename field 13 bytes (name + NUL padding) +
-        # compressed u32 LE + DOS date u16 0x0021 + DOS time
-        # u16 0 + CRC-16 u16 LE + original u32 LE.
         header_size=29
         header_block_each=29
         header_block_bytes=header_block_each*n_entries
@@ -6894,8 +6544,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # ZOO archive header 34 bytes + entry header 56 bytes,
-        # little-endian fields, tag 0xFDC4A7DC, stored method 0.
         import binascii as _binascii
         crc16=_zoo_crc16(raw_data[:stored])
         crc32=_binascii.crc32(raw_data[:stored])&4294967295
@@ -7114,9 +6762,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # PAK archive: 12-byte header (PACK + dir offset/len),
-        # stored data, 64-byte directory entry per file
-        # (56-byte filename field + offset u32 + length u32 LE).
         def _u32(v): return (v&4294967295).to_bytes(4,"little")
         filename_field=name.encode()[:56].ljust(56,b"\x00")
         nul_padding=56-len(name.encode()[:56])
@@ -7321,9 +6966,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # WAD archive: 12-byte header (PWAD + numlumps i32 LE
-        # + infotableofs i32 LE), lump data, 16-byte directory
-        # entry per lump (filepos i32 + size i32 LE + 8-byte name).
         def _i32(v): return int(v).to_bytes(4,"little",signed=True)
         filename_field=name.encode()[:8].ljust(8,b"\x00")
         nul_padding=8-len(name.encode()[:8])
@@ -7530,9 +7172,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # GRP archive: 16-byte header (12-byte KenSilverman
-        # signature + numfiles i32 LE), 16-byte directory entry
-        # per file (12-byte name field + size i32 LE), file data.
         def _i32(v): return int(v).to_bytes(4,"little",signed=True)
         filename_field=name.encode()[:12].ljust(12,b"\x00")
         nul_padding=12-len(name.encode()[:12])
@@ -7738,9 +7377,6 @@ def _profile(seq, freq):
                 db=stored
             entry_data.append(db)
         data_block_bytes=sum(entry_data)
-        # HOG archive: 7-byte header (3-byte DHF signature +
-        # numfiles i32 LE), 17-byte directory entry per file
-        # (13-byte name field + size i32 LE), file data.
         def _i32(v): return int(v).to_bytes(4,"little",signed=True)
         filename_field=name.encode()[:13].ljust(13,b"\x00")
         nul_padding=13-len(name.encode()[:13])
@@ -7955,8 +7591,6 @@ def _profile(seq, freq):
                 while j<len(binary) and binary[j]==binary[i]: j+=1
                 run=j-i; b=binary[i]
                 if run>=4:
-                    # first byte literal (escaped if 0x90), then
-                    # 0x90+(count-1) repeat marker (labelled)
                     if b==0x90: rle+=bytes([0x90,0x00])
                     else: rle.append(b)
                     rle+=bytes([0x90,run-1])
@@ -8020,7 +7654,6 @@ def _profile(seq, freq):
                          [37,data_bytes,len(resource)],
                          [name,typ,creator],name,method,dict_bytes,1,0,
                          [data_bytes],0,method,"BinHex 4.0"]
-        # decode verification (labelled rendering)
         dec_ok=True
         try:
             body=text
@@ -8243,7 +7876,6 @@ def _profile(seq, freq):
                          [mode,name,chunk_size],name,0,
                          dict_bytes,1,0,[data_bytes],0,0,
                          "uuencode"]
-        # decode verification of the pinned rendering
         dec_ok=True
         try:
             body=text
@@ -8453,7 +8085,6 @@ def _profile(seq, freq):
                          [mode,name,chunk_size],name,0,
                          dict_bytes,1,0,[data_bytes],0,0,
                          "xxencode"]
-        # decode verification of the pinned rendering
         dec_ok=True
         try:
             body=text
@@ -8677,7 +8308,6 @@ def _profile(seq, freq):
                          [line_width,name,data_bytes],name,0,
                          dict_bytes,1,0,[data_bytes],0,0,
                          "yenc"]
-        # decode verification of the pinned rendering
         dec_ok=True
         try:
             body=text
@@ -8841,7 +8471,6 @@ def _profile(seq, freq):
         else:
             header_line=("-----BEGIN %s-----"%label).encode()+eol
             footer_line=("-----END %s-----"%label).encode()+eol
-        # RFC 4648 encoding, 3 bytes to 4 chars
         enc_chars=[]; padding_chars=0; groups=0
         for i in range(0,data_bytes,3):
             chunk=raw_data[i:i+3]; groups+=1
@@ -8909,7 +8538,6 @@ def _profile(seq, freq):
                          [line_width,label,data_bytes],label,0,
                          dict_bytes,1,0,[data_bytes],0,0,
                          "base64"]
-        # decode verification of the pinned rendering
         dec_ok=True
         try:
             body=text
@@ -9077,7 +8705,6 @@ def _profile(seq, freq):
         eol=b"\n" if fmt=="lf" else b"\r\n"
         header_line=("-----BEGIN %s-----"%label).encode()+eol
         footer_line=("-----END %s-----"%label).encode()+eol
-        # RFC 4648 base32 encoding, 5 bytes to 8 chars
         enc_chars=[]; padding_chars=0; groups=0
         for i in range(0,data_bytes,5):
             chunk=raw_data[i:i+5]; groups+=1
@@ -9148,7 +8775,6 @@ def _profile(seq, freq):
                          [line_width,label,data_bytes],label,0,
                          dict_bytes,1,0,[data_bytes],0,0,
                          "base32"]
-        # decode verification of the pinned rendering
         dec_ok=True
         try:
             body=text
@@ -9317,7 +8943,6 @@ def _profile(seq, freq):
         eol=b"\n" if fmt=="lf" else b"\r\n"
         header_line=("-----BEGIN %s-----"%label).encode()+eol
         footer_line=("-----END %s-----"%label).encode()+eol
-        # RFC 4648 base16: 1 byte to 2 chars, no padding
         pairs=["%02X"%b for b in raw_data]
         if fmt=="lowerenc": pairs=[p.lower() for p in pairs]
         if fmt=="space": enc=" ".join(pairs)
@@ -9539,8 +9164,6 @@ def _profile(seq, freq):
             footer_line=("-----END %s-----"%label).encode()+eol
         header_eol=len(eol) if header_line.endswith(eol) else 0
         footer_eol=len(eol) if footer_line.endswith(eol) else 0
-        # Ascii85: 4-byte BE group to 5 chars chr(33+digit);
-        # partial r bytes zero-padded, r+1 chars; no z unless fmt z
         group_strs=[]; z_groups=0
         for gi in range(0,data_bytes,4):
             chunk=raw_data[gi:gi+4]; rlen=len(chunk)
@@ -9654,7 +9277,6 @@ def _profile(seq, freq):
                     for c in padded: val=val*85+(ord(c)-33)
                     assert val<256**4
                     chunk=val.to_bytes(4,"big")[:rlen2]
-                    # truncation rule: re-encoding chunk gives seg
                     val2=int.from_bytes(chunk.ljust(4,b"\x00"),"big")
                     digs=[]
                     for _ in range(5):
@@ -9796,10 +9418,6 @@ def _profile(seq, freq):
         header_line=("-----BEGIN %s-----"%label).encode()+eol
         footer_line=("-----END %s-----"%label).encode()+eol
         header_eol=len(eol); footer_eol=len(eol)
-        # Base58: leading 0x00 bytes -> leading alphabet[0]
-        # chars; rest one big-endian integer, MSD first.
-        # fmt check: Base58Check-style 4-byte double-SHA256
-        # checksum appended to data before encoding (labelled).
         raw_for_enc=raw_data
         checksum_bytes=0
         if fmt=="check":
@@ -10051,10 +9669,6 @@ def _profile(seq, freq):
         header_line=("-----BEGIN %s-----"%label).encode()+eol
         footer_line=("-----END %s-----"%label).encode()+eol
         header_eol=len(eol); footer_eol=len(eol)
-        # Base62: leading 0x00 bytes -> leading alphabet[0]
-        # chars; rest one big-endian integer, MSD first.
-        # fmt check: labelled 4-byte double-SHA256
-        # checksum appended to data before encoding (labelled).
         raw_for_enc=raw_data
         checksum_bytes=0
         if fmt=="check":
@@ -10301,9 +9915,6 @@ def _profile(seq, freq):
         header_line=("-----BEGIN %s-----"%label).encode()+eol
         footer_line=("-----END %s-----"%label).encode()+eol
         header_eol=len(eol); footer_eol=len(eol)
-        # Base45 (RFC 9285): byte pairs -> 3 chars LSB first;
-        # final single byte -> 2 chars. fmt msb = labelled
-        # non-RFC most-significant-first within each group.
         raw_for_enc=raw_data
         checksum_bytes=0
         if fmt=="check":
@@ -10405,8 +10016,6 @@ def _profile(seq, freq):
             assert len(stream)==encoded_total
             s=stream.decode()
             if fmt=="space":
-                # labelled ambiguity: alphabet contains space;
-                # parse 8-char groups + separator positionally.
                 parts=[]; pos=0
                 while pos<len(s):
                     parts.append(s[pos:pos+8]); pos+=8
@@ -10568,11 +10177,6 @@ def _profile(seq, freq):
         header_line=("-----BEGIN %s-----"%label).encode()+eol
         footer_line=("-----END %s-----"%label).encode()+eol
         header_eol=len(eol); footer_eol=len(eol)
-        # Z85 (ZeroMQ): data zero-padded to multiple of 4,
-        # each 4-byte big-endian uint32 -> 5 chars MSB first
-        # by division 85^4..85^0. fmt little = labelled
-        # non-canonical little-endian uint32; fmt revchars =
-        # labelled reversed char order within each group.
         raw_for_enc=raw_data
         checksum_bytes=0
         if fmt=="check":
@@ -10672,8 +10276,6 @@ def _profile(seq, freq):
             assert len(stream)==encoded_total
             s=stream.decode()
             if fmt=="space":
-                # labelled ambiguity: alphabet contains space;
-                # parse 8-char groups + separator positionally.
                 parts=[]; pos=0
                 while pos<len(s):
                     parts.append(s[pos:pos+8]); pos+=8
@@ -10831,11 +10433,6 @@ def _profile(seq, freq):
         header_line=("-----BEGIN %s-----"%label).encode()+eol
         footer_line=("-----END %s-----"%label).encode()+eol
         header_eol=len(eol); footer_eol=len(eol)
-        # basE91 canonical bit-queue: b|=byte<<n, n+=8;
-        # if n>13: v=b&8191, 13 bits if v>88 else 14 bits,
-        # emit alphabet[v%91], alphabet[v//91]. Final flush
-        # if n>0: alphabet[b%91] plus alphabet[b//91] iff
-        # n>7 or b>90.
         raw_for_enc=raw_data
         checksum_bytes=0
         if fmt=="check":
@@ -10963,7 +10560,6 @@ def _profile(seq, freq):
                 if len(s)%2: un.append(s[-1])
                 s="".join(un)
             assert all(c in alphabet for c in s)
-            # basE91 decode: pairs v=c0+91*c1
             dec=bytearray(); b=0; n=0; v=-1
             for c in s:
                 cv=alphabet.index(c)
@@ -10976,12 +10572,10 @@ def _profile(seq, freq):
                         dec.append(b&255); b>>=8; n-=8
                     v=-1
             if v>=0:
-                # final single char: emit one byte iff n>0
                 if n>0:
                     dec.append((b|(v<<n))&255)
             dec_enc=bytes(dec)
             assert dec_enc==raw_for_enc
-            # canonical check: re-encoding reproduces chars
             re_enc,rc13,rc14,rfn,rfb,rflush=_enc91(dec_enc,alphabet)
             assert re_enc==s
             assert (rc13,rc14,rfn,rfb,rflush)==(chunk13,chunk14,final_n,final_b,final_flush)
@@ -11122,20 +10716,6 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2045 quoted-printable, pinned rendering:
-        # literal printable 33-60 and 62-126 (so "="=61 is
-        # always escaped); space/tab literal only when not
-        # at end of a physical line -- a space/tab token
-        # that would end a line (next token wraps) or end
-        # the data is escaped =20/=09, iterated to a fixed
-        # point because escaping lengthens the token and
-        # can move later tokens across a break; every
-        # other byte =XX uppercase hex (lowercase only in
-        # the labelled lowerhex variant). Soft breaks
-        # "=" + CRLF: greedy break before a token that
-        # would exceed 75 chars of content, so no physical
-        # line exceeds 76 chars incl. the soft-break "=";
-        # final line CRLF; no trailing whitespace.
         def _qp_body(data):
             hexfmt="=%02x" if fmt=="lowerhex" else "=%02X"
             toks=[]
@@ -11436,12 +11016,6 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 3986 percent-encoding, pinned rendering:
-        # unreserved A-Z a-z 0-9 - . _ ~ literal, every
-        # other byte % + two uppercase hex digits; body
-        # wrapped greedily at token boundaries so no
-        # physical line exceeds 64 chars (never split a
-        # %XX triplet), lines joined CRLF, final CRLF.
         def _pct_body(data):
             hexfmt="%%%02x" if fmt=="lowerhex" else "%%%02X"
             unres=set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -11726,13 +11300,6 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 3492 punycode, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-basic, labelled byte-to-codepoint map),
-        # encode with stdlib punycode codec (no xn--
-        # prefix, no IDNA/nameprep), body wrapped at
-        # exactly 64 chars per physical line except
-        # possibly the last, CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt=="basic": offset=0
@@ -12019,14 +11586,6 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt=="direct": offset=0
@@ -12043,9 +11602,6 @@ def _profile(seq, freq):
             nonbasic=len(mapped)-basic
             error=""
             if fmt=="optdirect":
-                # optional-direct set also shifted (labelled):
-                # custom shifted runs, modified base64 of
-                # UTF-16BE, '-' terminator at run end.
                 import base64 as _b64
                 out=bytearray(); run=[]
                 def flush():
@@ -12336,22 +11892,10 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt in ("direct","xesc"): offset=0
         def _uesc_body(data):
-            # Pinned PEM-style Unicode-escape rendering:
-            # byte b -> U+0100+b -> exactly 6 ASCII chars
-            # backslash,u,4 uppercase hex; no separators;
-            # wrap exactly 64 chars/line (may split escape).
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]
             for byte in data:
@@ -12485,7 +12029,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b" ") or ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt=="html":
@@ -12668,22 +12211,10 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt=="xesc": offset=0
         def _uesc_body(data):
-            # Pinned PEM-style Unicode-escape rendering:
-            # byte b -> U+0100+b -> exactly 6 ASCII chars
-            # backslash,u,4 uppercase hex; no separators;
-            # wrap exactly 64 chars/line (may split escape).
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]
             import html.entities as _he
@@ -12836,7 +12367,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b" ") or ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             import html.entities as _he2
             _named_rev={"amp":38,"lt":60,"gt":62,"quot":34,"apos":39}
@@ -13035,22 +12565,10 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt=="xesc": offset=0
         def _uesc_body(data):
-            # Pinned PEM-style Unicode-escape rendering:
-            # byte b -> U+0100+b -> exactly 6 ASCII chars
-            # backslash,u,4 uppercase hex; no separators;
-            # wrap exactly 64 chars/line (may split escape).
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -13201,7 +12719,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt=="uesc":
@@ -13386,22 +12903,10 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt=="xesc": offset=0
         def _uesc_body(data):
-            # Pinned PEM-style Unicode-escape rendering:
-            # byte b -> U+0100+b -> exactly 6 ASCII chars
-            # backslash,u,4 uppercase hex; no separators;
-            # wrap exactly 64 chars/line (may split escape).
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -13555,7 +13060,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt=="uesc":
@@ -13747,22 +13251,10 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt=="xesc": offset=0
         def _uesc_body(data):
-            # Pinned PEM-style Unicode-escape rendering:
-            # byte b -> U+0100+b -> exactly 6 ASCII chars
-            # backslash,u,4 uppercase hex; no separators;
-            # wrap exactly 64 chars/line (may split escape).
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -13918,7 +13410,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt=="js":
@@ -14116,22 +13607,10 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=256
         if fmt=="offset200": offset=512
         elif fmt=="xesc": offset=0
         def _uesc_body(data):
-            # Pinned PEM-style Unicode-escape rendering:
-            # byte b -> U+0100+b -> exactly 6 ASCII chars
-            # backslash,u,4 uppercase hex; no separators;
-            # wrap exactly 64 chars/line (may split escape).
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -14299,7 +13778,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt in ("primary","lowercase","offset200","check","line76","line72","nowrap","escape-boundary","longlabel","lf","no-header-footer"):
@@ -14517,20 +13995,8 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # RFC 2152 UTF-7, pinned rendering: map each
-        # data byte b to code point U+0100+b (all
-        # non-direct, labelled byte-to-codepoint map),
-        # encode with stdlib utf-7 codec (shifted
-        # sequences '+' + modified base64 UTF-16BE +
-        # '-' terminator where codec emits it), body
-        # wrapped exactly 64 chars/line except last,
-        # CRLF lines, final CRLF.
         offset=0
         def _uesc_body(data):
-            # Pinned PEM-style Unicode-escape rendering:
-            # byte b -> U+0100+b -> exactly 6 ASCII chars
-            # backslash,u,4 uppercase hex; no separators;
-            # wrap exactly 64 chars/line (may split escape).
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -14704,7 +14170,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt in ("primary","check","line76","line72","nowrap","escape-boundary","longlabel","lf","no-header-footer"):
@@ -14714,9 +14179,6 @@ def _profile(seq, freq):
                     val=int(od,8); assert 0<=val<=255
                     dec_list.append(val); i+=4
                 elif fmt in ("minimal","two"):
-                    # iterative backtracking parse to exactly
-                    # len(raw_for_enc) escapes in encoder form
-                    # (labelled); no recursion-limit dependence
                     parsed=None; seen=set()
                     stack=[(0,len(raw_for_enc),())]
                     while stack:
@@ -14957,16 +14419,8 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # Pinned PEM-style hex escape rendering:
-        # each data byte b -> exactly 4 ASCII chars
-        # backslash, lowercase x, 2 uppercase hex
-        # digits (C-style hex escape, labelled), no
-        # separators, body wrapped exactly 64
-        # chars/line except last (may split escape),
-        # CRLF lines, final CRLF.
         offset=0
         def _uesc_body(data):
-            # byte b -> backslash,x,2 uppercase hex.
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -15140,7 +14594,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt in ("primary","check","line76","line72","nowrap","escape-boundary","longlabel","lf","no-header-footer"):
@@ -15161,9 +14614,6 @@ def _profile(seq, freq):
                     cp=int(hx,16); assert 0<=cp<=255
                     dec_list.append(cp); i+=6
                 elif fmt=="minimal":
-                    # iterative backtracking parse to exactly
-                    # len(raw_for_enc) escapes in encoder form
-                    # (labelled); no recursion-limit dependence
                     parsed=None; seen=set()
                     stack=[(0,len(raw_for_enc),())]
                     while stack:
@@ -15402,16 +14852,8 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # Pinned PEM-style binary escape rendering:
-        # each data byte b -> exactly 10 ASCII chars
-        # backslash, lowercase b, 8 binary digits
-        # zero-padded MSB-first (labelled), no
-        # separators, body wrapped exactly 64
-        # chars/line except last (may split escape),
-        # CRLF lines, final CRLF.
         offset=0
         def _uesc_body(data):
-            # byte b -> backslash,b,8 binary digits.
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -15590,7 +15032,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt in ("primary","check","line76","line72","nowrap","escape-boundary","longlabel","lf","no-header-footer"):
@@ -15610,9 +15051,6 @@ def _profile(seq, freq):
                     assert len(hx)==8 and all(c in "01" for c in hx)
                     dec_list.append(int(hx,2)); i+=11
                 elif fmt=="minimal":
-                    # iterative backtracking parse to exactly
-                    # len(raw_for_enc) escapes in encoder form
-                    # (labelled); no recursion-limit dependence
                     parsed=None; seen=set()
                     stack=[(0,len(raw_for_enc),())]
                     while stack:
@@ -15851,16 +15289,8 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # Pinned PEM-style decimal escape rendering:
-        # each data byte b -> exactly 5 ASCII chars
-        # backslash, lowercase d, 3 decimal digits
-        # zero-padded 000-255 (labelled), no
-        # separators, body wrapped exactly 64
-        # chars/line except last (may split escape),
-        # CRLF lines, final CRLF.
         offset=0
         def _uesc_body(data):
-            # byte b -> backslash,d,3 decimal digits.
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -16042,7 +15472,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt in ("primary","check","line76","line72","nowrap","escape-boundary","longlabel","lf","no-header-footer"):
@@ -16303,13 +15732,6 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # Pinned PEM-style ternary escape rendering:
-        # each data byte b -> exactly 8 ASCII chars
-        # backslash, lowercase t, 6 ternary digits
-        # zero-padded 000000-100110 (labelled), no
-        # separators, body wrapped exactly 64
-        # chars/line except last (may split escape),
-        # CRLF lines, final CRLF.
         offset=0
         def _tern(byte,pad=6):
             ds=[]; v=byte
@@ -16318,7 +15740,6 @@ def _profile(seq, freq):
             t="".join(reversed(ds))
             return t if pad else (t.lstrip("0") or "0")
         def _uesc_body(data):
-            # byte b -> backslash,t,6 ternary digits.
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -16504,7 +15925,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt in ("primary","check","line76","line72","nowrap","escape-boundary","longlabel","lf","no-header-footer"):
@@ -16771,13 +16191,6 @@ def _profile(seq, freq):
             raw_for_enc=raw_data+hashlib.sha256(
                 hashlib.sha256(raw_data).digest()).digest()[:4]
             checksum_bytes=4
-        # Pinned PEM-style quaternary escape rendering:
-        # each data byte b -> exactly 6 ASCII chars
-        # backslash, lowercase q, 4 quaternary digits
-        # zero-padded 0000-3333 (labelled), no
-        # separators, body wrapped exactly 64
-        # chars/line except last (may split escape),
-        # CRLF lines, final CRLF.
         offset=0
         def _tern(byte,pad=6):
             ds=[]; v=byte
@@ -16792,7 +16205,6 @@ def _profile(seq, freq):
             t="".join(reversed(ds))
             return t if pad else (t.lstrip("0") or "0")
         def _uesc_body(data):
-            # byte b -> backslash,q,4 quaternary digits.
             toks=[]; literal=0; escapes=0; backslash=0
             marker=0; hexvals=[]; lead0=0
             for byte in data:
@@ -16982,7 +16394,6 @@ def _profile(seq, freq):
             assert all(c<128 for c in joined)
             assert not any(ln.endswith(b"\t") for ln in raw_lines)
             assert joined==qs["enc"]
-            # strict parse of consecutive escapes
             txt=joined.decode("ascii"); dec_list=[]; i=0
             while i<len(txt):
                 if fmt in ("primary","check","line76","line72","nowrap","escape-boundary","longlabel","lf","no-header-footer"):
@@ -17015,9 +16426,6 @@ def _profile(seq, freq):
                     cp=int(hx,10); assert 256<=cp<=511
                     dec_list.append(cp-256); i+=6
                 elif fmt=="minimal":
-                    # Iterative DP parse (no recursion, no
-                    # exponential backtracking): layer k =
-                    # positions reachable after k escapes.
                     layers=[{0}]; parents=[]
                     for _k in range(len(raw_for_enc)):
                         nxt={}; 
@@ -17202,124 +16610,8 @@ def _profile(seq, freq):
                     byte_pad_bits=byte_pad_bits,
                     block_pad_bytes=0,end_bytes=0,record_pad=0,
                     total_bytes=total_bytes,chksum=escaped_triplets)
-    def snappy_total_fast(tokens):
-        return _snappy_encode(tokens,collect=False)["B"]
-    def lzo_total_fast(tokens):
-        return _lzo_encode(tokens,collect=False)["B"]
-    def lzma_total_fast(tokens):
-        return _lzma_encode(tokens,collect=False)["B"]
-    def lzf_total_fast(tokens):
-        return _lzf_encode(tokens,collect=False)["B"]
-    def lzjb_total_fast(tokens):
-        return _lzjb_encode(tokens,collect=False)["B"]
-    def lzrw_total_fast(tokens):
-        return _lzrw_encode(tokens,collect=False)["B"]
-    def lznt1_total_fast(tokens):
-        return _lznt1_encode(tokens,collect=False)["B"]
-    def lzx_total_fast(tokens):
-        return _lzx_encode(tokens,collect=False)["B"]
-    def bzip2_total_fast(tokens):
-        return _bzip2_encode(tokens,collect=False)["B"]
-    def xz_total_fast(tokens):
-        return _xz_encode(tokens,collect=False)["B"]
-    def gzip_total_fast(tokens):
-        return _zip_encode(tokens,collect=False,
-                           container_override=144)["B"]
-    def zlib_total_fast(tokens):
-        return _zip_encode(tokens,collect=False,
-                           container_override=48)["B"]
-    def zip_total_fast(tokens):
-        return _zip_encode(tokens,collect=False)["B"]
-    def sevenz_total_fast(tokens):
-        return _7z_encode(tokens,collect=False)["B"]
-    def tar_total_fast(tokens):
-        return _tar_encode(tokens,collect=False)["B"]
-    def cpio_total_fast(tokens):
-        return _cpio_encode(tokens,collect=False)["B"]
-    def ar_total_fast(tokens):
-        return _ar_encode(tokens,collect=False)["B"]
-    def rar_total_fast(tokens):
-        return _rar_encode(tokens,collect=False)["B"]
-    def cab_total_fast(tokens):
-        return _cab_encode(tokens,collect=False)["B"]
-    def arj_total_fast(tokens):
-        return _arj_encode(tokens,collect=False)["B"]
-    def lha_total_fast(tokens):
-        return _lha_encode(tokens,collect=False)["B"]
-    def arc_total_fast(tokens):
-        return _arc_encode(tokens,collect=False)["B"]
-    def zoo_total_fast(tokens):
-        return _zoo_encode(tokens,collect=False)["B"]
-    def pak_total_fast(tokens):
-        return _pak_encode(tokens,collect=False)["B"]
-    def wad_total_fast(tokens):
-        return _wad_encode(tokens,collect=False)["B"]
-    def grp_total_fast(tokens):
-        return _grp_encode(tokens,collect=False)["B"]
-    def hog_total_fast(tokens):
-        return _hog_encode(tokens,collect=False)["B"]
-    def hqx_total_fast(tokens):
-        return _hqx_encode(tokens,collect=False)["B"]
-    def uue_total_fast(tokens):
-        return _uue_encode(tokens,collect=False)["B"]
-    def xxe_total_fast(tokens):
-        return _xxe_encode(tokens,collect=False)["B"]
-    def yenc_total_fast(tokens):
-        return _yenc_encode(tokens,collect=False)["B"]
-    def base64_total_fast(tokens):
-        return _base64_encode(tokens,collect=False)["B"]
-    def base32_total_fast(tokens):
-        return _base32_encode(tokens,collect=False)["B"]
-    def base16_total_fast(tokens):
-        return _base16_encode(tokens,collect=False)["B"]
-    def base85_total_fast(tokens):
-        return _base85_encode(tokens,collect=False)["B"]
-    def base58_total_fast(tokens):
-        return _base58_encode(tokens,collect=False)["B"]
-    def base62_total_fast(tokens):
-        return _base62_encode(tokens,collect=False)["B"]
-    def base45_total_fast(tokens):
-        return _base45_encode(tokens,collect=False)["B"]
-    def z85_total_fast(tokens):
-        return _z85_encode(tokens,collect=False)["B"]
-    def base91_total_fast(tokens):
-        return _base91_encode(tokens,collect=False)["B"]
-    def qp_total_fast(tokens):
-        return _qp_encode(tokens,collect=False)["B"]
-    def pct_total_fast(tokens):
-        return _pct_encode(tokens,collect=False)["B"]
-    def puny_total_fast(tokens):
-        return _puny_encode(tokens,collect=False)["B"]
-    def utf7_total_fast(tokens):
-        return _utf7_encode(tokens,collect=False)["B"]
-    def uesc_total_fast(tokens):
-        return _uesc_encode(tokens,collect=False)["B"]
-    def hent_total_fast(tokens):
-        return _hent_encode(tokens,collect=False)["B"]
-    def css_total_fast(tokens):
-        return _css_encode(tokens,collect=False)["B"]
-    def js_total_fast(tokens):
-        return _js_encode(tokens,collect=False)["B"]
-    def regex_total_fast(tokens):
-        return _regex_encode(tokens,collect=False)["B"]
-    def shell_total_fast(tokens):
-        return _shell_encode(tokens,collect=False)["B"]
-    def octal_total_fast(tokens):
-        return _octal_encode(tokens,collect=False)["B"]
-    def hex_total_fast(tokens):
-        return _hex_encode(tokens,collect=False)["B"]
-    def binary_total_fast(tokens):
-        return _binary_encode(tokens,collect=False)["B"]
-    def decimal_total_fast(tokens):
-        return _decimal_encode(tokens,collect=False)["B"]
-    def ternary_total_fast(tokens):
-        return _ternary_encode(tokens,collect=False)["B"]
     def quaternary_total_fast(tokens):
         return _quaternary_encode(tokens,collect=False)["B"]
-    def css_total_fast(tokens):
-        return _css_encode(tokens,collect=False)["B"]
-    def lz4_total_fast(tokens):
-        return _lz4_encode(tokens,collect=False)["B"]
     prim_lz4=_lz4_encode(seq,collect=False)
     B_lz4tot=prim_lz4["B"]; bpt_lz4=prim_lz4["bpt"]
     prim_z=_zstd_encode(seq,collect=False)
@@ -17643,7 +16935,6 @@ def _profile(seq, freq):
         if freq[t]==1: dup.append(t)
     sens.append(variant_row_quaternary("duplicate-hapax-occurrences",dup))
     B_pm=B_quaternary; bpt0=bpt_quaternary
-    # comparators (entropy/richness as previously defined)
     def sgt_q(fr):
         N=sum(fr.values()); vk=collections.Counter(fr.values())
         obs=sorted(k for k in vk if k>=1 and vk[k]>0)
