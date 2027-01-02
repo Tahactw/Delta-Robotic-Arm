@@ -102,6 +102,11 @@ class DeltaControl : public sim::System,
     positiveParam("suction_cap", suctionCap_);
     positiveParam("suction_half_size", suctionHalf_);
     node_.Subscribe("/delta/joint_cmd", &DeltaControl::OnCmd, this);
+    // Joint-state feedback (#148): measured motor positions/velocities
+    // for joint_state_broadcaster/bridge consumers. Vector3d mirrors
+    // /delta/joint_cmd; dynamics unchanged (publish only).
+    jointPosPub_ = node_.Advertise<msgs::Vector3d>("/delta/joint_position");
+    jointVelPub_ = node_.Advertise<msgs::Vector3d>("/delta/joint_velocity");
     node_.Subscribe("/delta/suction", &DeltaControl::OnSuction, this);
     node_.Subscribe("/delta/phase", &DeltaControl::OnPhase, this);
     node_.Subscribe("/delta/estop", &DeltaControl::OnEstop, this);  // #153
@@ -243,6 +248,18 @@ class DeltaControl : public sim::System,
         fc->Data() = {tau[i]};
     }
     qdesPrev_ = qdes;
+    // Publish measured feedback at 100 Hz sim time; skip non-finite
+    // samples so consumers never receive NaN state (#148).
+    if (t - lastJointState_ >= 0.01 &&
+        std::isfinite(q[0]) && std::isfinite(q[1]) && std::isfinite(q[2]) &&
+        std::isfinite(qd[0]) && std::isfinite(qd[1]) && std::isfinite(qd[2])) {
+      lastJointState_ = t;
+      msgs::Vector3d pos, vel;
+      pos.set_x(q[0]); pos.set_y(q[1]); pos.set_z(q[2]);
+      vel.set_x(qd[0]); vel.set_y(qd[1]); vel.set_z(qd[2]);
+      jointPosPub_.Publish(pos);
+      jointVelPub_.Publish(vel);
+    }
     auto ppose = sim::worldPose(platform_, ecm);
     // ---- loop closure: rod platform-ends <-> platform attach points ----
     // gz-physics (DART/Bullet) drops loop-closing joints, so enforce the
@@ -437,6 +454,8 @@ class DeltaControl : public sim::System,
   }
   sim::Model model_{sim::kNullEntity};
   transport::Node node_;
+  transport::Node::Publisher jointPosPub_, jointVelPub_;
+  double lastJointState_{-1};
   std::mutex mu_;
   std::array<double,3> qdes_{0.24,0.24,0.24}, qdesPrev_{0.24,0.24,0.24}, integ_{0,0,0};
   std::array<double,3> qdDesFilt_{0,0,0}, qddDesFilt_{0,0,0}, backlashDir_{0,0,0};

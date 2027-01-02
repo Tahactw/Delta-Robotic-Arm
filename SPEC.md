@@ -11,6 +11,7 @@ Every agent reads this file before starting work in this repository. If code and
 
 ## API / interface contracts
 - `/delta/joint_cmd`: three joint commands (`Vector3d`) from Python control to the plugin.
+- `/delta/joint_position`, `/delta/joint_velocity`: measured motor joint positions (rad) and velocities (rad/s) as `Vector3d`, published by the plugin at 100 Hz sim time for joint-state feedback (#148); non-finite samples are skipped, never published.
 - `/delta/suction`: suction on/off command; `/delta/phase`: current task phase.
 - Belt command: `track_cmd_vel`; cameras: `/main_cam`, `/vision_cam`, `/closeup_cam`.
 - Output-shaft torque cap: **1.40 N·m**. Geometry: Rb 74.65 mm, Rp 34.7 mm, L1 129.9 mm, L2 315.7 mm.
