@@ -1,0 +1,5551 @@
+"""Identifier-zlib parity for log_triage.py (Issue #7371, static, no sim).
+
+Target read as text, parsed with ast only; never imported/executed.
+Identifiers in sequence order: Name.id, arg.arg,
+FunctionDef/AsyncFunctionDef/ClassDef.name, Attribute.attr,
+keyword.arg (skip None), ordered by (lineno, col_offset) of owning
+node, collection order tie-break, distinct case-sensitively.
+Sequence x_1..x_N, N=total, V=distinct, f_i freq, p_i=f_i/N,
+V_k counts at f_i==k (V_1 hapax, V_2 dis), mu=N/V (0.0 if V==0),
+median type-7 Q(0.5), population std, floats 12dp (0.0 on
+zero/non-positive denominator unless fallback stated). Digamma psi
+via recurrence to x>=10 plus asymptotic (comparators only).
+Plugin H=-sum p_i ln p_i (nats), H_bits=H/ln2, H_log10=H/ln10,
+effective exp(H), evenness H/lnV, redundancy 1-evenness, gap lnV-H.
+Primary ZLIB-model profile: one zlib stream (RFC 1950), header
+16 bits (CMF=120: CM=8, CINFO=7 32K window; FLG=156: FLEVEL=2,
+FDICT=0, FCHECK 28, (CMF*256+FLG) mod 31 == 0; CMF/FLG pinned
+in core long_total slot as [CMF,FLG]), no preset dictionary,
+one dynamic-Huffman DEFLATE block, byte padding, trailer
+Adler-32 32 bits (labelled over N positions).
+Greedy LZ77 parse W=32768/min-match 3/max-match 258, overlapping,
+longest match, smallest-distance tie-break; literal/match tokens
+plus one EOB. Literal symbols 0..V-1 by sorted distinct identifier
+order, EOB symbol 256, match-length symbols 257..285 and distance
+symbols 0..29 by standard RFC 1951 length/distance base+extra-bit
+tables (base/extra pinned via per-token length/distance symbols
+in first/last tokens and symbol distributions). Literal/length
+Huffman code lengths: package-merge limit 15 over 286-symbol
+alphabet with token frequencies (EOB frequency 1, zero-frequency
+length 0, single used symbol length 1); distance Huffman likewise
+limit 15 over 30 symbols (all-zero distance frequencies -> all
+lengths 0, labelled). Block header: BFINAL/BTYPE 3 + HLIT 5 +
+HDIST 5 + HCLEN 4 + 19*3 code-length-code lengths; combined
+literal/length+distance length sequence (286+30 lengths) RLE-coded
+greedily with symbols 0..15 literal length, 16 repeat-previous
+3..6 (+2 extra bits; first length of a run emitted literally,
+since previous length differs, then repeats), 17 zero-run 3..10
+(+3), 18 zero-run 11..138 (+7), longest run first;
+code-length Huffman limit 7 over 19 symbols (zero-frequency
+length 0, single used symbol length 1), table charge = sum over
+RLE symbols of code-length Huffman length + extra bits. Token
+charge: literal = literal/length Huffman length; match =
+length-symbol Huffman length + length extra bits + distance
+Huffman length + distance extra bits; EOB = its Huffman length.
+Padding bits = (-(block header+table+tokens+EOB)) mod 8.
+B_zlib=16+block header+table+tokens+EOB+padding+32;
+payload=tokens+EOB; header=B_zlib-payload (container overhead).
+Wlit=max(1,ceil(log2 V)) (0 if V==0).
+Indices [core,[variants,N/V rows],sens,comparators,pairs_vs,shares]:
+core [H,H_bits,H/ln10,exp(H),evenness,redundancy,gap,B_zlib,
+B_zlib/N,redundancy B_zlib/N-H_bits,ratio,efficiency
+H_bits/(B_zlib/N),excess B_zlib-N*H_bits,header,payload,Wlit,
+zlib header+trailer,block header+table,padding,[CMF,FLG]=[120,156],header share,
+zlib header/trailer share,block/table share,padding share,0.0,
+payload share,payload/N,token count,literal token count,match
+count,short-match count (ML<=10),long-match count (ML>10),
+literal share,match share,short per stream,long per stream,
+covered by literals,covered by matches,covered literal share,
+covered match share,stream token-count distribution,match-length
+distribution,match-offset distribution,[short,long,0,streams],
+match-length classes [ML=3,4,5..6,7..12,13..32,33..258],
+offset classes [OF=1,2..16,17..64,65..256,257..1024,1025+],
+literal top-10,bottom-10 [id,literal count,share,Huffman length],
+first10,last10 tokens [index,stream,kind,start+1,span,literal or
+[ML,OF,length-symbol,distance-symbol],charge,charge incl. header
+share,cumulative],prefix,savings,decode,comparisons,stream-size
+stats,match-length stats,offset stats,token charge stats,member
+profile [member,start+1,end,tokens,positions,0,0,block+table
+bits,payload bits,savings vs stored 8+8*positions,literals,
+matches,0,covered literal,covered match],length-symbol dist,
+match-length dist,distance-symbol dist,RLE-symbol dist,token-
+charge dist,Huffman-length dist,distinct distance symbols,
+distinct length symbols,literal bits,match bits,payload]
+stats [mean,median type-7,min,max,pop std].
+prefix rows k sorted unique [1,2,4,8,16,32,64,128,256] cap k<=N
+plus k=N: [k,tokens in prefix parse,bits=B_zlib of prefix
+(zlib header/trailer and block/table charges in full at every
+prefix, Huffman tables recomputed per prefix, labelled),bits/k,
+bits/k,successive diff/ratio of bits, of bits/k, of bits/k]
+(first diffs/ratios 0.0).
+savings [[label,total,saving total-B_zlib,saving/total,
+B_zlib/total]] vs fixed-length N*ceil(log2 V), literal-only
+(static-Huffman-only, no matches), stored 8+8N, 8N.
+decode [ok,covered,bits consumed,B_zlib,trailing]: expanding
+tokens equals original sequence, covered==N, consumed==B_zlib,
+no trailing, pinned True.
+comparisons [[label,total,B_zlib-total,B_zlib/total,
+total-B_zlib]] vs ZLIB, GZIP, XZ, BZIP2, LZX, LZNT1, LZRW, LZJB, LZF,
+LZMA, LZO, SNAPPY, LZ4, ZSTD, BROTLI, DEFLATE, LZSS, LZW, LZ77,
+adaptive-Huffman, Elias delta/gamma/omega, package-merge L=10,
+Golomb m* (1..64), static Huffman, Shannon-length, fixed, 8N,
+arithmetic ideal/+2, tANS L=4096, rANS M=4096, DMC, Re-Pair,
+CTW D=2, PPM K=2 PPM-C, BWT-MTF, LZ78 as previously pinned.
+variants rows [label,N',V',B',B'/N',header,payload,delta vs
+primary B_zlib/N,ratio,decode ok,tokens,literals,matches,short,
+long]: W 64/1024/4096/65536 (distance capped 32768, labelled);
+min-match 2 (length-2 matches unencodable, emitted as literals,
+labelled)/4; max-match 16/64/1024 (matches split into <=258
+length-symbol chunks, labelled); no-overlap; lazy matching;
+largest-distance tie-break; fixed-Huffman block (RFC 1951 fixed
+literal/length and distance lengths, no table charge, block
+header 3); stored block (header 3 + padding to byte + LEN/NLEN
+32 + N*Wlit, plus zlib header/trailer, labelled);
+static-Huffman-only (no matches); container excluded
+(block+table+tokens+EOB+padding only); zlib header excluded;
+trailer excluded; table excluded; multi-stream split every 4096
+positions (full zlib stream per chunk, matches never before
+chunk start); FDICT preset-dictionary variant (FDICT=1 + DICTID
+32 bits, dictionary contents not charged, labelled); FLEVEL
+0/1/3 header variants (same parse, FLG recomputed, labelled);
+CINFO 0/3/6 smaller-window variants (W capped 256/2048/16384,
+labelled); reversed;
+hapax-merged; hapax-removed; dis-merged (f_i<2 merged,
+literally); cap k=2,3,5 overflow; first-half, second-half,
+even positions, odd positions.
+N/V rows: B_zlib denominator N/2,2N [label,value,delta,ratio];
+literal width recomputed at V replaced V_1 / V-V_1:
+header+ceil(log2 Vx)*literal tokens+match bits+EOB
+[label,total,delta,ratio] (labelled approximation).
+sens variant rows: drop-one-hapax-type (alphabetically first
+hapax type removed entirely; identity if V_1=0);
+duplicate-hapax-occurrences (each hapax occurrence duplicated
+immediately after itself -- labelled rule).
+comparators [ZLIB bits/token,GZIP,XZ,BZIP2,LZX,LZNT1,LZRW,LZJB,LZF,
+LZMA,LZO,SNAPPY,LZ4,ZSTD,BROTLI,DEFLATE,LZSS,LZW,LZ77,
+adaptive-Huffman,Elias delta/gamma/omega,package-merge L=10,
+Golomb,m*,tANS,E,rANS,E,DMC,states,Re-Pair B_rep/N,G/N,CTW D=2,
+PPM K=2 PPM-C,escapes/token,BWT-MTF,R/M,LZ78,normalized
+complexity,Huffman L_huff,redundancy,Shannon expected,fixed
+bits,arithmetic L_ideal/N,(L_ideal+2)/N,adaptive arithmetic
+alpha=0.5,simple-good-turing H_sgt,H_full,stupid-backoff,Katz,
+Jelinek-Mercer,Kneser-Ney,modified,Witten-Bell H_wb,H_full_wb,
+Perks,Laplace,Jeffreys,Wolpert-Wolf,NSB,Miller-Madow,
+Panzeri-Treves,Grassberger,Hausser-Strimmer,Chao-Shen,jackknife,
+Renyi-2,Basharin sd_b,Var_b,Simpson,Gini-Simpson,Berger-Parker,
+Chao1,Chao1_bc,jack1,jack2,bootstrap,Good-Turing V/C,Zelterman,
+Chao-Bunge,Chao-Lee,Efron-Thisted/Good-Toulmin S_10(1.0),
+Margalef,Menhinick,TTR] (as previously defined; entropies nats).
+pairs_vs entropy comparators in bits diffs/ratios vs H_bits and
+vs B_zlib/N, Basharin sd units vs both; richness diffs/ratios
+vs exp(H) and vs 2^(B_zlib/N).
+shares [V_1/V,V_2/V,(V-V_1)/V,V_1/N,2V_2/N].
+Spectrum k=1..10,>10: [k,V_k,type share,token share,cum type,
+cum token,plugin term share,cum,ZLIB bits share (position
+charge: token charge split evenly over covered positions,
+container/table/EOB bits split over N, labelled; allocated
+bits summed over f_i==k / B_zlib),cum,mean allocated
+bits/token in class,mean first-occurrence position]
+cumulative at >10.
+Eligible f_i>=3 per-id [id,f_i,p_i,self-information,-p_i ln p_i,
+share H,tokens covering type,occurrences covered by match
+tokens,allocated ZLIB bits,share B_zlib,loo H_bits,delta,ratio,
+B_zlib/N',delta,ratio,B' loo,lot H_bits,delta,ratio,B_zlib/N',
+delta,ratio,B' lot] loo=remove first occurrence full ZLIB rerun,
+lot=exclude all occurrences rerun.
+Agg count+mean/median/min/max lot B_zlib/N delta,loo delta;
+lot bands (-inf,-0.1),[-0.1,-0.01),[-0.01,0),[0,0.01),[0.01,0.1),
+[0.1,inf); top/bottom-10 eligible [id,f_i,self-information,
+items covering,match-covered,lot delta,loo delta].
+First-10/last-10 sequence occurrences in rankings test.
+Zero identifier-zlib anchors in repo Markdown
+(code search total_count=0) -- code-only divergence pinned.
+"""
+import ast
+import collections
+import heapq
+import math
+import pathlib
+import unittest
+
+TARGET = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "log_triage.py"
+MD_ANCHORS = []
+def _profile(seq, freq):
+    total=len(seq); n=len(freq)
+    def r(x):
+        v=round(float(x),12); return 0.0 if v==0 else v
+    def div(a,b): return a/b if b>0 else 0.0
+    def q(vals,p):
+        if not vals: return 0.0
+        s=sorted(vals); h=(len(s)-1)*p
+        lo,hi=math.floor(h),math.ceil(h)
+        return s[lo]+(h-lo)*(s[hi]-s[lo])
+    def mean(vals): return sum(vals)/len(vals) if vals else 0.0
+    def pstd(vals,m=None):
+        if not vals: return 0.0
+        m=mean(vals) if m is None else m
+        return math.sqrt(sum((v-m)**2 for v in vals)/len(vals))
+    def agg4(vals):
+        if not vals: return [0.0,0.0,0.0,0.0]
+        return [r(mean(vals)),r(q(vals,0.5)),r(min(vals)),r(max(vals))]
+    def vk_of(fr):
+        c=collections.Counter(fr.values()); return {k:c.get(k,0) for k in range(1,11)}
+    def psi(x):
+        if x<=0: return 0.0
+        acc=0.0
+        while x<10:
+            acc-=1.0/x; x+=1.0
+        inv=1.0/x; inv2=inv*inv
+        return acc+math.log(x)-0.5*inv-inv2/12.0+inv2*inv2/120.0-inv2*inv2*inv2/252.0
+    def G(k):
+        return psi(k)+0.5*((-1)**k)*(psi((k+1)/2)-psi(k/2))
+    def entropy_p(ps):
+        return -sum(p*math.log(p) for p in ps if p>0)
+    def entropy(fr):
+        N=sum(fr.values())
+        if N<=0: return 0.0
+        return entropy_p([f/N for f in fr.values()])
+    def hs(fr):
+        N=sum(fr.values()); V=len(fr)
+        if N<=0 or V==0: return 0.0
+        ps=[f/N for f in fr.values()]; t=1.0/V
+        S2=sum(p*p for p in ps); D=S2-1.0/V; U=1-S2
+        lam_raw=U/((N-1)*D) if N>1 and D>0 else 0.0
+        lam=min(1.0,max(0.0,lam_raw))
+        return entropy_p([lam*t+(1-lam)*p for p in ps])
+    def nsb_H(fr):
+        fs=list(fr.values()); N=sum(fs); V=len(fs)
+        if N<=0 or V==0: return 0.0
+        rows=[]
+        for j in range(17):
+            a=10**(-3+0.25*j); A=N+V*a
+            L=(math.lgamma(V*a)-math.lgamma(N+V*a)
+               +sum(math.lgamma(f+a)-math.lgamma(a) for f in fs))
+            E=psi(A+1)-sum(((f+a)/A)*psi(f+a+1) for f in fs)
+            rows.append((L,E))
+        Lmax=max(x[0] for x in rows)
+        ex=[math.exp(x[0]-Lmax) for x in rows]; s=sum(ex)
+        return sum((e/s)*x[1] for e,x in zip(ex,rows)) if s>0 else 0.0
+    def dirichlet_H(fr,beta):
+        fs=list(fr.values()); N=sum(fs); V=len(fs)
+        if N<=0 or V==0: return 0.0
+        A=N+V*beta
+        if A<=0: return 0.0
+        return psi(A+1)-sum(((f+beta)/A)*psi(f+beta+1) for f in fs)
+    def wb(fr):
+        N=sum(fr.values()); V=len(fr); Vk=vk_of(fr); V1=Vk[1]
+        R=div(V1,N+V1)
+        qs=[div(f,N+V1) for f in fr.values()] if N+V1>0 else []
+        Hwb=entropy_p(qs)
+        Hfull=Hwb+(R*math.log(V1/R) if V1>0 and R>0 else 0.0)
+        return Hwb,Hfull
+    def kn(fr,D=0.75):
+        N=sum(fr.values()); V=len(fr)
+        lam=div(D*V,N)
+        qmap={v:(max(f-D,0)/N+div(lam,V) if N>0 and V>0 else 0.0) for v,f in fr.items()}
+        return lam,qmap,entropy_p(list(qmap.values()))
+    def mkn(fr):
+        N=sum(fr.values()); V=len(fr); Vk=vk_of(fr)
+        V1,V2,V3,V4=Vk[1],Vk[2],Vk[3],Vk[4]
+        Y=div(V1,V1+2*V2)
+        D1=1-2*Y*div(V2,V1) if V1>0 else 0.0
+        D2=2-3*Y*div(V3,V2) if V2>0 else 0.0
+        D3=3-4*Y*div(V4,V3) if V3>0 else 0.0
+        c1=min(1.0,max(0.0,D1)); c2=min(2.0,max(0.0,D2)); c3=min(3.0,max(0.0,D3))
+        def Df(f): return c1 if f==1 else c2 if f==2 else c3
+        lam=div(sum(Df(f) for f in fr.values()),N)
+        qmap={v:(max(f-Df(f),0)/N+div(lam,V) if N>0 and V>0 else 0.0) for v,f in fr.items()}
+        return Y,D1,D2,D3,c1,c2,c3,lam,qmap,entropy_p(list(qmap.values()))
+    def jm(fr,lam=0.1,weights=None):
+        N=sum(fr.values()); V=len(fr)
+        if N<=0 or V==0: return {},0.0
+        if weights is None:
+            u={v:1.0/V for v in fr}
+        else:
+            tot=sum(weights.values())
+            u={v:(weights[v]/tot if tot>0 else 0.0) for v in fr}
+        qmap={v:(1-lam)*(fr[v]/N)+lam*u[v] for v in fr}
+        return qmap,entropy_p(list(qmap.values()))
+    def lam_wb(fr):
+        N=sum(fr.values()); Vkx=vk_of(fr)
+        return div(Vkx[1],N+Vkx[1])
+    def katz(fr,K=5,d=0.75,weights=None,Nx=None,Vx=None):
+        N=sum(fr.values()) if Nx is None else Nx; V=len(fr)
+        if V==0 or N<=0: return {},0.0,0.0,0.0,[],[]
+        S=[v for v,f in fr.items() if f>K]; B=[v for v,f in fr.items() if f<=K]
+        if weights is None:
+            u={v:1.0/(Vx if Vx else V) for v in fr}
+        else:
+            tot=sum(weights.values()); u={v:(weights[v]/tot if tot>0 else 0.0) for v in fr}
+        qmap={v:(fr[v]-d)/N for v in S}
+        R=1-sum(qmap.values())
+        if not B:
+            tot=sum(qmap.values())
+            if tot>0: qmap={v:q/tot for v,q in qmap.items()}
+            return qmap,entropy_p(list(qmap.values())),R,0.0,S,B
+        denom=sum(u[v] for v in B)
+        alpha=R/denom if denom>0 else 0.0
+        for v in B: qmap[v]=alpha*u[v]
+        return qmap,entropy_p(list(qmap.values())),R,alpha,S,B
+    def sb(fr,K=5,alpha=0.4,weights=None,Nx=None,Vx=None):
+        N=sum(fr.values()) if Nx is None else Nx; V=len(fr)
+        if V==0 or N<=0: return {},0.0,0.0,[],[],{}
+        S=[v for v,f in fr.items() if f>K]; B=[v for v,f in fr.items() if f<=K]
+        if weights is None:
+            u={v:1.0/(Vx if Vx else V) for v in fr}
+        else:
+            tot=sum(weights.values()); u={v:(weights[v]/tot if tot>0 else 0.0) for v in fr}
+        rmap={v:(fr[v]/N if v in S else alpha*u[v]) for v in fr}
+        Z=sum(rmap.values())
+        qmap={v:(rmap[v]/Z if Z>0 else 0.0) for v in fr}
+        return qmap,entropy_p(list(qmap.values())),Z,S,B,rmap
+
+    Vk=vk_of(freq); V1,V2=Vk[1],Vk[2]
+    mu=div(total,n); H=entropy(freq); LN2=math.log(2); Hbits=div(H,LN2)
+    ps={v:f/total for v,f in freq.items()} if total>0 else {}
+    S2=sum(p*p for p in ps.values()); lnV=math.log(n) if n>1 else 0.0
+    SENT="\x00sentinel"
+    def clog2(x):
+        x=int(x)
+        return 0 if x<=1 else (x-1).bit_length()
+    def sortkey(v): return (0,v) if isinstance(v,int) else (1,str(v))
+    def ppm(tokens,K=2,method="C",update_all=True,minus1_V=None):
+        tokens=list(tokens); N=len(tokens)
+        Vx=len(set(tokens))
+        Vm=Vx if minus1_V is None else minus1_V
+        contexts={o:{} for o in range(K+1)}
+        bits_list=[]; orders=[]; esc={o:0 for o in range(K+1)}
+        for t,x in enumerate(tokens):
+            prob=1.0; coded=None
+            for o in range(K,-1,-1):
+                if o>t:
+                    esc[o]+=1; continue
+                ctx=tuple(tokens[t-o:t]) if o>0 else ()
+                counter=contexts[o].get(ctx)
+                if not counter:
+                    esc[o]+=1; continue
+                T=sum(counter.values()); D=len(counter); c=counter.get(x,0)
+                if method=="A":
+                    if c>0: prob*=c/(T+1); coded=o; break
+                    prob*=1/(T+1); esc[o]+=1
+                elif method=="B":
+                    if c>0: prob*=(c-0.5)/T; coded=o; break
+                    prob*=D/(2*T); esc[o]+=1
+                elif method=="D":
+                    if c>0: prob*=(2*c-1)/(2*T); coded=o; break
+                    prob*=D/(2*T); esc[o]+=1
+                else:
+                    if c>0: prob*=c/(T+D); coded=o; break
+                    prob*=D/(T+D); esc[o]+=1
+            if coded is None:
+                coded=-1; prob*=1.0/max(Vm,1)
+            bits_list.append(-math.log(prob,2) if prob>0 else 0.0)
+            orders.append(coded)
+            hi=K if update_all else max(coded,0)
+            for o in range(min(hi,t)+1):
+                ctx=tuple(tokens[t-o:t]) if o>0 else ()
+                contexts[o].setdefault(ctx,collections.Counter())[x]+=1
+        B=sum(bits_list)
+        return dict(N=N,V=Vx,B=B,bpt=div(B,N),bits=bits_list,orders=orders,
+                    esc=esc,esc_total=sum(esc.values()),
+                    esc_pt=div(sum(esc.values()),N),
+                    coded_max_share=div(sum(1 for o in orders if o==K),N),
+                    contexts=contexts,K=K)
+
+    def ctw(tokens,D=2,alpha=0.5,w=0.5,Vx=None):
+        tokens=list(tokens); N=len(tokens)
+        V=len(set(tokens)) if Vx is None else Vx
+        nodes={}
+        def logaddexp(a,b):
+            m=max(a,b); return m+math.log(math.exp(a-m)+math.exp(b-m))
+        bits_list=[]; probs=[]
+        for t,x in enumerate(tokens):
+            maxd=min(D,t)
+            path=[tuple(tokens[t-d:t]) for d in range(maxd+1)]
+            old=[nodes.get(ctx) for ctx in path]
+            root_old=old[0][3] if old[0] else 0.0
+            newPe=[]; newPw=[0.0]*(maxd+1); newCS=[0.0]*(maxd+1)
+            for d,ctx in enumerate(path):
+                nd=old[d]; c=nd[0].get(x,0) if nd else 0; T=nd[1] if nd else 0
+                inc=math.log((c+alpha)/(T+alpha*V)) if V>0 else 0.0
+                newPe.append((nd[2] if nd else 0.0)+inc)
+            for d in range(maxd,-1,-1):
+                nd=old[d]; cs=nd[4] if nd else 0.0
+                if d==D:
+                    newPw[d]=newPe[d]; newCS[d]=cs
+                else:
+                    if d<maxd:
+                        child_old=old[d+1][3] if old[d+1] else 0.0
+                        cs=cs+(newPw[d+1]-child_old)
+                    newCS[d]=cs
+                    newPw[d]=logaddexp(math.log(w)+newPe[d],math.log(1-w)+cs) if 0<w<1 else newPe[d]
+            pt=math.exp(newPw[0]-root_old) if N else 1.0
+            probs.append(pt); bits_list.append(-math.log(pt,2) if pt>0 else 0.0)
+            for d,ctx in enumerate(path):
+                nd=nodes.get(ctx)
+                if nd is None:
+                    nd=[{},0,0.0,0.0,0.0]; nodes[ctx]=nd
+                nd[0][x]=nd[0].get(x,0)+1; nd[1]+=1
+                nd[2]=newPe[d]; nd[3]=newPw[d]; nd[4]=newCS[d]
+        B=sum(bits_list)
+        root=nodes.get((),[{},0,0.0,0.0,0.0])
+        we=math.exp(math.log(w)+root[2]-root[3]) if (root[3]!=0 or root[2]!=0) else w
+        return dict(N=N,V=V,B=B,bpt=div(B,N),bits=bits_list,probs=probs,
+                    nodes=nodes,root_logPw=root[3],root_logPe=root[2],w_e=we,D=D)
+    def kt_depth(tokens,depth,alpha=0.5,Vx=None):
+        tokens=list(tokens); V=len(set(tokens)) if Vx is None else Vx
+        contexts={}; bits=0.0
+        for t,x in enumerate(tokens):
+            d=min(depth,t); ctx=tuple(tokens[t-d:t]) if d>0 else ()
+            counter=contexts.get(ctx,{}); T=sum(counter.values())
+            qq=(counter.get(x,0)+alpha)/(T+alpha*V) if V>0 else 1.0
+            bits+=-math.log(qq,2)
+            counter[x]=counter.get(x,0)+1; contexts[ctx]=counter
+        return bits,div(bits,len(tokens))
+    def cyc_order(ranks):
+        m=len(ranks)
+        if m==0: return []
+        order=sorted(range(m),key=lambda i:ranks[i]); cls=[0]*m
+        for i in range(1,m):
+            cls[order[i]]=cls[order[i-1]]+(1 if ranks[order[i]]!=ranks[order[i-1]] else 0)
+        k=1
+        while k<m:
+            order=sorted(order,key=lambda i:(cls[i],cls[(i+k)%m]))
+            new=[0]*m
+            for i in range(1,m):
+                a,b=order[i-1],order[i]
+                new[b]=new[a]+(1 if (cls[a],cls[(a+k)%m])!=(cls[b],cls[(b+k)%m]) else 0)
+            cls=new
+            if cls[order[-1]]==m-1: break
+            k*=2
+        return order
+    def bwt_mtf(tokens):
+        tokens=list(tokens); N=len(tokens)
+        alpha=sorted(set(tokens),key=sortkey)
+        s=tokens+[SENT]
+        rank={SENT:0}; rank.update({v:i+1 for i,v in enumerate(alpha)})
+        ranks=[rank[t] for t in s]; M=len(s); order=cyc_order(ranks)
+        L=[s[i-1] for i in order] if M else []
+        runs=0; prev=None
+        for sym in L:
+            if sym!=prev: runs+=1; prev=sym
+        lst=[SENT]+alpha; mtf=[]
+        for sym in L:
+            j=lst.index(sym); mtf.append(j)
+            if j: lst.insert(0,lst.pop(j))
+        H_mtf=entropy(collections.Counter(mtf))/LN2 if mtf else 0.0
+        B=M*H_mtf
+        return B,div(B,N),runs,div(runs,M)
+    def lz78_bits(tokens):
+        dictionary=set(); bits=0; i=0; N=len(tokens)
+        lit=clog2(max(len(set(tokens)),1)); c=0
+        while i<N:
+            L=0
+            while i+L<N and tuple(tokens[i:i+L+1]) in dictionary: L+=1
+            if i+L>=N:
+                bits+=clog2(max(len(dictionary),1)); c+=1; break
+            bits+=clog2(max(len(dictionary),1))+lit
+            dictionary.add(tuple(tokens[i:i+L+1])); c+=1; i+=L+1
+        return c,bits
+    def huffman_lengths(weights):
+        ids=sorted(weights)
+        if not ids: return {}
+        if len(ids)==1: return {ids[0]:1}
+        heap=[]
+        for rank,v in enumerate(ids):
+            node=[float(weights[v]),0,v,rank,v,None,None]
+            heapq.heappush(heap,(node[0],node[1],node[2],node[3],node))
+        seqn=len(ids)
+        while len(heap)>1:
+            left=heapq.heappop(heap)[4]; right=heapq.heappop(heap)[4]
+            node=[left[0]+right[0],1+max(left[1],right[1]),
+                  min(left[2],right[2]),seqn,None,left,right]; seqn+=1
+            heapq.heappush(heap,(node[0],node[1],node[2],node[3],node))
+        lengths={}; stack=[(heap[0][4],0)]
+        while stack:
+            node,d=stack.pop()
+            if node[4] is not None: lengths[node[4]]=d
+            else:
+                stack.append((node[6],d+1)); stack.append((node[5],d+1))
+        return lengths
+    lengths=huffman_lengths({v:float(f) for v,f in freq.items()})
+    Lhuff=sum(ps[v]*lengths[v] for v in freq) if freq else 0.0
+    huff_total=sum(freq[v]*lengths[v] for v in freq)
+    sh={v:(0 if ps[v]>=1 else math.ceil(-math.log(ps[v],2))) for v in freq}
+    exp_sh=sum(ps[v]*sh[v] for v in freq) if freq else 0.0
+    fixed=math.ceil(math.log(n,2)) if n>1 else 0
+    Lideal=total*Hbits; Lterm=Lideal+2 if total>0 else 0.0
+    def sym_key(sym):
+        return (0,str(sym[1])+')') if sym[0]=='R' else (1,str(sym[1])+"'")
+    def repair(tokens,tie="small",mode="overlap",thresh=2,cap=None):
+        S=[('T',t) for t in tokens]; rules=[]; rounds=[]
+        yield_len={}; depth={}
+        while len(S)>1:
+            if cap is not None and len(rounds)>=cap: break
+            counts={}; first={}
+            for i in range(len(S)-1):
+                pr=(S[i],S[i+1])
+                counts[pr]=counts.get(pr,0)+1
+                if pr not in first: first[pr]=i
+            if mode=="nonoverlap":
+                pos={}
+                for i in range(len(S)-1):
+                    pos.setdefault((S[i],S[i+1]),[]).append(i)
+                eff={}
+                for pr,ps_ in pos.items():
+                    c=0; nxt=-1
+                    for p in ps_:
+                        if p>=nxt: c+=1; nxt=p+2
+                    eff[pr]=c
+            else:
+                eff=counts
+            mx=max(eff.values()) if eff else 0
+            if mx<thresh: break
+            cand=[pr for pr,c in eff.items() if c==mx]
+            if tie=="large":
+                pr=max(cand,key=lambda pr:(sym_key(pr[0]),sym_key(pr[1])))
+            elif tie=="earliest":
+                pr=min(cand,key=lambda pr:(first[pr],sym_key(pr[0]),sym_key(pr[1])))
+            else:
+                pr=min(cand,key=lambda pr:(sym_key(pr[0]),sym_key(pr[1])))
+            k=len(rules)+1; R=('R',k); rules.append(pr)
+            ya=yield_len.get(pr[0],1); yb=yield_len.get(pr[1],1)
+            yield_len[R]=ya+yb
+            depth[R]=1+max(depth.get(pr[0],0),depth.get(pr[1],0))
+            before=len(S); newS=[]; i=0; repl=0
+            while i<len(S):
+                if i<len(S)-1 and S[i]==pr[0] and S[i+1]==pr[1]:
+                    newS.append(R); i+=2; repl+=1
+                else:
+                    newS.append(S[i]); i+=1
+            S=newS
+            rounds.append([k,repr(pr),counts[pr],repl,before,len(S),yield_len[R]])
+        return dict(S=S,rules=rules,rounds=rounds,yield_len=yield_len,depth=depth)
+    def expand(S,rules):
+        out=[]
+        for sym in S:
+            if sym[0]=='T': out.append(sym[1])
+            else:
+                stack=[sym]
+                while stack:
+                    x=stack.pop()
+                    if x[0]=='T': out.append(x[1])
+                    else:
+                        a,b=rules[x[1]-1]; stack.append(b); stack.append(a)
+        return out
+    def rep_metrics(tokens,**kw):
+        tokens=list(tokens); N=len(tokens); V=len(set(tokens))
+        res=repair(tokens,**kw); Rc=len(res["rules"]); M=len(res["S"])
+        Gsz=M+2*Rc; A=V+Rc
+        B=Gsz*clog2(A) if A>1 else 0
+        return dict(res=res,N=N,V=V,Rc=Rc,M=M,G=Gsz,A=A,B=B,bpt=div(B,N),
+                    Gn=div(Gsz,N),redundancy=div(B,N)-Hbits)
+
+    zc=ctw(seq); ctw_total=zc["B"]; ctw_bpt=zc["bpt"]
+    zp=ppm(seq); ppm_total=zp["B"]; ppm_bpt=zp["bpt"]; ppm_esc_pt=zp["esc_pt"]
+    bwt_total,bwt_bpt,bwt_R,bwt_RM=bwt_mtf(seq)
+    lz_c,lz_bits=lz78_bits(seq); lz_bpt=div(lz_bits,total)
+    lz_norm=lz_c*math.log(total,2)/total if total>1 else 0.0
+    prim_rep=rep_metrics(seq); rep_total=float(prim_rep["B"])
+    rep_bpt=prim_rep["bpt"]; rep_Gn=prim_rep["Gn"]
+    def dmc_full(tokens,**kw):
+        tokens=list(tokens); N=len(tokens); V=len(set(tokens))
+        alpha0=kw.get("alpha0",0.5); T=kw.get("T",4); beta=kw.get("beta",0.5)
+        guard=kw.get("guard",True); reset=kw.get("reset",True)
+        def new_state(b,e,C,nxt,default):
+            return dict(b=b,e=dict(e),C=C,next=dict(nxt),default=default,tc={},visits=0)
+        states=[new_state(alpha0,{},V*alpha0,{},0)]
+        cur=0; clones=0; B=0.0; rows=[]; snaps=[]
+        for x in tokens:
+            coded=cur; st=states[cur]
+            c=st["e"].get(x,st["b"])
+            p=div(1,V) if st["C"]<=0 else c/st["C"]
+            bits=-math.log(p,2) if p>0 else 0.0
+            B+=bits; before=st["visits"]; st["visits"]+=1
+            st["e"][x]=c+1; st["C"]+=1; st["tc"][x]=st["tc"].get(x,0)+1
+            tcx=st["tc"][x]; dest=st["next"].get(x,st["default"])
+            dvb=before if dest==cur else states[dest]["visits"]
+            cloned=False
+            if tcx>=T and (not guard or dvb>tcx):
+                ds=states[dest]; nd=len(states)
+                states.append(new_state(beta*ds["b"],
+                    {a:beta*v for a,v in ds["e"].items()},beta*ds["C"],
+                    ds["next"],nd if ds["default"]==dest else ds["default"]))
+                st["next"][x]=nd
+                if reset: st["tc"][x]=0
+                cur=nd; clones+=1; cloned=True
+            else:
+                cur=dest
+            rows.append([x,coded,r(p),r(bits),cloned])
+            snaps.append((B,len(states),clones))
+        return dict(B=B,bpt=div(B,N),states=states,clones=clones,rows=rows,
+                    snaps=snaps,cur=cur,N=N,V=V)
+
+    _dmc=dmc_full(seq); dmc_total=_dmc["B"]; dmc_bpt=_dmc["bpt"]
+    dmc_states=len(_dmc["states"])
+    def rans_full(tokens,M=None,alloc="primary",alpha_order="asc",
+                  forward=False,L=1<<23,flush=4):
+        tokens=list(tokens); N=len(tokens); fr=collections.Counter(tokens)
+        V=len(fr)
+        if V==0 or N==0:
+            return dict(N=N,V=V,M=0,Mbits=0,replaced=False,q={},C={},
+                        cross=0.0,Hq=0.0,x_final=L,E=0,B=0.0,bpt=0.0,
+                        rows=[],emitted=[],decode_ok=True,decode_final=L,
+                        consumed=0,emit_counts=[0,0,0])
+        if M is None:
+            M=4096 if V<=4096 else 1<<math.ceil(math.log(2*V,2))
+            replaced=False
+        elif M<V:
+            M=1<<math.ceil(math.log(2*V,2)); replaced=True
+        else:
+            replaced=False
+        Mbits=int(round(math.log(M,2)))
+        if alpha_order=="freq":
+            alpha=sorted(fr,key=lambda a:(-fr[a],a))
+        else:
+            alpha=sorted(fr)
+        if alloc=="pure":
+            raw={a:M*fr[a]/N for a in alpha}
+            q={a:max(1,math.floor(raw[a])) for a in alpha}
+            while sum(q.values())>M:
+                cand=[a for a in alpha if q[a]>1]
+                if not cand: break
+                a=max(cand,key=lambda a:(q[a],a)); q[a]-=1
+            order=sorted(alpha,key=lambda a:(-(raw[a]-math.floor(raw[a])),
+                                             -fr[a],a))
+            i=0
+            while sum(q.values())<M:
+                q[order[i%len(order)]]+=1; i+=1
+        else:
+            R=M-V; q={a:1 for a in alpha}
+            raw={a:R*fr[a]/N for a in alpha}
+            base={a:math.floor(raw[a]) for a in alpha}
+            for a in alpha: q[a]+=base[a]
+            rem=M-sum(q.values())
+            order=sorted(alpha,key=lambda a:(-(raw[a]-base[a]),-fr[a],a))
+            for a in order[:rem]: q[a]+=1
+        C={}; c=0
+        for a in alpha: C[a]=c; c+=q[a]
+        cross=-sum((fr[a]/N)*math.log(q[a]/M,2) for a in alpha)
+        Hq=-sum((q[a]/M)*math.log(q[a]/M,2) for a in alpha)
+        x=L; emitted=[]; rows=[]
+        enc=list(enumerate(tokens,1))
+        if not forward: enc=list(reversed(enc))
+        for pos,s in enc:
+            qq,cc=q[s],C[s]; before=x; cnt=0
+            x_max=((L>>Mbits)<<8)*qq
+            while x>=x_max:
+                emitted.append(x&255); x>>=8; cnt+=1
+            x=((x//qq)<<Mbits)+(x%qq)+cc
+            rows.append([pos,s,qq,cc,before,cnt,x])
+        x_final=x; E=len(emitted)
+        if flush==0:
+            B=8*E+(math.log(x_final,2) if x_final>0 else 0.0)
+        else:
+            B=float(8*(E+flush))
+        inv=[None]*M
+        for a in alpha:
+            for i in range(C[a],C[a]+q[a]): inv[i]=a
+        stack=list(emitted); xx=x_final; dec=[]; ok=True
+        for step in range(N):
+            slot=xx&(M-1); s=inv[slot]; dec.append(s)
+            xx=q[s]*(xx>>Mbits)+(slot-C[s])
+            while xx<L:
+                if not stack: ok=False; break
+                xx=(xx<<8)|stack.pop()
+            if not ok: break
+        expect=list(reversed(tokens)) if forward else list(tokens)
+        decode_ok=bool(ok and dec==expect)
+        emit_counts=[sum(1 for row in rows if row[5]==0),
+                     sum(1 for row in rows if row[5]==1),
+                     sum(1 for row in rows if row[5]>=2)]
+        return dict(N=N,V=V,M=M,Mbits=Mbits,replaced=replaced,q=q,C=C,
+                    cross=cross,Hq=Hq,x_final=x_final,E=E,B=B,
+                    bpt=div(B,N),rows=rows,emitted=emitted,
+                    decode_ok=decode_ok,decode_final=xx,
+                    consumed=E-len(stack),emit_counts=emit_counts)
+    def tans_full(tokens,L=None,alloc="primary",spread="mult",
+                  alpha_order="asc",forward=False,end_state=None,
+                  state_charge=None):
+        tokens=list(tokens); N=len(tokens); fr=collections.Counter(tokens)
+        V=len(fr)
+        if V==0 or N==0:
+            return dict(N=N,V=V,L=0,R=0,replaced=False,q={},C={},cross=0.0,
+                        Hq=0.0,initial=0,E=0,B=0.0,bpt=0.0,rows=[],
+                        emitted=[],decode_ok=True,decode_final=0,consumed=0,
+                        slot_symbol=[],ranks=[],slots_of={},nb_slot=[],
+                        nb_by_pos=[],emit_tot={},visits=[])
+        if L is None:
+            L=4096 if V<=4096 else 1<<math.ceil(math.log(2*V,2))
+            replaced=False
+        elif L<V:
+            L=1<<math.ceil(math.log(2*V,2)); replaced=True
+        else:
+            replaced=False
+        R=int(round(math.log(L,2)))
+        if alpha_order=="freq":
+            alpha=sorted(fr,key=lambda a:(-fr[a],a))
+        else:
+            alpha=sorted(fr)
+        if alloc=="pure":
+            raw={a:L*fr[a]/N for a in alpha}
+            q={a:max(1,math.floor(raw[a])) for a in alpha}
+            while sum(q.values())>L:
+                cand=[a for a in alpha if q[a]>1]
+                if not cand: break
+                a=max(cand,key=lambda a:(q[a],a)); q[a]-=1
+            order=sorted(alpha,key=lambda a:(-(raw[a]-math.floor(raw[a])),
+                                             -fr[a],a))
+            i=0
+            while sum(q.values())<L:
+                q[order[i%len(order)]]+=1; i+=1
+        else:
+            Rr=L-V; q={a:1 for a in alpha}
+            raw={a:Rr*fr[a]/N for a in alpha}
+            base={a:math.floor(raw[a]) for a in alpha}
+            for a in alpha: q[a]+=base[a]
+            rem=L-sum(q.values())
+            order=sorted(alpha,key=lambda a:(-(raw[a]-base[a]),-fr[a],a))
+            for a in order[:rem]: q[a]+=1
+        C={}; c=0
+        for a in alpha: C[a]=c; c+=q[a]
+        cross=-sum((fr[a]/N)*math.log(q[a]/L,2) for a in alpha)
+        Hq=-sum((q[a]/L)*math.log(q[a]/L,2) for a in alpha)
+        def rank_of(s):
+            if spread=="mult1": return s%L
+            if spread=="mult1531": return (s*1531)%L
+            if spread=="mult40503": return (s*40503)%L
+            if spread=="bitrev":
+                rr=0; x=s
+                for _ in range(R):
+                    rr=(rr<<1)|(x&1); x>>=1
+                return rr
+            return (s*2654435761)%L
+        inv=[None]*L
+        for a in alpha:
+            for i in range(C[a],C[a]+q[a]): inv[i]=a
+        ranks=[rank_of(s) for s in range(L)]
+        slot_symbol=[inv[rk] for rk in ranks]
+        slots_of={a:[] for a in alpha}
+        for s,a in enumerate(slot_symbol): slots_of[a].append(s)
+        nb_slot=[0]*L; j_slot=[0]*L; t_slot=[0]*L
+        intervals={}
+        for a in alpha:
+            rows_a=[]
+            for j,s in enumerate(slots_of[a]):
+                t=q[a]+j; nb=R-(t.bit_length()-1)
+                nb_slot[s]=nb; j_slot[s]=j; t_slot[s]=t
+                rows_a.append((t<<nb,(t+1)<<nb,j,s,nb,t))
+            intervals[a]=sorted(rows_a)
+        end=L if end_state is None else end_state
+        cur=end; emitted=[]; rows=[]
+        enc=list(enumerate(tokens,1))
+        if not forward: enc=list(reversed(enc))
+        for pos,a in enc:
+            before=cur; found=None
+            for lo,hi,j,s,nb,t in intervals[a]:
+                if lo<=cur<hi:
+                    found=(j,s,nb,cur-lo); break
+            j,s,nb,val=found
+            emitted.append([nb,val]); cur=L+s
+            rows.append([pos,a,q[a],j,s,nb,val,before,cur])
+        initial=cur; E=sum(nb for nb,val in emitted)
+        charge=R if state_charge is None else state_charge
+        B=float(E+charge)
+        stack=list(reversed(emitted)); xx=initial; dec=[]; visits=[xx]
+        ok=True
+        for step in range(N):
+            s=xx-L
+            if s<0 or s>=L: ok=False; break
+            a=slot_symbol[s]; dec.append(a)
+            nb=nb_slot[s]; t=t_slot[s]
+            if step>=len(stack): ok=False; break
+            nb2,val=stack[step]
+            if nb2!=nb or val>=(1<<nb): ok=False; break
+            xx=(t<<nb)+val; visits.append(xx)
+        expect=list(reversed(tokens)) if forward else list(tokens)
+        decode_ok=bool(ok and dec==expect and xx==end)
+        nb_by_pos=[0]*N; emit_tot={a:0 for a in alpha}
+        for row in rows:
+            nb_by_pos[row[0]-1]=row[5]; emit_tot[row[1]]+=row[5]
+        return dict(N=N,V=V,L=L,R=R,replaced=replaced,q=q,C=C,cross=cross,
+                    Hq=Hq,initial=initial,E=E,B=B,bpt=div(B,N),rows=rows,
+                    emitted=emitted,decode_ok=decode_ok,decode_final=xx,
+                    consumed=E,slot_symbol=slot_symbol,ranks=ranks,
+                    slots_of=slots_of,nb_slot=nb_slot,nb_by_pos=nb_by_pos,
+                    emit_tot=emit_tot,visits=visits,alpha=alpha)
+    _rans=rans_full(seq); rans_total=_rans["B"]; rans_bpt=_rans["bpt"]
+    _tans=tans_full(seq); tans_total=_tans["B"]; tans_bpt=_tans["bpt"]
+    def golomb_total(tokens):
+        fr=collections.Counter(tokens)
+        order=sorted(fr,key=lambda a:(-fr[a],a))
+        rank={a:i for i,a in enumerate(order)}
+        def gl(n,m):
+            qq,rem=divmod(n,m)
+            if m==1: return qq+1
+            b=(m-1).bit_length(); cutoff=(1<<b)-m
+            return qq+1+(b-1 if rem<cutoff else b)
+        cand=[(sum(gl(rank[t],m) for t in tokens),m)
+              for m in range(1,65)] if tokens else [(0,1)]
+        B,m=min(cand)
+        return B,m
+    golomb_B,golomb_m=golomb_total(seq)
+    golomb_bpt=div(golomb_B,total)
+    def pm_lengths(fr,L,kind_desc=False,key_desc=False,init_desc=False):
+        V=len(fr)
+        if V==0: return {}
+        if V==1: return {next(iter(fr)):1}
+        def sym_item(a):
+            return [fr[a],0,a,a,None]
+        def skey(it):
+            if it[1]==0:
+                if key_desc:
+                    return tuple(-ord(c) for c in it[2])
+                return it[2]
+            return it[2]
+        def merge_sort(items):
+            # symbols (kind0) key identifier (or desc), packages
+            # (kind1) key creation seq; kind separates key types
+            return sorted(items,key=lambda it:(it[0],
+                -it[1] if kind_desc else it[1],
+                (0,skey(it)) if it[1]==0 else (1,it[2])))
+        symbols=[sym_item(a) for a in fr]
+        if init_desc:
+            q=sorted(symbols,key=lambda it:(-it[0],it[2]))
+        elif key_desc:
+            q=sorted(symbols,key=lambda it:(it[0],
+                tuple(-ord(c) for c in it[2])))
+        else:
+            q=sorted(symbols,key=lambda it:(it[0],it[2]))
+        for level in range(L,1,-1):
+            packages=[]
+            for i in range(0,len(q)-1,2):
+                a,b=q[i],q[i+1]
+                packages.append([a[0]+b[0],1,len(packages),None,(a,b)])
+            q=merge_sort(symbols+packages)
+        take=q[:2*V-2]
+        lens={a:0 for a in fr}
+        stack=list(take)
+        while stack:
+            it=stack.pop()
+            if it[1]==0:
+                lens[it[3]]+=1
+            else:
+                stack.append(it[4][0]); stack.append(it[4][1])
+        return lens
+    def canonical(lens):
+        order=sorted(lens,key=lambda a:(lens[a],a))
+        cw={}; code=0; prev=0
+        for a in order:
+            l=lens[a]
+            code<<=(l-prev); prev=l
+            cw[a]=format(code,f"0{l}b") if l>0 else ""
+            code+=1
+        return cw
+    def pm_full(tokens,Lreq=10,kind_desc=False,key_desc=False,
+                init_desc=False):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        feasible=(V<=2**Lreq) if V>0 else True
+        L=Lreq if feasible else math.ceil(math.log(V,2))
+        lens=pm_lengths(fr,L,kind_desc,key_desc,init_desc)
+        B=sum(fr[a]*lens[a] for a in fr)
+        cw=canonical(lens) if V>0 else {}
+        kraft=sum(2.0**(-lens[a]) for a in fr) if V>0 else 0.0
+        bits="".join(cw[t] for t in tokens)
+        rev={c:a for a,c in cw.items()}
+        dec=[]; pos=0; ok=True
+        if V==1:
+            # length-1 codeword "0"
+            ok=all(bits[i]=="0" for i in range(len(bits)))
+            dec=list(tokens) if ok else []
+            pos=len(bits)
+        else:
+            while pos<len(bits):
+                cur=""; found=None
+                while pos<len(bits):
+                    cur+=bits[pos]; pos+=1
+                    if cur in rev:
+                        found=rev[cur]; break
+                    if len(cur)>max(lens.values(),default=0):
+                        break
+                if found is None:
+                    ok=False; break
+                dec.append(found)
+        decode_ok=bool(ok and dec==tokens and pos==len(bits)==B)
+        return dict(N=N,V=V,fr=fr,feasible=feasible,L=L,lens=lens,
+                    B=B,bpt=div(B,N),cw=cw,kraft=kraft,
+                    slack=1-kraft,decode_ok=decode_ok,consumed=pos)
+    prim=pm_full(seq); B_pm=prim["B"]; bpt0=prim["bpt"]
+    lenmap=prim["lens"]; cwmap=prim["cw"]; L_used=prim["L"]
+    ranked_ids=sorted(freq,key=lambda a:(-freq[a],a))
+    bottom_ids=sorted(freq,key=lambda a:(freq[a],a))
+    dist_rows=[]
+    for l in sorted(set(lenmap.values())):
+        ids=[a for a in freq if lenmap[a]==l]
+        toks=sum(freq[a] for a in ids)
+        dist_rows.append([l,len(ids),r(div(len(ids),n)),toks,
+                          r(div(toks,total))])
+    def stats_u(vals):
+        if not vals: return [0.0,0.0,0.0,0,0]
+        return [r(mean(vals)),r(q(vals,0.5)),r(pstd(vals)),
+                min(vals),max(vals)]
+    def stats_w():
+        if total==0: return [0.0,0.0,0.0,0,0]
+        m=bpt0
+        var=sum(freq[a]*(lenmap[a]-m)**2 for a in freq)/total
+        cum=0; med=0
+        for l in sorted(set(lenmap.values())):
+            cum+=sum(freq[a] for a in freq if lenmap[a]==l)
+            if cum>=total/2:
+                med=l; break
+        return [r(m),r(float(med)),r(math.sqrt(var)),
+                min(lenmap.values()),max(lenmap.values())]
+    def cap_row(target):
+        ids=[a for a in freq if lenmap[a]==target]
+        toks=sum(freq[a] for a in ids)
+        return [len(ids),r(div(len(ids),n)),toks,r(div(toks,total))]
+    def sym_row(a):
+        return [a,freq[a],r(div(freq[a],total)),lenmap[a],cwmap[a],
+                freq[a]*lenmap[a],r(div(freq[a]*lenmap[a],B_pm))]
+    top10=[sym_row(a) for a in ranked_ids[:10]]
+    bot10=[sym_row(a) for a in bottom_ids[:10]]
+    def occ_row(i):
+        t=seq[i]
+        return [i+1,t,freq[t],lenmap[t],cwmap[t]]
+    first10=[occ_row(i) for i in range(min(10,total))]
+    last10=[occ_row(i) for i in range(max(0,total-10),total)]
+    lengths_tok=[lenmap[t] for t in seq]
+    ks=sorted({k for k in (1,2,4,8,16,32,64,128,256) if k<=total}
+              | ({total} if total>0 else set()))
+    prefix=[]; prev=None; cum=0; cum_at={}
+    for i,ln in enumerate(lengths_tok,1):
+        cum+=ln
+        if i in ks: cum_at[i]=cum
+    for k in ks:
+        cur=[float(cum_at[k]),div(cum_at[k],k)]
+        row=[k,cum_at[k],r(cur[1])]
+        if prev is None: row+=[0.0]*4
+        else:
+            for a,bv in zip(cur,prev): row+=[r(a-bv),r(div(a,bv))]
+        prefix.append(row); prev=cur
+    limit_rows=[]; smallest_huff=None
+    for L in (4,5,6,7,8,9,10,11,12,16):
+        feas=(n<=2**L) if n>0 else True
+        if not feas:
+            limit_rows.append([L,False,0,0.0,0.0,0.0,0.0,0])
+            continue
+        vm=pm_full(seq,Lreq=L)
+        capc=sum(1 for a in freq if vm["lens"][a]==L)
+        limit_rows.append([L,True,vm["B"],r(vm["bpt"]),
+                           r(vm["bpt"]-bpt0),r(div(vm["bpt"],bpt0)),
+                           r(vm["slack"]),capc])
+        if smallest_huff is None and vm["B"]==huff_total:
+            smallest_huff=L
+    limit_summary=[smallest_huff,B_pm-huff_total,
+                   r(div(B_pm-huff_total,total))]
+    shannon_total=sum(freq[a]*sh[a] for a in freq)
+    comp_totals=[("huffman",float(huff_total)),
+                 ("shannon-length",float(shannon_total)),
+                 ("fixed",float(total*fixed)),("bytes8",float(8*total)),
+                 ("arithmetic-ideal",Lideal),
+                 ("arithmetic-terminated",Lterm),
+                 ("golomb",float(golomb_B)),
+                 ("tans",float(tans_total)),("rans",float(rans_total)),
+                 ("dmc",float(dmc_total)),("repair",rep_total),
+                 ("ctw",float(ctw_total)),("ppm",float(ppm_total)),
+                 ("bwt-mtf",float(bwt_total)),("lz78",float(lz_bits))]
+    comparisons=[[lab,r(tot),r(B_pm-tot),r(div(B_pm,tot)),
+                  r(tot-B_pm)] for lab,tot in comp_totals]
+    core=[r(H),r(Hbits),r(div(H,math.log(10))),r(math.exp(H)),
+          r(div(H,lnV)),r(1-div(H,lnV)) if lnV>0 else 0.0,r(lnV-H),
+          prim["feasible"],L_used,B_pm,r(bpt0),r(bpt0-Hbits),
+          r(div(bpt0,Hbits)),r(div(Hbits,bpt0)),
+          r(prim["kraft"]),r(prim["slack"]),dist_rows,
+          stats_u(list(lenmap.values())),stats_w(),
+          cap_row(L_used),cap_row(1),
+          top10,bot10,first10,last10,prefix,
+          prim["decode_ok"],prim["consumed"],
+          limit_rows,limit_summary,comparisons]
+    def variant_row(label,tokens,**kw):
+        vm=pm_full(tokens,**kw)
+        return [label,vm["N"],vm["V"],vm["L"],vm["B"],r(vm["bpt"]),
+                vm["decode_ok"],r(vm["slack"]),
+                r(vm["bpt"]-bpt0),r(div(vm["bpt"],bpt0))]
+    variants=[]
+    for L in (6,8,9,11,12,16):
+        if n<=2**L:
+            variants.append(variant_row(f"L-{L}",seq,Lreq=L))
+    variants.append(variant_row("tie-packages-first",seq,
+                                kind_desc=True))
+    variants.append(variant_row("symbol-key-id-desc",seq,
+                                key_desc=True))
+    variants.append(variant_row("initial-f-desc",seq,init_desc=True))
+    variants.append(variant_row("reversed",list(reversed(seq))))
+    variants.append(variant_row("hapax-merged",
+        [(chr(0)+"hapax" if freq[t]==1 else t) for t in seq]))
+    variants.append(variant_row("hapax-removed",
+                                [t for t in seq if freq[t]>=2]))
+    variants.append(variant_row("dis-merged",
+        [(chr(0)+"dis" if freq[t]<2 else t) for t in seq]))
+    for cap in (2,5,10):
+        seen_c=collections.Counter(); toks=[]
+        for t in seq:
+            seen_c[t]+=1
+            toks.append(t if seen_c[t]<=cap else chr(0)+"overflow")
+        variants.append(variant_row(f"cap-{cap}-overflow",toks))
+    nv_rows=[]
+    for lab,Nx in [("N-half",total/2),("N-double",2*total)]:
+        val=div(B_pm,Nx)
+        nv_rows.append([lab,r(val),r(val-bpt0),r(div(val,bpt0))])
+    for lab,Vx in [("V=V1-fixed",V1),("V=V-V1-fixed",n-V1)]:
+        tot=float(total*(math.ceil(math.log(Vx,2)) if Vx>1 else 0))
+        nv_rows.append([lab,r(tot),r(tot-total*fixed),
+                        r(div(tot,total*fixed))])
+    sens=[variant_row("append-hapax",seq+[chr(0)+"a3_hapax"])]
+    if V1>0:
+        hap=sorted(v for v,f in freq.items() if f==1)[0]
+        idx=seq.index(hap); rm=seq[:idx]+seq[idx+1:]
+    else:
+        rm=list(seq)
+    sens.append(variant_row("remove-first-hapax",rm))
+    pm_B=B_pm; pm_bpt=bpt0
+    def gamma_cw(nn):
+        fl=nn.bit_length()-1
+        return "0"*fl+format(nn,f"0{fl+1}b")
+    def delta_cw(nn):
+        fl=nn.bit_length()-1
+        return gamma_cw(fl+1)+(format(nn-(1<<fl),f"0{fl}b") if fl else "")
+    def omega_cw(nn):
+        if nn==1: return "0"
+        groups=[]
+        while nn>1:
+            b=format(nn,"b"); groups.append(b); nn=len(b)-1
+        return "".join(reversed(groups))+"0"
+    def fib_cw(nn):
+        fibs=[1,2]
+        while fibs[-1]<=nn: fibs.append(fibs[-1]+fibs[-2])
+        bits=[]; rem=nn
+        for f in reversed(fibs[:-1]):
+            if f<=rem: bits.append("1"); rem-=f
+            else: bits.append("0")
+        # bits high-to-low; reversed (F2 first) + terminating 1
+        return "".join(reversed(bits))+"1"
+    def unary_cw(nn): return "0"*(nn-1)+"1"
+    CW={"delta":delta_cw,"gamma":gamma_cw,"omega":omega_cw,
+        "fib":fib_cw,"unary":unary_cw}
+    def decode_bits(bits,kind,rank2id):
+        pos=0; out=[]
+        while pos<len(bits):
+            if kind=="gamma":
+                z=0
+                while pos<len(bits) and bits[pos]=="0": z+=1; pos+=1
+                if pos>=len(bits): return out,pos,False
+                pos+=1
+                if pos+z>len(bits): return out,pos,False
+                val=(1<<z)+(int(bits[pos:pos+z],2) if z else 0); pos+=z
+            elif kind=="delta":
+                z=0
+                while pos<len(bits) and bits[pos]=="0": z+=1; pos+=1
+                if pos>=len(bits): return out,pos,False
+                pos+=1
+                if pos+z>len(bits): return out,pos,False
+                fl=(1<<z)+(int(bits[pos:pos+z],2) if z else 0)-1; pos+=z
+                if pos+fl>len(bits): return out,pos,False
+                val=(1<<fl)+(int(bits[pos:pos+fl],2) if fl else 0); pos+=fl
+            else:  # omega
+                val=1
+                while True:
+                    if pos>=len(bits): return out,pos,False
+                    if bits[pos]=="0": pos+=1; break
+                    take=val+1
+                    if pos+take>len(bits): return out,pos,False
+                    val=int(bits[pos:pos+take],2); pos+=take
+            if val not in rank2id: return out,pos,False
+            out.append(rank2id[val])
+        return out,pos,True
+    def elias_full(tokens,order="primary",shift=0):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        if order=="id-asc": ids=sorted(fr)
+        elif order=="freq-asc": ids=sorted(fr,key=lambda a:(fr[a],a))
+        elif order=="first-occ":
+            seen=[]
+            for t in tokens:
+                if t not in seen: seen.append(t)
+            ids=seen
+        else: ids=sorted(fr,key=lambda a:(-fr[a],a))
+        rank={a:i+1+shift for i,a in enumerate(ids)}
+        totals={}; cws={}
+        for kind,fn in CW.items():
+            cw={a:fn(rank[a]) for a in fr}; cws[kind]=cw
+            totals[kind]=sum(fr[a]*len(cw[a]) for a in fr)
+        dec={}
+        for kind in ("delta","gamma","omega"):
+            bits="".join(cws[kind][t] for t in tokens)
+            rank2id={rank[a]:a for a in fr}
+            out,pos,ok=decode_bits(bits,kind,rank2id)
+            dec[kind]=[bool(ok and out==tokens and pos==len(bits)==totals[kind]),pos]
+        return dict(N=N,V=V,fr=fr,rank=rank,totals=totals,cws=cws,
+                    B=totals["delta"],bpt=div(totals["delta"],N),
+                    dec=dec,
+                    bpts={k:div(v,N) for k,v in totals.items()})
+    prim_e=elias_full(seq)
+    B_elias=prim_e["B"]; bpt_e=prim_e["bpt"]
+    rankmap=prim_e["rank"]
+    ranked_ids=sorted(freq,key=lambda a:(-freq[a],a))
+    bottom_ids=sorted(freq,key=lambda a:(freq[a],a))
+    lenmap={a:len(prim_e["cws"]["delta"][a]) for a in freq}
+    cwmap=prim_e["cws"]["delta"]
+    dist_rows=[]
+    for l in sorted(set(lenmap.values())):
+        ids=[a for a in freq if lenmap[a]==l]
+        toks=sum(freq[a] for a in ids)
+        dist_rows.append([l,len(ids),r(div(len(ids),n)),toks,
+                          r(div(toks,total))])
+    def stats_u2(vals):
+        if not vals: return [0.0,0.0,0.0,0,0]
+        return [r(mean(vals)),r(q(vals,0.5)),r(pstd(vals)),
+                min(vals),max(vals)]
+    def stats_w2():
+        if total==0: return [0.0,0.0,0.0,0,0]
+        m=bpt_e
+        var=sum(freq[a]*(lenmap[a]-m)**2 for a in freq)/total
+        cum=0; med=0
+        for l in sorted(set(lenmap.values())):
+            cum+=sum(freq[a] for a in freq if lenmap[a]==l)
+            if cum>=total/2:
+                med=l; break
+        return [r(m),r(float(med)),r(math.sqrt(var)),
+                min(lenmap.values()),max(lenmap.values())]
+    # unary-prefix vs suffix shares gamma/delta (token-weighted)
+    g_pre=g_suf=d_pre=d_suf=0
+    for a in freq:
+        fl=rankmap[a].bit_length()-1
+        g_pre+=freq[a]*(fl+1); g_suf+=freq[a]*fl
+        d_pre+=freq[a]*len(gamma_cw(fl+1)); d_suf+=freq[a]*fl
+    prefix_share=[g_pre,r(div(g_pre,prim_e["totals"]["gamma"])),
+                  g_suf,r(div(g_suf,prim_e["totals"]["gamma"])),
+                  d_pre,r(div(d_pre,B_elias)),
+                  d_suf,r(div(d_suf,B_elias))]
+    def sym_row_e(a):
+        row=[a,freq[a],r(div(freq[a],total)),rankmap[a]]
+        for kind in ("gamma","delta","omega","fib","unary"):
+            cw=prim_e["cws"][kind][a]; row+=[cw,len(cw)]
+        row+=[freq[a]*lenmap[a],r(div(freq[a]*lenmap[a],B_elias))]
+        return row
+    top10=[sym_row_e(a) for a in ranked_ids[:10]]
+    bot10=[sym_row_e(a) for a in bottom_ids[:10]]
+    def occ_row_e(i):
+        t=seq[i]
+        return [i+1,t,freq[t],rankmap[t],cwmap[t],lenmap[t]]
+    first10=[occ_row_e(i) for i in range(min(10,total))]
+    last10=[occ_row_e(i) for i in range(max(0,total-10),total)]
+    lengths_tok=[lenmap[t] for t in seq]
+    ks=sorted({k for k in (1,2,4,8,16,32,64,128,256) if k<=total}
+              | ({total} if total>0 else set()))
+    prefix=[]; prev=None; cum=0; cum_at={}
+    for i,ln in enumerate(lengths_tok,1):
+        cum+=ln
+        if i in ks: cum_at[i]=cum
+    for k in ks:
+        cur=[float(cum_at[k]),div(cum_at[k],k)]
+        row=[k,cum_at[k],r(cur[1])]
+        if prev is None: row+=[0.0]*4
+        else:
+            for a,bv in zip(cur,prev): row+=[r(a-bv),r(div(a,bv))]
+        prefix.append(row); prev=cur
+    bands_r=[]
+    for lo,hi in [(1,1),(2,3),(4,7),(8,15),(16,31),(32,63),
+                  (64,127),(128,None)]:
+        ids=[a for a in freq if rankmap[a]>=lo
+             and (hi is None or rankmap[a]<=hi)]
+        toks=sum(freq[a] for a in ids)
+        bits=sum(freq[a]*lenmap[a] for a in ids)
+        bands_r.append([lo,hi,len(ids),r(div(len(ids),n)),toks,
+                        r(div(toks,total)),bits,r(div(bits,B_elias)),
+                        r(div(toks,len(ids)))])
+    smallest_rank=[]
+    for l in sorted(set(lenmap.values())):
+        smallest_rank.append([l,min(rankmap[a] for a in freq
+                                    if lenmap[a]==l)])
+    mean_rank_tok=div(sum(freq[a]*rankmap[a] for a in freq),total)
+    mean_rank_typ=div(sum(rankmap.values()),n)
+    geom=[r(mean_rank_tok),r(mean_rank_typ),
+          r(div(1,mean_rank_tok))]
+    kinds=["delta","gamma","omega","fib","unary"]
+    pairwise=[]
+    for i in range(len(kinds)):
+        for j in range(i+1,len(kinds)):
+            a,b=kinds[i],kinds[j]
+            pairwise.append([a,b,
+                r(prim_e["bpts"][a]-prim_e["bpts"][b]),
+                r(div(prim_e["totals"][a],prim_e["totals"][b]))])
+    best=min(kinds,key=lambda k:prim_e["totals"][k])
+    shannon_total=sum(freq[a]*sh[a] for a in freq)
+    comp_totals=[("package-merge",float(pm_B)),
+                 ("golomb",float(golomb_B)),
+                 ("huffman",float(huff_total)),
+                 ("shannon-length",float(shannon_total)),
+                 ("fixed",float(total*fixed)),("bytes8",float(8*total)),
+                 ("arithmetic-ideal",Lideal),
+                 ("arithmetic-terminated",Lterm),
+                 ("tans",float(tans_total)),("rans",float(rans_total)),
+                 ("dmc",float(dmc_total)),("repair",rep_total),
+                 ("ctw",float(ctw_total)),("ppm",float(ppm_total)),
+                 ("bwt-mtf",float(bwt_total)),("lz78",float(lz_bits))]
+    comparisons=[[lab,r(tot),r(B_elias-tot),r(div(B_elias,tot)),
+                  r(tot-B_elias)] for lab,tot in comp_totals]
+    core=[r(H),r(Hbits),r(div(H,math.log(10))),r(math.exp(H)),
+          r(div(H,lnV)),r(1-div(H,lnV)) if lnV>0 else 0.0,r(lnV-H),
+          B_elias,r(bpt_e),
+          prim_e["totals"]["gamma"],r(prim_e["bpts"]["gamma"]),
+          prim_e["totals"]["omega"],r(prim_e["bpts"]["omega"]),
+          prim_e["totals"]["fib"],r(prim_e["bpts"]["fib"]),
+          prim_e["totals"]["unary"],r(prim_e["bpts"]["unary"]),
+          r(bpt_e-Hbits),r(div(bpt_e,Hbits)),r(div(Hbits,bpt_e)),
+          pairwise,best,dist_rows,
+          stats_u2(list(lenmap.values())),stats_w2(),prefix_share,
+          top10,bot10,first10,last10,prefix,
+          [prim_e["dec"]["delta"],prim_e["dec"]["gamma"],
+           prim_e["dec"]["omega"]],
+          bands_r,smallest_rank,geom,comparisons]
+    def variant_row_e(label,tokens,**kw):
+        vm=elias_full(tokens,**kw)
+        return [label,vm["N"],vm["V"],vm["B"],r(vm["bpt"]),
+                r(vm["bpts"]["gamma"]),r(vm["bpts"]["omega"]),
+                vm["dec"]["delta"][0],vm["dec"]["gamma"][0],
+                vm["dec"]["omega"][0],
+                r(vm["bpt"]-bpt_e),r(div(vm["bpt"],bpt_e))]
+    variants=[
+        variant_row_e("rank-id-asc",seq,order="id-asc"),
+        variant_row_e("rank-freq-asc-id-asc",seq,order="freq-asc"),
+        variant_row_e("zero-based-r-plus-1",seq,shift=0),
+        variant_row_e("zero-based-r-plus-2",seq,shift=1),
+        variant_row_e("first-occurrence",seq,order="first-occ"),
+        variant_row_e("reversed",list(reversed(seq))),
+        variant_row_e("hapax-merged",
+            [(chr(0)+"hapax" if freq[t]==1 else t) for t in seq]),
+        variant_row_e("hapax-removed",
+            [t for t in seq if freq[t]>=2]),
+        variant_row_e("dis-merged",
+            [(chr(0)+"dis" if freq[t]<2 else t) for t in seq]),
+    ]
+    for cap in (2,5,10):
+        seen_c=collections.Counter(); toks=[]
+        for t in seq:
+            seen_c[t]+=1
+            toks.append(t if seen_c[t]<=cap else chr(0)+"overflow")
+        variants.append(variant_row_e(f"cap-{cap}-overflow",toks))
+    nv_rows=[]
+    for lab,Nx in [("N-half",total/2),("N-double",2*total)]:
+        val=div(B_elias,Nx)
+        nv_rows.append([lab,r(val),r(val-bpt_e),r(div(val,bpt_e))])
+    for lab,Vx in [("V=V1-fixed",V1),("V=V-V1-fixed",n-V1)]:
+        tot=float(total*(math.ceil(math.log(Vx,2)) if Vx>1 else 0))
+        nv_rows.append([lab,r(tot),r(tot-total*fixed),
+                        r(div(tot,total*fixed))])
+    sens=[variant_row_e("append-hapax",seq+[chr(0)+"a3_hapax"])]
+    if V1>0:
+        hap=sorted(v for v,f in freq.items() if f==1)[0]
+        idx=seq.index(hap); rm=seq[:idx]+seq[idx+1:]
+    else:
+        rm=list(seq)
+    sens.append(variant_row_e("remove-first-hapax",rm))
+    # override primaries for spectrum/per-id/pairs_vs downstream
+    B_pm=B_elias; bpt0=bpt_e
+    # ---- identifier-adaptive-huffman primary (overrides elias) ----
+    import bisect as _bisect
+    def _ah_tree(counts, seen_list, V, nyt_present, nyt_weight,
+                 init_alpha=None):
+        # leaves: seen symbols (or all symbols if init_alpha) with
+        # weight count (+init_alpha), plus NYT leaf index V.
+        # heap key (weight,height,min-index NYT last,creation-seq);
+        # creation-seq = symbol index for leaves, V for NYT, then
+        # increasing for internal nodes (leaves before internal).
+        heap=[]
+        if init_alpha is not None:
+            for i in range(V):
+                heap.append((counts[i]+init_alpha,0,i,i,i,None,None))
+        else:
+            for i in seen_list:
+                heap.append((float(counts[i]),0,i,i,i,None,None))
+        if nyt_present:
+            heap.append((float(nyt_weight),0,V,V,V,None,None))
+        if not heap:
+            return {}
+        if len(heap)==1:
+            return {heap[0][4]:""}
+        heapq.heapify(heap); seqn=V+1
+        while len(heap)>1:
+            a=heapq.heappop(heap); b=heapq.heappop(heap)
+            node=(a[0]+b[0],max(a[1],b[1])+1,min(a[2],b[2]),seqn,-1,a,b)
+            seqn+=1; heapq.heappush(heap,node)
+        paths={}; stack=[(heap[0],"")]
+        while stack:
+            node,p=stack.pop()
+            if node[4]>=0:
+                paths[node[4]]=p
+            else:
+                stack.append((node[6],p+"1"))
+                stack.append((node[5],p+"0"))
+        return paths
+    def ah_full(tokens, nyt_weight=1.0, retain_nyt=False,
+                index_order="id-asc", width_plus1=False,
+                update_before=False, init_alpha=None):
+        tokens=list(tokens); N=len(tokens)
+        alpha=sorted(set(tokens)); V=len(alpha)
+        idx={a:i for i,a in enumerate(alpha)}
+        if index_order=="first-occ":
+            order=[]
+            for t in tokens:
+                if t not in order: order.append(t)
+        else:
+            order=list(alpha)
+        pos_in_order={a:i for i,a in enumerate(order)}
+        if width_plus1:
+            width=clog2(V+1)
+        else:
+            width=clog2(V)
+        counts=[0]*V; seen_list=[]; records=[]; bits_parts=[]
+        B=0; nyt_bits=0; fixed_bits=0; repeat_bits=0
+        new_count=0; repeat_count=0
+        first_pos={}; first_bits={}; attr={}
+        for pos,tok in enumerate(tokens,1):
+            x=idx[tok]; count_before=counts[x]
+            is_new=(count_before==0)
+            if update_before:
+                counts[x]+=1
+                if is_new: _bisect.insort(seen_list,x)
+                nyt_present=(len(seen_list)<V)
+                paths=_ah_tree(counts,seen_list,V,nyt_present,
+                               nyt_weight)
+                code=paths.get(x,"")
+                kind="repeat"
+            elif init_alpha is not None:
+                nyt_present=(len(seen_list)<V) or retain_nyt
+                paths=_ah_tree(counts,seen_list,V,nyt_present,
+                               nyt_weight,init_alpha=init_alpha)
+                code=paths.get(x,"")
+                kind="new" if is_new else "repeat"
+            elif is_new:
+                nyt_present=True
+                paths=_ah_tree(counts,seen_list,V,nyt_present,
+                               nyt_weight)
+                nyt_path=paths.get(V,"")
+                fixed=(format(pos_in_order[tok],f"0{width}b")
+                       if width>0 else "")
+                code=nyt_path+fixed
+                nyt_bits+=len(nyt_path); fixed_bits+=width
+                kind="new"
+            else:
+                nyt_present=(len(seen_list)<V) or retain_nyt
+                paths=_ah_tree(counts,seen_list,V,nyt_present,
+                               nyt_weight)
+                code=paths.get(x,"")
+                repeat_bits+=len(code)
+                kind="repeat"
+            if init_alpha is not None or update_before:
+                # split not pinned for these variants; attribute all
+                # to repeat bucket for internal consistency
+                repeat_bits+=len(code)
+            if is_new:
+                new_count+=1; first_pos[tok]=pos
+                first_bits[tok]=len(code)
+            else:
+                repeat_count+=1
+            B+=len(code); bits_parts.append(code)
+            attr[tok]=attr.get(tok,0)+len(code)
+            records.append([pos,tok,bool(not is_new),count_before,
+                            code,len(code),B])
+            if not update_before:
+                if is_new: _bisect.insort(seen_list,x)
+                counts[x]+=1
+        bitstring="".join(bits_parts)
+        # decode simulation (not applicable update-before: non-causal)
+        if update_before:
+            dec=[False,0]
+        elif N==0:
+            dec=[True,0]
+        else:
+            dcounts=[0]*V; dseen=[]; dpos=0; dout=[]; ok=True
+            for _ in range(N):
+                if init_alpha is not None:
+                    nyt_present=(len(dseen)<V) or retain_nyt
+                    paths=_ah_tree(dcounts,dseen,V,nyt_present,
+                                   nyt_weight,init_alpha=init_alpha)
+                else:
+                    nyt_present=(len(dseen)<V) or retain_nyt
+                    paths=_ah_tree(dcounts,dseen,V,nyt_present,
+                                   nyt_weight)
+                rev={p:s for s,p in paths.items()}
+                cur=""
+                while cur not in rev:
+                    if dpos>=len(bitstring):
+                        ok=False; break
+                    cur+=bitstring[dpos]; dpos+=1
+                    if len(cur)>64:
+                        ok=False; break
+                if not ok:
+                    break
+                sym=rev[cur]
+                if sym==V:
+                    if width>0:
+                        if dpos+width>len(bitstring):
+                            ok=False; break
+                        ix=int(bitstring[dpos:dpos+width],2)
+                        dpos+=width
+                    else:
+                        ix=0
+                    if ix>=len(order):
+                        ok=False; break
+                    tok=order[ix]
+                else:
+                    tok=alpha[sym]
+                dout.append(tok)
+                xi=idx[tok]
+                if dcounts[xi]==0: _bisect.insort(dseen,xi)
+                dcounts[xi]+=1
+            dec=[bool(ok and dout==tokens and dpos==len(bitstring)==B),
+                 dpos]
+        return dict(N=N,V=V,alpha=alpha,B=B,bpt=div(B,N),
+                    records=records,bitstring=bitstring,dec=dec,
+                    new_count=new_count,repeat_count=repeat_count,
+                    nyt_bits=nyt_bits,fixed_bits=fixed_bits,
+                    repeat_bits=repeat_bits,first_pos=first_pos,
+                    first_bits=first_bits,attr=attr,width=width)
+    def ah_total_fast(tokens):
+        # primary-rule total only: depth of target leaf (NYT if new)
+        # tracked through merges; exact same heap key as ah_full.
+        alpha=sorted(set(tokens)); idx={a:i for i,a in enumerate(alpha)}
+        V=len(alpha); width=clog2(V)
+        counts=[0]*V; seen_list=[]; B=0
+        hp=heapq.heappop; hpush=heapq.heappush; heapify=heapq.heapify
+        for tok in tokens:
+            x=idx[tok]; is_new=(counts[x]==0)
+            target=V if is_new else x
+            heap=[(counts[i],0,i,i,1 if i==target else 0,0)
+                  for i in seen_list]
+            if len(seen_list)<V:
+                heap.append((1,0,V,V,1 if target==V else 0,0))
+            if len(heap)<=1:
+                d=0
+            else:
+                heapify(heap); seqn=V+1
+                while len(heap)>1:
+                    a=hp(heap); b=hp(heap)
+                    cont=a[4] or b[4]
+                    dep=((a[5] if a[4] else b[5])+1) if cont else 0
+                    hpush(heap,(a[0]+b[0],max(a[1],b[1])+1,
+                                a[2] if a[2]<b[2] else b[2],
+                                seqn,cont,dep))
+                    seqn+=1
+                d=heap[0][5]
+            B+=d+(width if is_new else 0)
+            if is_new: _bisect.insort(seen_list,x)
+            counts[x]+=1
+        return B
+    prim_ah=ah_full(seq)
+    B_ah=prim_ah["B"]; bpt_ah=prim_ah["bpt"]
+    attr_bits={a:prim_ah["attr"].get(a,0) for a in freq}
+    first_pos_map={a:prim_ah["first_pos"].get(a,0) for a in freq}
+    first_bits_map={a:prim_ah["first_bits"].get(a,0) for a in freq}
+    ranked_ids=sorted(freq,key=lambda a:(-freq[a],a))
+    bottom_ids=sorted(freq,key=lambda a:(freq[a],a))
+    # final tree (all seen, NYT omitted)
+    _alpha_sorted=sorted(freq); _aidx={a:i for i,a in enumerate(_alpha_sorted)}
+    _fcounts=[freq[a] for a in _alpha_sorted]
+    _fpaths=_ah_tree(_fcounts,list(range(n)),n,False,1.0) if n else {}
+    final_path={a:_fpaths.get(_aidx[a],"") for a in freq}
+    final_depth={a:len(final_path[a]) for a in freq}
+    def sym_row_ah(a):
+        return [a,freq[a],r(div(freq[a],total)),first_pos_map[a],
+                first_bits_map[a],attr_bits[a],
+                r(div(attr_bits[a],B_ah)),freq[a],
+                final_path[a],final_depth[a]]
+    top10=[sym_row_ah(a) for a in ranked_ids[:10]]
+    bot10=[sym_row_ah(a) for a in bottom_ids[:10]]
+    first10=prim_ah["records"][:10]
+    last10=prim_ah["records"][-10:] if total else []
+    lengths_tok=[rec[5] for rec in prim_ah["records"]]
+    dist_c=collections.Counter(lengths_tok)
+    length_dist=[[l,dist_c[l],r(div(dist_c[l],total))]
+                 for l in sorted(dist_c)]
+    emitted_stats=[r(mean(lengths_tok)),r(q(lengths_tok,0.5)),
+                   r(pstd(lengths_tok)),
+                   min(lengths_tok) if lengths_tok else 0,
+                   max(lengths_tok) if lengths_tok else 0]
+    ks=sorted({k for k in (1,2,4,8,16,32,64,128,256) if k<=total}
+              | ({total} if total>0 else set()))
+    prefix=[]; prev=None; cum=0; cum_at={}
+    for i,ln in enumerate(lengths_tok,1):
+        cum+=ln
+        if i in ks: cum_at[i]=cum
+    for k in ks:
+        cur=[float(cum_at[k]),div(cum_at[k],k)]
+        row=[k,cum_at[k],r(cur[1])]
+        if prev is None: row+=[0.0]*4
+        else:
+            for a,bv in zip(cur,prev): row+=[r(a-bv),r(div(a,bv))]
+        prefix.append(row); prev=cur
+    # final-tree profile
+    depths=[final_depth[a] for a in freq]
+    wmean=div(sum(freq[a]*final_depth[a] for a in freq),total)
+    kraft=sum(2.0**(-final_depth[a]) for a in freq) if freq else 0.0
+    depth_dist=[]
+    for d in sorted(set(depths)):
+        ids=[a for a in freq if final_depth[a]==d]
+        toks=sum(freq[a] for a in ids)
+        depth_dist.append([d,len(ids),r(div(len(ids),n)),toks,
+                           r(div(toks,total))])
+    diffs=[abs(final_depth[a]-lengths[a]) for a in freq]
+    if freq and pstd(depths)>0 and pstd([lengths[a] for a in freq])>0:
+        md=mean(depths); ml=mean([lengths[a] for a in freq])
+        corr=div(sum((final_depth[a]-md)*(lengths[a]-ml)
+                     for a in freq)/len(freq),
+                 pstd(depths)*pstd([lengths[a] for a in freq]))
+    else:
+        corr=0.0
+    final_profile=[r(wmean),r(mean(depths)),
+                   min(depths) if depths else 0,
+                   max(depths) if depths else 0,
+                   r(q(depths,0.5)),r(pstd(depths)),r(kraft),
+                   depth_dist,r(mean(diffs)),
+                   max(diffs) if diffs else 0,r(corr)]
+    shannon_total=sum(freq[a]*sh[a] for a in freq)
+    comp_totals=[("elias-delta",float(prim_e["totals"]["delta"])),
+                 ("elias-gamma",float(prim_e["totals"]["gamma"])),
+                 ("elias-omega",float(prim_e["totals"]["omega"])),
+                 ("package-merge",float(pm_B)),
+                 ("golomb",float(golomb_B)),
+                 ("huffman",float(huff_total)),
+                 ("shannon-length",float(shannon_total)),
+                 ("fixed",float(total*fixed)),("bytes8",float(8*total)),
+                 ("arithmetic-ideal",Lideal),
+                 ("arithmetic-terminated",Lterm),
+                 ("tans",float(tans_total)),("rans",float(rans_total)),
+                 ("dmc",float(dmc_total)),("repair",rep_total),
+                 ("ctw",float(ctw_total)),("ppm",float(ppm_total)),
+                 ("bwt-mtf",float(bwt_total)),("lz78",float(lz_bits))]
+    comparisons=[[lab,r(tot),r(B_ah-tot),r(div(B_ah,tot)),
+                  r(tot-B_ah)] for lab,tot in comp_totals]
+    split=[prim_ah["nyt_bits"],r(div(prim_ah["nyt_bits"],B_ah)),
+           prim_ah["fixed_bits"],r(div(prim_ah["fixed_bits"],B_ah)),
+           prim_ah["repeat_bits"],r(div(prim_ah["repeat_bits"],B_ah))]
+    new_bits_total=prim_ah["nyt_bits"]+prim_ah["fixed_bits"]
+    core=[r(H),r(Hbits),r(div(H,math.log(10))),r(math.exp(H)),
+          r(div(H,lnV)),r(1-div(H,lnV)) if lnV>0 else 0.0,r(lnV-H),
+          B_ah,r(bpt_ah),r(bpt_ah-Hbits),r(div(bpt_ah,Hbits)),
+          r(div(Hbits,bpt_ah)),r(B_ah-total*Hbits),
+          prim_ah["new_count"],prim_ah["repeat_count"],split,
+          r(div(new_bits_total,prim_ah["new_count"])),
+          r(div(prim_ah["repeat_bits"],prim_ah["repeat_count"])),
+          length_dist,emitted_stats,top10,bot10,first10,last10,
+          prefix,prim_ah["dec"],final_profile,comparisons]
+    def variant_row_ah(label,tokens,**kw):
+        vm=ah_full(tokens,**kw)
+        return [label,vm["N"],vm["V"],vm["B"],r(vm["bpt"]),
+                r(vm["bpt"]-bpt_ah),r(div(vm["bpt"],bpt_ah)),
+                vm["dec"][0]]
+    variants=[
+        variant_row_ah("nyt-weight-0.5",seq,nyt_weight=0.5),
+        variant_row_ah("nyt-weight-2",seq,nyt_weight=2.0),
+        variant_row_ah("nyt-weight-4",seq,nyt_weight=4.0),
+        variant_row_ah("nyt-retained",seq,retain_nyt=True),
+        variant_row_ah("index-first-occurrence",seq,
+                       index_order="first-occ"),
+        variant_row_ah("width-ceil-log2-V-plus-1",seq,
+                       width_plus1=True),
+        variant_row_ah("update-before-coding-noncausal",seq,
+                       update_before=True),
+        variant_row_ah("init-alpha-0.5",seq,init_alpha=0.5),
+        variant_row_ah("reversed",list(reversed(seq))),
+        variant_row_ah("hapax-merged",
+            [(chr(0)+"hapax" if freq[t]==1 else t) for t in seq]),
+        variant_row_ah("hapax-removed",
+                       [t for t in seq if freq[t]>=2]),
+        variant_row_ah("dis-merged",
+            [(chr(0)+"dis" if freq[t]<2 else t) for t in seq]),
+    ]
+    for cap in (2,5,10):
+        seen_c=collections.Counter(); toks=[]
+        for t in seq:
+            seen_c[t]+=1
+            toks.append(t if seen_c[t]<=cap else chr(0)+"overflow")
+        variants.append(variant_row_ah(f"cap-{cap}-overflow",toks))
+    nv_rows=[]
+    for lab,Nx in [("N-half",total/2),("N-double",2*total)]:
+        val=div(B_ah,Nx)
+        nv_rows.append([lab,r(val),r(val-bpt_ah),r(div(val,bpt_ah))])
+    for lab,Vx in [("V=V1-fixed",V1),("V=V-V1-fixed",n-V1)]:
+        tot=float(total*(math.ceil(math.log(Vx,2)) if Vx>1 else 0))
+        nv_rows.append([lab,r(tot),r(tot-total*fixed),
+                        r(div(tot,total*fixed))])
+    sens=[variant_row_ah("append-hapax",seq+[chr(0)+"a3_hapax"])]
+    if V1>0:
+        hap=sorted(v for v,f in freq.items() if f==1)[0]
+        idx2=seq.index(hap); rm=seq[:idx2]+seq[idx2+1:]
+    else:
+        rm=list(seq)
+    sens.append(variant_row_ah("remove-first-hapax",rm))
+    # override primaries for spectrum/per-id/pairs_vs downstream
+    B_pm=B_ah; bpt0=bpt_ah
+    # ---- identifier-zstd primary (overrides brotli) ----
+    import bisect as _bisect4
+    def _lz77_total(tokens):
+        tokens=list(tokens); N=len(tokens); V=len(set(tokens))
+        lit=1+clog2(V); pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        B=0; i=0
+        while i<N:
+            best_ell=0
+            if i>0 and i+1<N:
+                cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+                lo=_bisect4.bisect_left(cand,max(0,i-64))
+                hi=_bisect4.bisect_left(cand,i)
+                maxell=min(16,N-i)
+                for ci in range(hi-1,lo-1,-1):
+                    s=cand[ci]; ell=2
+                    while ell<maxell and tokens[i+ell]==tokens[s+ell]:
+                        ell+=1
+                    if ell>best_ell:
+                        best_ell=ell
+                        if best_ell>=maxell: break
+            if best_ell>=2:
+                B+=11; i+=best_ell
+            else:
+                B+=lit; i+=1
+        return B
+    def _lzss_total(tokens):
+        return _lz77_total(tokens)
+    def _lzw_total(tokens):
+        tokens=list(tokens); N=len(tokens)
+        if N==0: return 0
+        init=sorted(set(tokens)); V=len(init)
+        d={(a,):i for i,a in enumerate(init)}; next_code=V; B=0
+        w=(tokens[0],)
+        for c in tokens[1:]:
+            if w+(c,) in d:
+                w=w+(c,)
+            else:
+                B+=1 if V<=1 else max(1,clog2(next_code))
+                d[w+(c,)]=next_code; next_code+=1; w=(c,)
+        B+=1 if V<=1 else max(1,clog2(next_code))
+        return B
+    def _pm_lengths_alpha(alphabet,freqmap,L):
+        alpha_index={s:i for i,s in enumerate(alphabet)}
+        used=[s for s in alphabet if freqmap.get(s,0)>0]
+        lens={s:0 for s in alphabet}
+        if not used:
+            return lens
+        if len(used)==1:
+            lens[used[0]]=1
+            return lens
+        symbols=[[freqmap[s],0,alpha_index[s],s,None] for s in used]
+        symbols.sort(key=lambda it:(it[0],it[2]))
+        q=list(symbols)
+        for _level in range(L,1,-1):
+            packages=[]
+            for i in range(0,len(q)-1,2):
+                a,b=q[i],q[i+1]
+                packages.append([a[0]+b[0],1,len(packages),None,(a,b)])
+            q=sorted(symbols+packages,
+                     key=lambda it:(it[0],it[1],it[2]))
+        take=q[:2*len(used)-2]
+        stack=list(take)
+        while stack:
+            it=stack.pop()
+            if it[1]==0:
+                lens[it[3]]+=1
+            else:
+                stack.append(it[4][0]); stack.append(it[4][1])
+        return lens
+    def _canonical_alpha(alphabet,lens):
+        alpha_index={s:i for i,s in enumerate(alphabet)}
+        order=sorted([s for s in alphabet if lens.get(s,0)>0],
+                     key=lambda s:(lens[s],alpha_index[s]))
+        cw={}; code=0; prev=0
+        for s in order:
+            l=lens[s]
+            code<<=(l-prev); prev=l
+            cw[s]=format(code,"0%db"%l)
+            code+=1
+        return cw
+    def _deflate_total(tokens):
+        # DEFLATE comparator as previously pinned: W=64 Lmax=16
+        # min-match 2 overlap, litlen alphabet V+16, dist 1..64,
+        # package-merge max 15, header 3+4*((V+16)+64).
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        parse=[]; i=0
+        while i<N:
+            best_ell=0; best_dist=0
+            if i>0 and i+1<N:
+                cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+                lo=_bisect4.bisect_left(cand,max(0,i-64))
+                hi=_bisect4.bisect_left(cand,i)
+                maxell=min(16,N-i)
+                for ci in range(hi-1,lo-1,-1):
+                    s=cand[ci]; ell=2
+                    while ell<maxell and tokens[i+ell]==tokens[s+ell]:
+                        ell+=1
+                    if ell>best_ell:
+                        best_ell=ell; best_dist=i-s
+                        if best_ell>=maxell: break
+            if best_ell>=2:
+                parse.append(("match",(best_ell,best_dist))); i+=best_ell
+            else:
+                parse.append(("literal",tokens[i])); i+=1
+        litlen_alpha=([("L",a) for a in sorted(fr)]
+                      +[("len",l) for l in range(2,17)]+[("EOB",)])
+        dist_alpha=list(range(1,65))
+        ll_freq={s:0 for s in litlen_alpha}
+        d_freq={d:0 for d in dist_alpha}
+        for kind,val in parse:
+            if kind=="literal": ll_freq[("L",val)]+=1
+            else: ll_freq[("len",val[0])]+=1; d_freq[val[1]]+=1
+        ll_freq[("EOB",)]=1
+        ll_lens=_pm_lengths_alpha(litlen_alpha,ll_freq,15)
+        d_lens=_pm_lengths_alpha(dist_alpha,d_freq,15)
+        header=3+4*(len(litlen_alpha)+64)
+        payload=ll_lens[("EOB",)]
+        for kind,val in parse:
+            if kind=="literal": payload+=ll_lens[("L",val)]
+            else: payload+=ll_lens[("len",val[0])]+d_lens[val[1]]
+        return header+payload
+    def _ctx_of(prev,first_literal,pos,mode):
+        if mode=="single":
+            return 0
+        if mode=="two":
+            if first_literal: return 0
+            return 1 if (prev.startswith("_")
+                         or prev[:1].isupper()) else 2
+        if first_literal:
+            base=0
+        elif prev.startswith("_"):
+            base=1
+        elif prev[:1].isupper():
+            base=2
+        else:
+            base=3
+        if mode=="eight":
+            return 2*base+(pos%2)
+        return base
+    def _brotli_encode(tokens,W=128,Lmax=24,min_match=2,overlap=True,
+                       lazy=False,tie_largest=False,ctx_mode="primary",
+                       ring_size=4,entry_width=4,header_mode="primary",
+                       max_len=15,no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        # group into insert-and-copy commands
+        commands=[]; pending=[]
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                pending.append((st,val))
+            else:
+                commands.append(dict(start=(pending[0][0] if pending
+                                            else st),
+                                     literals=list(pending),
+                                     copy=(val[0],val[1]),
+                                     copy_start=st))
+                pending=[]
+        if pending:
+            commands.append(dict(start=pending[0][0],
+                                 literals=list(pending),
+                                 copy=None,copy_start=None))
+        nctx={"primary":4,"single":1,"two":3,"eight":8}[ctx_mode]
+        lit_ids=sorted(fr)
+        lit_alpha=lit_ids
+        lit_freq=[{a:0 for a in lit_alpha} for _ in range(nctx)]
+        first_lit=True
+        for cmd in commands:
+            cmd["ctxs"]=[]
+            for pos,a in cmd["literals"]:
+                prev=tokens[pos-1] if pos>0 else ""
+                ctx=_ctx_of(prev,first_lit,pos,ctx_mode)
+                first_lit=False
+                cmd["ctxs"].append(ctx)
+                lit_freq[ctx][a]+=1
+        pairs=sorted({(len(c["literals"]),
+                       c["copy"][0] if c["copy"] else 0)
+                      for c in commands})
+        cmd_alpha=[("cmd",p[0],p[1]) for p in pairs]+[("EOB",)]
+        cmd_freq={s:0 for s in cmd_alpha}
+        for c in commands:
+            cmd_freq[("cmd",len(c["literals"]),
+                      c["copy"][0] if c["copy"] else 0)]+=1
+        cmd_freq[("EOB",)]=1
+        dist_alpha=([("S",k) for k in range(ring_size)]
+                    +[("D",d) for d in range(1,W+1)])
+        dist_freq={s:0 for s in dist_alpha}
+        ring=[]; ring_hist=[]
+        for c in commands:
+            if c["copy"] is None:
+                c["dist_sym"]=None; continue
+            D=c["copy"][1]
+            if D in ring:
+                sym=("S",ring.index(D))
+            else:
+                sym=("D",D)
+            c["dist_sym"]=sym
+            dist_freq[sym]+=1
+            ring=[D]+[x for x in ring if x!=D]
+            ring=ring[:ring_size] if ring_size>0 else []
+            ring_hist.append(list(ring))
+        lit_lens=[_pm_lengths_alpha(lit_alpha,lit_freq[ctx],max_len)
+                  for ctx in range(nctx)]
+        cmd_lens=_pm_lengths_alpha(cmd_alpha,cmd_freq,max_len)
+        dist_lens=_pm_lengths_alpha(dist_alpha,dist_freq,max_len)
+        if header_mode=="none":
+            header=0
+        else:
+            header=(6+2+entry_width*(nctx*V+len(cmd_alpha)
+                                     +len(dist_alpha))
+                    +10*(len(cmd_alpha)-1))
+        cmds_out=[]; payload=0
+        for idx,c in enumerate(commands):
+            I=len(c["literals"])
+            L=c["copy"][0] if c["copy"] else 0
+            D=c["copy"][1] if c["copy"] else 0
+            cmd_charge=cmd_lens[("cmd",I,L)]
+            dist_charge=(dist_lens[c["dist_sym"]]
+                         if c["dist_sym"] is not None else 0)
+            lit_charge=sum(lit_lens[ctx][a]
+                           for ctx,(_p,a) in zip(c["ctxs"],
+                                                 c["literals"]))
+            charge=cmd_charge+dist_charge+lit_charge
+            payload+=charge
+            if collect:
+                cmds_out.append([idx+1,c["start"]+1,I,L,D,
+                                 list(c["ctxs"]),cmd_charge,
+                                 dist_charge,lit_charge,charge,
+                                 payload])
+        eob_len=cmd_lens[("EOB",)]
+        payload+=eob_len
+        B=header+payload
+        dec_ok=True; covered=0; consumed=payload
+        if collect:
+            cw_cmd=_canonical_alpha(cmd_alpha,cmd_lens)
+            cw_dist=_canonical_alpha(dist_alpha,dist_lens)
+            cw_lit=[_canonical_alpha(lit_alpha,lit_lens[ctx])
+                    for ctx in range(nctx)]
+            bits=[]
+            for c in commands:
+                I=len(c["literals"])
+                L=c["copy"][0] if c["copy"] else 0
+                bits.append(cw_cmd[("cmd",I,L)])
+                for ctx,(_p,a) in zip(c["ctxs"],c["literals"]):
+                    bits.append(cw_lit[ctx][a])
+                if c["dist_sym"] is not None:
+                    bits.append(cw_dist[c["dist_sym"]])
+            bits.append(cw_cmd[("EOB",)])
+            bitstr="".join(bits)
+            rev_cmd={c:s for s,c in cw_cmd.items()}
+            rev_dist={c:s for s,c in cw_dist.items()}
+            rev_lit=[{c:s for s,c in cw.items()} for cw in cw_lit]
+            max_cmd=max(cmd_lens.values(),default=0)
+            max_dist=max(dist_lens.values(),default=0)
+            max_lit=[max(ll.values(),default=0) for ll in lit_lens]
+            out=[]; pos=0; seen_eob=False; dec_first_lit=True
+            dec_ring=[]
+            def read_code(rev,maxl):
+                nonlocal pos
+                cur=""
+                while pos<len(bitstr):
+                    cur+=bitstr[pos]; pos+=1
+                    if cur in rev:
+                        return rev[cur]
+                    if len(cur)>maxl:
+                        return None
+                return None
+            while pos<len(bitstr):
+                sym=read_code(rev_cmd,max_cmd)
+                if sym is None:
+                    dec_ok=False; break
+                if sym[0]=="EOB":
+                    seen_eob=True; break
+                I,L=sym[1],sym[2]
+                ok=True
+                for _ in range(I):
+                    prev=out[-1] if out else ""
+                    ctx=_ctx_of(prev,dec_first_lit,len(out),ctx_mode)
+                    dec_first_lit=False
+                    a=read_code(rev_lit[ctx],max_lit[ctx])
+                    if a is None:
+                        ok=False; break
+                    out.append(a); covered+=1
+                if not ok:
+                    dec_ok=False; break
+                if L>0:
+                    dsym=read_code(rev_dist,max_dist)
+                    if dsym is None:
+                        dec_ok=False; break
+                    if dsym[0]=="S":
+                        if dsym[1]>=len(dec_ring):
+                            dec_ok=False; break
+                        D=dec_ring[dsym[1]]
+                    else:
+                        D=dsym[1]
+                    if D>len(out):
+                        dec_ok=False; break
+                    for _ in range(L):
+                        out.append(out[-D]); covered+=1
+                    dec_ring=[D]+[x for x in dec_ring if x!=D]
+                    dec_ring=(dec_ring[:ring_size]
+                              if ring_size>0 else [])
+            consumed=pos
+            dec_ok=bool(dec_ok and seen_eob and out==tokens
+                        and covered==N
+                        and consumed==payload==len(bitstr))
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter()
+        ctx_counts=collections.Counter()
+        if collect:
+            for c in commands:
+                span=[]
+                for (p,a),ctx in zip(c["literals"],c["ctxs"]):
+                    lit_counts[a]+=1; ctx_counts[ctx]+=1
+                    span.append(a)
+                    cl=lit_lens[ctx][a]
+                    attr[a]=attr.get(a,0.0)+cl
+                if c["copy"] is not None:
+                    L,D=c["copy"]
+                    cspan=tokens[c["copy_start"]:c["copy_start"]+L]
+                    span+=cspan
+                    share=(cmd_lens[("cmd",len(c["literals"]),L)]
+                           +dist_lens[c["dist_sym"]])/L
+                    for a in cspan:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_copy=sum(1 for c in commands if c["copy"] is not None)
+        n_lit=sum(len(c["literals"]) for c in commands)
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,commands=cmds_out,
+                    raw_commands=commands,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    ctx_counts=ctx_counts,nctx=nctx,
+                    n_cmd=len(commands),n_lit=n_lit,n_copy=n_copy,
+                    lit_alpha=lit_alpha,lit_freq=lit_freq,
+                    lit_lens=lit_lens,cmd_alpha=cmd_alpha,
+                    cmd_freq=cmd_freq,cmd_lens=cmd_lens,
+                    dist_alpha=dist_alpha,dist_freq=dist_freq,
+                    dist_lens=dist_lens,eob_len=eob_len,
+                    ring=ring,ring_hist=ring_hist)
+    def brotli_total_fast(tokens):
+        return _brotli_encode(tokens,collect=False)["B"]
+    def _fse_literals(lit_tokens,alpha,L):
+        # tANS/FSE as previously pinned: q_i>=1, remaining L-V slots
+        # by largest remainder of (L-V)*lf_i/Nlit (ties: larger lf,
+        # then identifier asc); C_i cumulative in alpha order; slot s
+        # rank r=(s*2654435761)%L, symbol whose [C,C+q) holds r;
+        # encode reverse from state L, renorm bits nb=R-floor(log2 t),
+        # t=q_i+j; literal bits=E+R final-state bits.
+        lf={a:0 for a in alpha}
+        for a in lit_tokens: lf[a]+=1
+        V=len(alpha); Nlit=len(lit_tokens)
+        R=int(round(math.log(L,2))) if L>1 else 0
+        if V==0:
+            return dict(q={},C={},lf=lf,E=0,bits=0,nb_by_pos=[],
+                        decode_ok=True,initial=L,final=L,cross=0.0)
+        Rr=L-V; q={a:1 for a in alpha}
+        if Nlit>0:
+            raw={a:Rr*lf[a]/Nlit for a in alpha}
+            base={a:math.floor(raw[a]) for a in alpha}
+            for a in alpha: q[a]+=base[a]
+            rem=L-sum(q.values())
+            order=sorted(alpha,key=lambda a:(-(raw[a]-base[a]),-lf[a],a))
+            for a in order[:rem]: q[a]+=1
+        else:
+            i=0
+            while sum(q.values())<L:
+                q[alpha[i%V]]+=1; i+=1
+        C={}; c=0
+        for a in alpha: C[a]=c; c+=q[a]
+        cross=(div(-sum(lf[a]*math.log(q[a]/L,2) for a in alpha
+                        if lf[a]>0),Nlit) if Nlit else 0.0)
+        inv=[None]*L
+        for a in alpha:
+            for i in range(C[a],C[a]+q[a]): inv[i]=a
+        slot_symbol=[inv[(s*2654435761)%L] for s in range(L)]
+        slots_of={a:[] for a in alpha}
+        for s,a in enumerate(slot_symbol): slots_of[a].append(s)
+        nb_slot=[0]*L; t_slot=[0]*L; intervals={}
+        for a in alpha:
+            rows_a=[]
+            for j,s in enumerate(slots_of[a]):
+                t=q[a]+j; nb=R-(t.bit_length()-1)
+                nb_slot[s]=nb; t_slot[s]=t
+                rows_a.append((t<<nb,(t+1)<<nb,j,s,nb))
+            intervals[a]=sorted(rows_a)
+        cur=L; emitted=[]; nb_by_pos=[0]*Nlit
+        for pos in range(Nlit-1,-1,-1):
+            a=lit_tokens[pos]; found=None
+            for lo,hi,j,s,nb in intervals[a]:
+                if lo<=cur<hi:
+                    found=(s,nb,cur-lo); break
+            s,nb,val=found
+            emitted.append((nb,val)); nb_by_pos[pos]=nb; cur=L+s
+        initial=cur; E=sum(nb for nb,_v in emitted)
+        stack=list(reversed(emitted)); xx=initial; dec=[]; ok=True
+        for step in range(Nlit):
+            s=xx-L
+            if s<0 or s>=L: ok=False; break
+            dec.append(slot_symbol[s])
+            nb=nb_slot[s]
+            if step>=len(stack): ok=False; break
+            nb2,val=stack[step]
+            if nb2!=nb or val>=(1<<nb): ok=False; break
+            xx=(t_slot[s]<<nb)+val
+        decode_ok=bool(ok and dec==list(lit_tokens) and xx==L)
+        bits=(E+R) if Nlit>0 else 0
+        return dict(q=q,C=C,lf=lf,E=E,bits=bits,nb_by_pos=nb_by_pos,
+                    decode_ok=decode_ok,initial=initial,final=xx,
+                    cross=cross)
+    def _zstd_encode(tokens,W=128,Lmax=24,min_match=3,overlap=True,
+                     lazy=False,tie_largest=False,ring_size=3,
+                     fse_L=4096,lit_mode="fse",entry_width=4,
+                     header_mode="primary",max_len=15,
+                     no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        seqs=[]; pending=[]
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                pending.append((st,val))
+            else:
+                seqs.append(dict(start=(pending[0][0] if pending
+                                        else st),
+                                 literals=list(pending),
+                                 match=(val[0],val[1]),
+                                 match_start=st))
+                pending=[]
+        if pending:
+            seqs.append(dict(start=pending[0][0],
+                             literals=list(pending),
+                             match=None,match_start=None))
+        lit_tokens=[a for s in seqs for _p,a in s["literals"]]
+        alpha=sorted(fr)
+        fse=_fse_literals(lit_tokens,alpha,fse_L)
+        lit_lens_huff=_pm_lengths_alpha(alpha,fse["lf"],max_len)
+        if lit_mode=="huffman":
+            lit_bits=sum(lit_lens_huff[a] for a in lit_tokens)
+            nb_by_pos=[lit_lens_huff[a] for a in lit_tokens]
+        else:
+            lit_bits=fse["bits"]; nb_by_pos=fse["nb_by_pos"]
+        # per-sequence literal renorm charge
+        k=0
+        for s in seqs:
+            s["lit_charge"]=sum(nb_by_pos[k:k+len(s["literals"])])
+            k+=len(s["literals"])
+        ll_vals=sorted({len(s["literals"]) for s in seqs})
+        ll_alpha=[("LL",v) for v in ll_vals]+[("EOB",)]
+        ml_vals=sorted({s["match"][0] for s in seqs
+                        if s["match"] is not None})
+        ml_alpha=[("ML",v) for v in ml_vals]
+        ring=[]; ring_hist=[]
+        for s in seqs:
+            if s["match"] is None:
+                s["of_sym"]=None; continue
+            D=s["match"][1]
+            if ring_size>0 and D in ring:
+                sym=("R",ring.index(D)+1)
+            else:
+                sym=("OF",D)
+            s["of_sym"]=sym
+            ring=[D]+[x for x in ring if x!=D]
+            ring=ring[:ring_size] if ring_size>0 else []
+            ring_hist.append(list(ring))
+        explicit_vals=sorted({s["of_sym"][1] for s in seqs
+                              if s["of_sym"] is not None
+                              and s["of_sym"][0]=="OF"})
+        of_alpha=([("R",j+1) for j in range(ring_size)]
+                  +[("OF",d) for d in explicit_vals])
+        ll_freq={s:0 for s in ll_alpha}
+        ml_freq={s:0 for s in ml_alpha}
+        of_freq={s:0 for s in of_alpha}
+        for s in seqs:
+            ll_freq[("LL",len(s["literals"]))]+=1
+            if s["match"] is not None:
+                ml_freq[("ML",s["match"][0])]+=1
+                of_freq[s["of_sym"]]+=1
+        ll_freq[("EOB",)]=1
+        ll_lens=_pm_lengths_alpha(ll_alpha,ll_freq,max_len)
+        ml_lens=_pm_lengths_alpha(ml_alpha,ml_freq,max_len)
+        of_lens=_pm_lengths_alpha(of_alpha,of_freq,max_len)
+        if header_mode=="none":
+            header=0
+        else:
+            header=(8+entry_width*(V+len(ll_alpha)+len(ml_alpha)
+                                   +len(of_alpha))
+                    +6*(len(ll_alpha)+len(ml_alpha))
+                    +8*len(explicit_vals))
+        seqs_out=[]; seq_payload=0
+        for idx,s in enumerate(seqs):
+            LL=len(s["literals"])
+            ML=s["match"][0] if s["match"] else 0
+            OF=s["match"][1] if s["match"] else 0
+            ll_c=ll_lens[("LL",LL)]
+            ml_c=ml_lens[("ML",ML)] if s["match"] else 0
+            of_c=of_lens[s["of_sym"]] if s["match"] else 0
+            seq_charge=ll_c+ml_c+of_c
+            charge=seq_charge+s["lit_charge"]
+            seq_payload+=charge
+            s["seq_charge"]=seq_charge; s["charge"]=charge
+            if collect:
+                seqs_out.append([idx+1,s["start"]+1,LL,ML,OF,
+                                 [ll_c,ml_c,of_c,s["lit_charge"],
+                                  charge],
+                                 seq_payload])
+        eob_len=ll_lens[("EOB",)]
+        final_bits=(int(round(math.log(fse_L,2)))
+                    if lit_mode=="fse" and lit_tokens else 0)
+        payload=seq_payload+final_bits+eob_len
+        B=header+payload
+        dec_ok=True; covered=0; consumed=payload
+        if collect:
+            # sequence Huffman bitstring decode
+            cw_ll=_canonical_alpha(ll_alpha,ll_lens)
+            cw_ml=_canonical_alpha(ml_alpha,ml_lens)
+            cw_of=_canonical_alpha(of_alpha,of_lens)
+            bits=[]
+            for s in seqs:
+                bits.append(cw_ll[("LL",len(s["literals"]))])
+                if s["match"] is not None:
+                    bits.append(cw_ml[("ML",s["match"][0])])
+                    bits.append(cw_of[s["of_sym"]])
+            bits.append(cw_ll[("EOB",)])
+            bitstr="".join(bits)
+            rev_ll={c:s for s,c in cw_ll.items()}
+            rev_ml={c:s for s,c in cw_ml.items()}
+            rev_of={c:s for s,c in cw_of.items()}
+            max_ll=max(ll_lens.values(),default=0)
+            max_ml=max(ml_lens.values(),default=0)
+            max_of=max(of_lens.values(),default=0)
+            # literal decode
+            if lit_mode=="huffman":
+                cw_lit=_canonical_alpha(alpha,lit_lens_huff)
+                lit_bitstr="".join(cw_lit[a] for a in lit_tokens)
+                rev_lit={c:s for s,c in cw_lit.items()}
+                max_lit=max(lit_lens_huff.values(),default=0)
+                dec_lits=[]; p2=0
+                while p2<len(lit_bitstr):
+                    cur=""
+                    while p2<len(lit_bitstr):
+                        cur+=lit_bitstr[p2]; p2+=1
+                        if cur in rev_lit:
+                            dec_lits.append(rev_lit[cur]); break
+                        if len(cur)>max_lit:
+                            dec_lits.append(None); break
+                lit_ok=(dec_lits==lit_tokens
+                        and p2==len(lit_bitstr)==lit_bits)
+            else:
+                lit_ok=fse["decode_ok"]
+            out=[]; pos=0; seen_eob=False; dec_ring=[]
+            lit_idx=0
+            def read_code(rev,maxl):
+                nonlocal pos
+                cur=""
+                while pos<len(bitstr):
+                    cur+=bitstr[pos]; pos+=1
+                    if cur in rev:
+                        return rev[cur]
+                    if len(cur)>maxl:
+                        return None
+                return None
+            while pos<len(bitstr):
+                sym=read_code(rev_ll,max_ll)
+                if sym is None:
+                    dec_ok=False; break
+                if sym[0]=="EOB":
+                    seen_eob=True; break
+                LL=sym[1]
+                for _ in range(LL):
+                    if lit_idx>=len(lit_tokens):
+                        dec_ok=False; break
+                    out.append(lit_tokens[lit_idx]); lit_idx+=1
+                    covered+=1
+                if not dec_ok: break
+                # match present iff not final tail: determined by
+                # remaining sequences; use original structure count
+                # via position: a sequence has a match unless it is
+                # the literals-only tail (last, covering to N).
+                if len(out)>=N:
+                    continue
+                msym=read_code(rev_ml,max_ml)
+                osym=read_code(rev_of,max_of)
+                if msym is None or osym is None:
+                    dec_ok=False; break
+                ML=msym[1]
+                if osym[0]=="R":
+                    if osym[1]-1>=len(dec_ring):
+                        dec_ok=False; break
+                    D=dec_ring[osym[1]-1]
+                else:
+                    D=osym[1]
+                if D>len(out) or D<=0:
+                    dec_ok=False; break
+                for _ in range(ML):
+                    out.append(out[-D]); covered+=1
+                dec_ring=[D]+[x for x in dec_ring if x!=D]
+                dec_ring=(dec_ring[:ring_size]
+                          if ring_size>0 else [])
+            consumed=pos+lit_bits
+            dec_ok=bool(dec_ok and lit_ok and seen_eob
+                        and out==tokens and covered==N
+                        and lit_idx==len(lit_tokens)
+                        and pos==len(bitstr)
+                        and consumed==payload)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for s in seqs:
+                span=[]
+                # literal charges: renorm nb per literal
+                span+=[a for _p,a in s["literals"]]
+                if s["match"] is not None:
+                    ML,D=s["match"]
+                    cspan=tokens[s["match_start"]:s["match_start"]+ML]
+                    span+=cspan
+                    share=s["seq_charge"]/ML
+                    for a in cspan:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+            k=0
+            for s in seqs:
+                for _p,a in s["literals"]:
+                    attr[a]=attr.get(a,0.0)+nb_by_pos[k]; k+=1
+        n_match=sum(1 for s in seqs if s["match"] is not None)
+        n_lit=len(lit_tokens)
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,seqs=seqs_out,raw_seqs=seqs,
+                    parse=parse,dec_ok=dec_ok,covered=covered,
+                    consumed=consumed,attr=attr,
+                    tok_contains=tok_contains,match_cov=match_cov,
+                    lit_counts=lit_counts,n_seq=len(seqs),
+                    n_lit=n_lit,n_match=n_match,alpha=alpha,
+                    fse=fse,lit_bits=lit_bits,lit_lens_huff=lit_lens_huff,
+                    ll_alpha=ll_alpha,ll_freq=ll_freq,ll_lens=ll_lens,
+                    ml_alpha=ml_alpha,ml_freq=ml_freq,ml_lens=ml_lens,
+                    of_alpha=of_alpha,of_freq=of_freq,of_lens=of_lens,
+                    eob_len=eob_len,final_bits=final_bits,
+                    explicit_vals=explicit_vals,
+                    ring=ring,ring_hist=ring_hist)
+    def zstd_total_fast(tokens):
+        return _zstd_encode(tokens,collect=False)["B"]
+    def _lz4_encode(tokens,W=256,Lmax=64,min_match=4,overlap=True,
+                    lazy=False,tie_largest=False,offset_width=16,
+                    lit_mode="fixed",token_bits=8,
+                    header_mode="full",no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        seqs=[]; pending=[]
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                pending.append((st,val))
+            else:
+                seqs.append(dict(start=(pending[0][0] if pending
+                                        else st),
+                                 literals=list(pending),
+                                 match=(val[0],val[1]),
+                                 match_start=st))
+                pending=[]
+        if pending:
+            seqs.append(dict(start=pending[0][0],
+                             literals=list(pending),
+                             match=None,match_start=None))
+        lit_tokens=[a for s in seqs for _p,a in s["literals"]]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: Wlit
+        def ext_bytes(x):
+            return 0 if x<15 else (x-15)//255+1
+        header=32 if header_mode=="full" else 0
+        endmark=32 if header_mode=="full" else 0
+        seqs_out=[]; payload=0
+        token_total=0; ext_total=0; offset_total=0; literal_total=0
+        for idx,s in enumerate(seqs):
+            LL=len(s["literals"])
+            ML=s["match"][0] if s["match"] else 0
+            OF=s["match"][1] if s["match"] else 0
+            lit_c=sum(lit_charge_of(a) for _p,a in s["literals"])
+            ll_ext=ext_bytes(LL)*8
+            ml_ext=(ext_bytes(ML-4)*8 if s["match"] else 0)
+            off_c=offset_width if s["match"] else 0
+            charge=token_bits+ll_ext+ml_ext+off_c+lit_c
+            s["lit_charge"]=lit_c; s["ll_ext"]=ll_ext
+            s["ml_ext"]=ml_ext; s["off_charge"]=off_c
+            s["seq_charge"]=token_bits+ll_ext+ml_ext+off_c
+            s["charge"]=charge
+            token_total+=token_bits; ext_total+=ll_ext+ml_ext
+            offset_total+=off_c; literal_total+=lit_c
+            payload+=charge
+            if collect:
+                seqs_out.append([idx+1,s["start"]+1,LL,ML,OF,
+                                 [token_bits,ll_ext,ml_ext,off_c,
+                                  lit_c,charge],payload])
+        B=header+endmark+payload
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for s in seqs:
+                for _p,a in s["literals"]:
+                    out.append(a); covered+=1
+                if s["match"] is not None:
+                    ML,D=s["match"]
+                    if D>len(out) or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for s in seqs:
+                span=[a for _p,a in s["literals"]]
+                for a in span:
+                    attr[a]=attr.get(a,0.0)+lit_charge_of(a)
+                if s["match"] is not None:
+                    ML,D=s["match"]
+                    cspan=tokens[s["match_start"]:s["match_start"]+ML]
+                    span+=cspan
+                    share=s["seq_charge"]/ML
+                    for a in cspan:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_match=sum(1 for s in seqs if s["match"] is not None)
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    endmark=endmark,payload=payload,Wlit=Wlit,
+                    token_total=token_total,ext_total=ext_total,
+                    offset_total=offset_total,
+                    literal_total=literal_total,
+                    seqs=seqs_out,raw_seqs=seqs,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_seq=len(seqs),n_lit=len(lit_tokens),
+                    n_match=n_match,alpha=alpha,lit_lens=lit_lens)
+    def _snappy_encode(tokens,W=65536,Lmax=64,min_match=4,overlap=True,
+                    lazy=False,tie_largest=False,copy_mode="cheapest",
+                    lit_mode="fixed",preamble_mode="full",
+                    lit_tag_mode="normal",no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        elems=[]; pending=[]
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                pending.append((st,val))
+            else:
+                if pending:
+                    elems.append(dict(kind="literal",start=pending[0][0],
+                                      literals=list(pending),match=None))
+                    pending=[]
+                elems.append(dict(kind="match",start=st,literals=[],
+                                  match=(val[0],val[1])))
+        if pending:
+            elems.append(dict(kind="literal",start=pending[0][0],
+                              literals=list(pending),match=None))
+        lit_tokens=[a for e in elems for _p,a in e["literals"]]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: Wlit
+        def lit_tag_bytes(LL):
+            if lit_tag_mode=="extended2": return 2
+            if LL-1<60: return 1
+            return min(5,1+max(1,((LL-1).bit_length()+7)//8))
+        def copy_class(ML,OF):
+            if copy_mode=="copy2": return 2
+            if copy_mode=="copy4": return 4
+            if ML<=11 and OF<2048: return 1
+            if OF<65536: return 2
+            return 4
+        preamble=(max(1,(N.bit_length()+6)//7)*8
+                  if preamble_mode=="full" else 0)
+        elems_out=[]; payload=0
+        lit_tag_total=0; lit_payload_total=0
+        copy_totals={1:0,2:0,4:0}; copy_counts={1:0,2:0,4:0}
+        short_lit=0; ext_lit=0
+        for idx,e in enumerate(elems):
+            if e["kind"]=="literal":
+                LL=len(e["literals"])
+                tag=lit_tag_bytes(LL)*8
+                lit_c=sum(lit_charge_of(a) for _p,a in e["literals"])
+                charge=tag+lit_c
+                e["tag"]=tag; e["lit_charge"]=lit_c; e["charge"]=charge
+                e["copy_class"]=0
+                lit_tag_total+=tag; lit_payload_total+=lit_c
+                if LL<=60: short_lit+=1
+                else: ext_lit+=1
+                row=[idx+1,"literal",e["start"]+1,LL,0,charge,0]
+            else:
+                ML,OF=e["match"]
+                cc=copy_class(ML,OF)
+                charge={1:16,2:24,4:40}[cc]
+                e["tag"]=0; e["lit_charge"]=0; e["charge"]=charge
+                e["copy_class"]=cc
+                copy_totals[cc]+=charge; copy_counts[cc]+=1
+                row=[idx+1,"match",e["start"]+1,ML,OF,charge,0]
+            payload+=charge
+            if collect:
+                row[6]=payload; elems_out.append(row)
+        B=preamble+payload
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for e in elems:
+                if e["kind"]=="literal":
+                    for _p,a in e["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,D=e["match"]
+                    if D>len(out) or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e in elems:
+                if e["kind"]=="literal":
+                    span=[a for _p,a in e["literals"]]
+                    share=e["tag"]/len(span) if span else 0.0
+                    for a in span:
+                        attr[a]=attr.get(a,0.0)+lit_charge_of(a)+share
+                else:
+                    ML,D=e["match"]
+                    span=tokens[e["start"]:e["start"]+ML]
+                    share=e["charge"]/ML
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_match=sum(1 for e in elems if e["kind"]=="match")
+        n_lit_elem=len(elems)-n_match
+        return dict(N=N,V=V,B=B,bpt=div(B,N),preamble=preamble,
+                    payload=payload,Wlit=Wlit,
+                    lit_tag_total=lit_tag_total,
+                    lit_payload_total=lit_payload_total,
+                    copy_totals=copy_totals,copy_counts=copy_counts,
+                    short_lit=short_lit,ext_lit=ext_lit,
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=len(elems),n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _lzo_encode(tokens,W=65536,Lmax=64,min_match=3,overlap=True,
+                    lazy=False,tie_largest=False,copy_mode="cheapest",
+                    lit_mode="fixed",header_mode="full",
+                    lit_tag_mode="normal",no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        elems=[]; pending=[]
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                pending.append((st,val))
+            else:
+                if pending:
+                    elems.append(dict(kind="literal",start=pending[0][0],
+                                      literals=list(pending),match=None))
+                    pending=[]
+                elems.append(dict(kind="match",start=st,literals=[],
+                                  match=(val[0],val[1])))
+        if pending:
+            elems.append(dict(kind="literal",start=pending[0][0],
+                              literals=list(pending),match=None))
+        lit_tokens=[a for e in elems for _p,a in e["literals"]]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: Wlit
+        def lit_tag_bytes(LL):
+            if lit_tag_mode=="extended2": return 2
+            if LL<=18: return 1
+            return 1+((LL-18+254)//255)
+        def copy_class(ML,OF):
+            if copy_mode=="medium": return 2
+            if copy_mode=="long": return 3
+            if ML<=8 and OF<=16384: return 1
+            if ML<=33 and OF<=49151: return 2
+            return 3
+        header=24 if header_mode=="full" else 0
+        eos=24 if header_mode=="full" else 0
+        elems_out=[]; payload=0
+        lit_tag_total=0; lit_payload_total=0
+        copy_totals={1:0,2:0,3:0}; copy_counts={1:0,2:0,3:0}
+        short_lit=0; ext_lit=0
+        for idx,e in enumerate(elems):
+            if e["kind"]=="literal":
+                LL=len(e["literals"])
+                tag=lit_tag_bytes(LL)*8
+                lit_c=sum(lit_charge_of(a) for _p,a in e["literals"])
+                charge=tag+lit_c
+                e["tag"]=tag; e["lit_charge"]=lit_c; e["charge"]=charge
+                e["copy_class"]=0
+                lit_tag_total+=tag; lit_payload_total+=lit_c
+                if LL<=18: short_lit+=1
+                else: ext_lit+=1
+                row=[idx+1,"literal",e["start"]+1,LL,0,charge,0]
+            else:
+                ML,OF=e["match"]
+                cc=copy_class(ML,OF)
+                charge=({1:16,2:24}[cc] if cc<3 else 24+8*((ML-33+254)//255 if ML>33 else 0))
+                e["tag"]=0; e["lit_charge"]=0; e["charge"]=charge
+                e["copy_class"]=cc
+                copy_totals[cc]+=charge; copy_counts[cc]+=1
+                row=[idx+1,"match",e["start"]+1,ML,OF,charge,0]
+            payload+=charge
+            if collect:
+                row[6]=payload; elems_out.append(row)
+        B=header+payload+eos
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for e in elems:
+                if e["kind"]=="literal":
+                    for _p,a in e["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,D=e["match"]
+                    if D>len(out) or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e in elems:
+                if e["kind"]=="literal":
+                    span=[a for _p,a in e["literals"]]
+                    share=e["tag"]/len(span) if span else 0.0
+                    for a in span:
+                        attr[a]=attr.get(a,0.0)+lit_charge_of(a)+share
+                else:
+                    ML,D=e["match"]
+                    span=tokens[e["start"]:e["start"]+ML]
+                    share=e["charge"]/ML
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_match=sum(1 for e in elems if e["kind"]=="match")
+        n_lit_elem=len(elems)-n_match
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,eos=eos,
+                    payload=payload,Wlit=Wlit,
+                    lit_tag_total=lit_tag_total,
+                    lit_payload_total=lit_payload_total,
+                    copy_totals=copy_totals,copy_counts=copy_counts,
+                    short_lit=short_lit,ext_lit=ext_lit,
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=len(elems),n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _lzma_encode(tokens,W=4096,Lmax=273,min_match=2,overlap=True,
+                     lazy=False,tie_largest=False,rep_ring=4,
+                     lit_mode="fixed",header_mode="full",
+                     no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        lit_tokens=[val for _st,kind,val,_sp in parse if kind=="literal"]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: 2+lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: 2+Wlit
+        header=104 if header_mode=="full" else 0
+        eos=32 if header_mode=="full" else 0
+        rep_bits=max(1,clog2(rep_ring)) if rep_ring>0 else 0
+        ring=[]; elems=[]; elems_out=[]; payload=0
+        lit_total=0; rep_total=0; explicit_total=0
+        n_rep=0; n_explicit=0; rep_index_counts=collections.Counter()
+        for idx,(st,kind,val,span) in enumerate(parse):
+            if kind=="literal":
+                charge=lit_charge_of(val); lit_total+=charge
+                e=dict(kind="literal",start=st,literals=[(st,val)],
+                       match=None,rep_index=-1,charge=charge)
+                row=[idx+1,"literal",st+1,1,0,-1,charge,0]
+            else:
+                ML,OF=val
+                if rep_ring>0 and OF in ring:
+                    ri=ring.index(OF)
+                    charge=2+rep_bits+clog2(ML)
+                    rep_total+=charge; n_rep+=1
+                    rep_index_counts[ri]+=1
+                else:
+                    ri=-1
+                    charge=2+6+12+clog2(ML)
+                    explicit_total+=charge; n_explicit+=1
+                if rep_ring>0:
+                    if OF in ring: ring.remove(OF)
+                    ring.insert(0,OF); ring=ring[:rep_ring]
+                e=dict(kind="match",start=st,literals=[],
+                       match=(ML,OF),rep_index=ri,charge=charge)
+                row=[idx+1,"match",st+1,ML,OF,ri,charge,0]
+            payload+=charge; elems.append(e)
+            if collect:
+                row[7]=payload; elems_out.append(row)
+        B=header+payload+eos
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for e in elems:
+                if e["kind"]=="literal":
+                    for _p,a in e["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,D=e["match"]
+                    if D>len(out) or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e in elems:
+                if e["kind"]=="literal":
+                    span=[a for _p,a in e["literals"]]
+                    for a in span:
+                        attr[a]=attr.get(a,0.0)+e["charge"]
+                else:
+                    ML,D=e["match"]
+                    span=tokens[e["start"]:e["start"]+ML]
+                    share=e["charge"]/ML
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_match=sum(1 for e in elems if e["kind"]=="match")
+        n_lit_elem=len(elems)-n_match
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,eos=eos,
+                    payload=payload,Wlit=Wlit,
+                    lit_total=lit_total,rep_total=rep_total,
+                    explicit_total=explicit_total,
+                    n_rep=n_rep,n_explicit=n_explicit,
+                    rep_index_counts=rep_index_counts,
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=len(elems),n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _lzf_encode(tokens,W=8192,Lmax=262,min_match=3,overlap=True,
+                    lazy=False,tie_largest=False,lit_cap=32,
+                    lit_mode="fixed",header_bits=0,short_max=8,
+                    no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        elems=[]; pending=[]
+        def flush():
+            while pending:
+                chunk=pending[:lit_cap]; del pending[:lit_cap]
+                elems.append(dict(kind="literal",start=chunk[0][0],
+                                  literals=list(chunk),match=None))
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                pending.append((st,val))
+            else:
+                flush()
+                elems.append(dict(kind="match",start=st,literals=[],
+                                  match=(val[0],val[1])))
+        flush()
+        lit_tokens=[a for e in elems for _p,a in e["literals"]]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: Wlit
+        header=header_bits
+        elems_out=[]; payload=0
+        control_total=0; lit_payload_total=0
+        short_total=0; long_total=0; n_short=0; n_long=0
+        for idx,e in enumerate(elems):
+            if e["kind"]=="literal":
+                LL=len(e["literals"])
+                lit_c=sum(lit_charge_of(a) for _p,a in e["literals"])
+                charge=8+lit_c
+                e["tag"]=8; e["lit_charge"]=lit_c; e["charge"]=charge
+                control_total+=8; lit_payload_total+=lit_c
+                row=[idx+1,"literal",e["start"]+1,LL,0,charge,0]
+            else:
+                ML,OF=e["match"]
+                if ML<=short_max:
+                    charge=16; short_total+=charge; n_short+=1
+                else:
+                    charge=24; long_total+=charge; n_long+=1
+                e["tag"]=0; e["lit_charge"]=0; e["charge"]=charge
+                row=[idx+1,"match",e["start"]+1,ML,OF,charge,0]
+            payload+=charge
+            if collect:
+                row[6]=payload; elems_out.append(row)
+        B=header+payload
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for e in elems:
+                if e["kind"]=="literal":
+                    for _p,a in e["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,D=e["match"]
+                    if D>len(out) or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e in elems:
+                if e["kind"]=="literal":
+                    span=[a for _p,a in e["literals"]]
+                    share=e["charge"]/len(span) if span else 0.0
+                    for a in span:
+                        attr[a]=attr.get(a,0.0)+share
+                else:
+                    ML,D=e["match"]
+                    span=tokens[e["start"]:e["start"]+ML]
+                    share=e["charge"]/ML
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_match=sum(1 for e in elems if e["kind"]=="match")
+        n_lit_elem=len(elems)-n_match
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=control_total,
+                    lit_payload_total=lit_payload_total,
+                    short_total=short_total,long_total=long_total,
+                    n_short=n_short,n_long=n_long,
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=len(elems),n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _lzjb_encode(tokens,W=1024,Lmax=10,min_match=3,overlap=True,
+                    lazy=False,tie_largest=False,block_size=8,
+                    lit_mode="fixed",header_bits=0,match_bits=16,
+                    no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        elems=[]
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                elems.append(dict(kind="literal",start=st,
+                                  literals=[(st,val)],match=None))
+            else:
+                elems.append(dict(kind="match",start=st,literals=[],
+                                  match=(val[0],val[1])))
+        lit_tokens=[a for e in elems for _p,a in e["literals"]]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: Wlit
+        header=header_bits
+        n_items=len(elems)
+        n_blocks=(n_items+block_size-1)//block_size if n_items else 0
+        mask_total=8*n_blocks
+        elems_out=[]; payload=mask_total
+        lit_total=0; match_total=0; n_match=0
+        cum=0.0
+        for idx,e in enumerate(elems):
+            blk_start=(idx//block_size)*block_size
+            blk_size=min(block_size,n_items-blk_start)
+            mask_share=8.0/blk_size
+            if e["kind"]=="literal":
+                lit_c=lit_charge_of(e["literals"][0][1])
+                charge=lit_c; lit_total+=lit_c
+                e["tag"]=mask_share; e["lit_charge"]=lit_c
+                row=[idx+1,"literal",e["start"]+1,1,0,
+                     r(charge+mask_share),0]
+            else:
+                ML,OF=e["match"]; charge=match_bits
+                match_total+=charge; n_match+=1
+                e["tag"]=mask_share; e["lit_charge"]=0
+                row=[idx+1,"match",e["start"]+1,ML,OF,
+                     r(charge+mask_share),0]
+            e["charge"]=charge; e["mask_share"]=mask_share
+            payload+=charge; cum+=charge+mask_share
+            if collect:
+                row[6]=r(cum); elems_out.append(row)
+        B=header+payload
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for e in elems:
+                if e["kind"]=="literal":
+                    for _p,a in e["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,D=e["match"]
+                    if D>len(out) or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e in elems:
+                if e["kind"]=="literal":
+                    span=[a for _p,a in e["literals"]]
+                    share=(e["charge"]+e["mask_share"])/len(span)
+                    for a in span:
+                        attr[a]=attr.get(a,0.0)+share
+                else:
+                    ML,D=e["match"]
+                    span=tokens[e["start"]:e["start"]+ML]
+                    share=(e["charge"]+e["mask_share"])/ML
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_lit_elem=n_items-n_match
+        full_blocks=n_items//block_size if block_size else 0
+        partial_blocks=n_blocks-full_blocks
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=mask_total,
+                    lit_payload_total=lit_total,
+                    short_total=match_total,long_total=3*n_match,
+                    n_short=full_blocks,n_long=partial_blocks,
+                    n_blocks=n_blocks,block_size=block_size,
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_items,n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _lzrw_encode(tokens,W=4096,Lmax=18,min_match=3,overlap=True,
+                    lazy=False,tie_largest=False,block_size=8,
+                    lit_mode="fixed",header_bits=0,match_bits=16,
+                    no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i):
+            if i<=0 or i>=N or i+1>=N: return (0,0)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(0,i-W))
+            hi=_bisect4.bisect_left(cand,i)
+            maxell=min(Lmax,N-i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        parse=[]; i=0
+        while i<N:
+            ell,dist=(0,0) if no_matches else best_match(i)
+            take=ell>=min_match
+            if take and lazy and i+1<N:
+                nell,_nd=best_match(i+1)
+                if nell>=min_match and nell>=ell+1:
+                    take=False
+            if take:
+                parse.append((i,"match",(ell,dist),ell)); i+=ell
+            else:
+                parse.append((i,"literal",tokens[i],1)); i+=1
+        elems=[]
+        for st,kind,val,span in parse:
+            if kind=="literal":
+                elems.append(dict(kind="literal",start=st,
+                                  literals=[(st,val)],match=None))
+            else:
+                elems.append(dict(kind="match",start=st,literals=[],
+                                  match=(val[0],val[1])))
+        lit_tokens=[a for e in elems for _p,a in e["literals"]]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: Wlit
+        header=header_bits
+        n_items=len(elems)
+        n_blocks=(n_items+block_size-1)//block_size if n_items else 0
+        mask_total=8*n_blocks
+        elems_out=[]; payload=mask_total
+        lit_total=0; match_total=0; n_match=0
+        cum=0.0
+        for idx,e in enumerate(elems):
+            blk_start=(idx//block_size)*block_size
+            blk_size=min(block_size,n_items-blk_start)
+            mask_share=8.0/blk_size
+            if e["kind"]=="literal":
+                lit_c=lit_charge_of(e["literals"][0][1])
+                charge=lit_c; lit_total+=lit_c
+                e["tag"]=mask_share; e["lit_charge"]=lit_c
+                row=[idx+1,"literal",e["start"]+1,1,0,
+                     r(charge+mask_share),0]
+            else:
+                ML,OF=e["match"]; charge=match_bits
+                match_total+=charge; n_match+=1
+                e["tag"]=mask_share; e["lit_charge"]=0
+                row=[idx+1,"match",e["start"]+1,ML,OF,
+                     r(charge+mask_share),0]
+            e["charge"]=charge; e["mask_share"]=mask_share
+            payload+=charge; cum+=charge+mask_share
+            if collect:
+                row[6]=r(cum); elems_out.append(row)
+        B=header+payload
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for e in elems:
+                if e["kind"]=="literal":
+                    for _p,a in e["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,D=e["match"]
+                    if D>len(out) or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e in elems:
+                if e["kind"]=="literal":
+                    span=[a for _p,a in e["literals"]]
+                    share=(e["charge"]+e["mask_share"])/len(span)
+                    for a in span:
+                        attr[a]=attr.get(a,0.0)+share
+                else:
+                    ML,D=e["match"]
+                    span=tokens[e["start"]:e["start"]+ML]
+                    share=(e["charge"]+e["mask_share"])/ML
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_lit_elem=n_items-n_match
+        full_blocks=n_items//block_size if block_size else 0
+        partial_blocks=n_blocks-full_blocks
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=mask_total,
+                    lit_payload_total=lit_total,
+                    short_total=match_total,long_total=0,
+                    n_short=full_blocks,n_long=partial_blocks,
+                    n_blocks=n_blocks,block_size=block_size,
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_items,n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _lznt1_encode(tokens,W=4096,chunk_size=4096,min_match=3,
+                    overlap=True,lazy=False,tie_largest=False,
+                    block_size=8,lit_mode="fixed",header_bits=16,
+                    match_bits=16,fixed_lb=None,no_matches=False,
+                    collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def lb_of(pos):
+            if fixed_lb is not None: return fixed_lb
+            for lim,lb in ((16,12),(32,11),(64,10),(128,9),(256,8),
+                           (512,7),(1024,6),(2048,5)):
+                if pos<lim: return lb
+            return 4
+        def best_match(i,cs,ce):
+            pos=i-cs
+            if pos<=0 or i+1>=ce: return (0,0,lb_of(pos))
+            lb=lb_of(pos)
+            maxell=min((1<<lb)+2,ce-i)
+            maxof=min(W,pos,1<<(16-lb))
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,i-maxof)
+            hi=_bisect4.bisect_left(cand,i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                if s<cs: continue
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist,lb)
+        parse=[]
+        n_chunks=(N+chunk_size-1)//chunk_size if N else 0
+        for ch in range(n_chunks):
+            cs=ch*chunk_size; ce=min(N,cs+chunk_size); i=cs
+            while i<ce:
+                ell,dist,lb=((0,0,lb_of(i-cs)) if no_matches
+                             else best_match(i,cs,ce))
+                take=ell>=min_match
+                if take and lazy and i+1<ce:
+                    nell,_nd,_nlb=best_match(i+1,cs,ce)
+                    if nell>=min_match and nell>=ell+1:
+                        take=False
+                if take:
+                    parse.append((i,ch,"match",(ell,dist),ell,lb)); i+=ell
+                else:
+                    parse.append((i,ch,"literal",tokens[i],1,0)); i+=1
+        elems=[]
+        for st,ch,kind,val,span,lb in parse:
+            if kind=="literal":
+                elems.append(dict(kind="literal",start=st,chunk=ch,
+                                  pos=st-ch*chunk_size,lb=0,
+                                  literals=[(st,val)],match=None))
+            else:
+                elems.append(dict(kind="match",start=st,chunk=ch,
+                                  pos=st-ch*chunk_size,lb=lb,
+                                  literals=[],match=(val[0],val[1])))
+        lit_tokens=[a for e in elems for _p,a in e["literals"]]
+        alpha=sorted(fr)
+        Wlit=max(1,clog2(V))
+        if lit_mode=="huffman":
+            lf=collections.Counter(lit_tokens)
+            lit_lens=_pm_lengths_alpha(alpha,{a:lf.get(a,0)
+                                              for a in alpha},15)
+            lit_charge_of=lambda a: lit_lens[a]
+        else:
+            lit_lens={a:Wlit for a in alpha}
+            lit_charge_of=lambda a: Wlit
+        header=header_bits*n_chunks
+        n_items=len(elems)
+        # per-chunk item counts, block grouping resets per chunk
+        chunk_items=collections.Counter(e["chunk"] for e in elems)
+        block_sizes=[]; block_starts=[]
+        for ch in range(n_chunks):
+            cnt=chunk_items.get(ch,0)
+            first_idx=sum(chunk_items.get(c,0) for c in range(ch))
+            done=0
+            while done<cnt:
+                bs=min(block_size,cnt-done)
+                block_sizes.append(bs)
+                block_starts.append(elems[first_idx+done]["start"])
+                done+=bs
+        n_blocks=len(block_sizes)
+        mask_total=8*n_blocks
+        elems_out=[]; payload=mask_total
+        lit_total=0; match_total=0; n_match=0
+        cum=0.0; idx_in_chunk=collections.Counter()
+        for idx,e in enumerate(elems):
+            ch=e["chunk"]; iic=idx_in_chunk[ch]; idx_in_chunk[ch]+=1
+            blk_start=(iic//block_size)*block_size
+            blk_size=min(block_size,chunk_items[ch]-blk_start)
+            mask_share=8.0/blk_size
+            header_share=(header_bits/chunk_items[ch]
+                          if chunk_items[ch] else 0.0)
+            if e["kind"]=="literal":
+                lit_c=lit_charge_of(e["literals"][0][1])
+                charge=lit_c; lit_total+=lit_c
+                e["tag"]=mask_share; e["lit_charge"]=lit_c
+                row=[idx+1,ch,"literal",e["start"]+1,e["pos"],1,0,0,
+                     r(charge+mask_share+header_share),0]
+            else:
+                ML,OF=e["match"]; charge=match_bits
+                match_total+=charge; n_match+=1
+                e["tag"]=mask_share; e["lit_charge"]=0
+                row=[idx+1,ch,"match",e["start"]+1,e["pos"],ML,OF,
+                     e["lb"],r(charge+mask_share+header_share),0]
+            e["charge"]=charge; e["mask_share"]=mask_share
+            e["header_share"]=header_share
+            payload+=charge; cum+=charge+mask_share+header_share
+            if collect:
+                row[9]=r(cum); elems_out.append(row)
+        B=header+payload
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]
+            for e in elems:
+                if e["kind"]=="literal":
+                    for _p,a in e["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,D=e["match"]
+                    if D>e["pos"] or D<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-D]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e in elems:
+                if e["kind"]=="literal":
+                    span=[a for _p,a in e["literals"]]
+                    share=((e["charge"]+e["mask_share"]
+                            +e["header_share"])/len(span))
+                    for a in span:
+                        attr[a]=attr.get(a,0.0)+share
+                else:
+                    ML,D=e["match"]
+                    span=tokens[e["start"]:e["start"]+ML]
+                    share=((e["charge"]+e["mask_share"]
+                            +e["header_share"])/ML)
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                        attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_lit_elem=n_items-n_match
+        full_blocks=sum(1 for bs in block_sizes if bs==block_size)
+        partial_blocks=n_blocks-full_blocks
+        chunk_profile=[]
+        for ch in range(n_chunks):
+            celems=[e for e in elems if e["chunk"]==ch]
+            cblocks=(len(celems)+block_size-1)//block_size if celems else 0
+            cbits=(header_bits+8*cblocks
+                   +sum(e["charge"] for e in celems))
+            chunk_profile.append([ch,ch*chunk_size+1,
+                min(N,(ch+1)*chunk_size),len(celems),
+                sum(1 for e in celems if e["kind"]=="literal"),
+                sum(1 for e in celems if e["kind"]=="match"),cbits])
+        lb_cnt=collections.Counter(e["lb"] for e in elems
+                                   if e["kind"]=="match")
+        lb_dist=[[lb,lb_cnt.get(lb,0),
+                  r(div(lb_cnt.get(lb,0),n_match))]
+                 for lb in range(4,13)]
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=mask_total,
+                    lit_payload_total=lit_total,
+                    short_total=match_total,long_total=0,
+                    n_short=full_blocks,n_long=partial_blocks,
+                    n_blocks=n_blocks,block_size=block_size,
+                    block_sizes=block_sizes,block_starts=block_starts,
+                    n_chunks=n_chunks,chunk_profile=chunk_profile,
+                    lb_dist=lb_dist,header_per_chunk=header_bits,
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_items,n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _lzx_encode(tokens,W=32768,block_size=32768,min_match=2,
+                    max_match=257,overlap=True,lazy=False,
+                    tie_largest=False,repeat_ring=True,
+                    lit_mode="huffman",header_excluded=False,
+                    extra_plus1=False,no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        alpha=sorted(fr); aidx={a:i for i,a in enumerate(alpha)}
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i,bs,be):
+            pos=i-bs
+            if pos<=0 or i+1>=be: return (0,0)
+            maxell=min(max_match,be-i)
+            maxof=min(W,pos)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,i-maxof)
+            hi=_bisect4.bisect_left(cand,i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                if s<bs: continue
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<2: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        def slot_of(OF,ring):
+            # returns (slot,extra_bits,plain,aligned,new_ring,repeat)
+            if repeat_ring:
+                if OF==ring[0]:
+                    return (0,0,0,0,list(ring),True)
+                if OF==ring[1]:
+                    return (1,0,0,0,[ring[1],ring[0],ring[2]],True)
+                if OF==ring[2]:
+                    return (2,0,0,0,[ring[2],ring[0],ring[1]],True)
+            if OF==1:
+                slot,e=3,0
+            else:
+                e=(OF-1).bit_length()  # floor(log2(OF-1))+1
+                slot=3+e
+            plain=e-3 if e>=3 else e
+            aligned=3 if e>=3 else 0
+            return (slot,e,plain,aligned,[OF,ring[0],ring[1]],False)
+        n_blocks=(N+block_size-1)//block_size if N else 0
+        parse=[]  # (start,block,kind,val,span,slot,lh,ls,extra,plain,aligned,repeat)
+        for bl in range(n_blocks):
+            bs=bl*block_size; be=min(N,bs+block_size); i=bs
+            ring=[1,1,1]
+            while i<be:
+                ell,dist=((0,0) if no_matches
+                          else best_match(i,bs,be))
+                take=ell>=min_match
+                if take and lazy and i+1<be:
+                    nell,_nd=best_match(i+1,bs,be)
+                    if nell>=min_match and nell>=ell+1:
+                        take=False
+                if take:
+                    slot,e,plain,aligned,ring,rep=slot_of(dist,ring)
+                    lh=min(ell-2,7)
+                    ls=ell-10 if ell-2>=8 else -1
+                    parse.append((i,bl,"match",(ell,dist),ell,slot,
+                                  lh,ls,e,plain,aligned,rep))
+                    i+=ell
+                else:
+                    parse.append((i,bl,"literal",tokens[i],1,-1,
+                                  -1,-1,0,0,0,False))
+                    i+=1
+        # per-block Huffman lengths for main / length trees
+        Wlit=max(1,clog2(V))
+        block_items=collections.Counter(p[1] for p in parse)
+        main_lens_by_block={}; len_lens_by_block={}
+        block_headers=[]
+        for bl in range(n_blocks):
+            items=[p for p in parse if p[1]==bl]
+            main_freq=collections.Counter()
+            len_freq=collections.Counter()
+            for p in items:
+                if p[2]=="literal":
+                    if lit_mode!="fixed":
+                        main_freq[aidx[p[3]]]+=1
+                else:
+                    main_freq[V+p[5]*8+p[6]]+=1
+                    if p[7]>=0: len_freq[p[7]]+=1
+            main_lens_by_block[bl]=huffman_lengths(
+                {s:float(c) for s,c in main_freq.items()})
+            len_lens_by_block[bl]=huffman_lengths(
+                {s:float(c) for s,c in len_freq.items()})
+            hdr=0 if header_excluded else (
+                24+4*len(main_freq)+4*len(len_freq))
+            block_headers.append(hdr)
+        header=sum(block_headers)
+        elems=[]; elems_out=[]
+        main_total=0; len_total=0; extra_total=0
+        plain_total=0; aligned_total=0
+        lit_main_total=0; match_main_total=0
+        n_match=0; n_repeat=0; cum=0.0
+        lit_lens={}
+        for idx,p in enumerate(parse):
+            st,bl,kind,val,span,slot,lh,ls,e,plain,aligned,rep=p
+            hdr_share=(block_headers[bl]/block_items[bl]
+                       if block_items[bl] else 0.0)
+            if kind=="literal":
+                if lit_mode=="fixed":
+                    charge=Wlit
+                else:
+                    charge=main_lens_by_block[bl][aidx[val]]
+                main_total+=charge; lit_main_total+=charge
+                lit_lens[val]=charge
+                e_out=dict(kind="literal",start=st,chunk=bl,
+                           pos=st-bl*block_size,lb=0,
+                           literals=[(st,val)],match=None,
+                           slot=-1,lh=-1,ls=-1,extra=0,repeat=False)
+                row=[idx+1,bl,"literal",st+1,1,0,-1,-1,0,
+                     r(charge+hdr_share),0]
+            else:
+                ML,OF=val
+                mlen=main_lens_by_block[bl][V+slot*8+lh]
+                llen=(len_lens_by_block[bl][ls] if ls>=0 else 0)
+                ex=e+(1 if (extra_plus1 and not rep) else 0)
+                charge=mlen+llen+ex
+                main_total+=mlen; match_main_total+=mlen
+                len_total+=llen; extra_total+=ex
+                plain_total+=plain+(1 if (extra_plus1 and not rep)
+                                     else 0)
+                aligned_total+=aligned
+                n_match+=1; n_repeat+=1 if rep else 0
+                e_out=dict(kind="match",start=st,chunk=bl,
+                           pos=st-bl*block_size,lb=slot,
+                           literals=[],match=(ML,OF),
+                           slot=slot,lh=lh,ls=ls,extra=ex,
+                           plain=plain,aligned=aligned,repeat=rep)
+                row=[idx+1,bl,"match",st+1,ML,OF,slot,lh,ex,
+                     r(charge+hdr_share),0]
+            e_out["charge"]=charge; e_out["mask_share"]=0.0
+            e_out["header_share"]=hdr_share
+            e_out["tag"]=0.0
+            e_out["lit_charge"]=charge if kind=="literal" else 0
+            elems.append(e_out)
+            cum+=charge+hdr_share
+            if collect:
+                row[10]=r(cum); elems_out.append(row)
+        payload=main_total+len_total+extra_total
+        B=header+payload
+        dec_ok=True; covered=0; consumed=B
+        if collect:
+            out=[]; ring=[1,1,1]; cur_block=-1
+            for e_out in elems:
+                if e_out["chunk"]!=cur_block:
+                    cur_block=e_out["chunk"]; ring=[1,1,1]
+                if e_out["kind"]=="literal":
+                    for _p,a in e_out["literals"]:
+                        out.append(a); covered+=1
+                else:
+                    ML,OF=e_out["match"]
+                    # resolve through ring: slot must map back to OF
+                    if e_out["repeat"]:
+                        if ring[e_out["slot"]]!=OF:
+                            dec_ok=False; break
+                    _s,_e,_pl,_al,ring,_rep=slot_of(OF,ring)
+                    if _s!=e_out["slot"]:
+                        dec_ok=False; break
+                    if OF>e_out["pos"] or OF<=0:
+                        dec_ok=False; break
+                    for _ in range(ML):
+                        out.append(out[-OF]); covered+=1
+            dec_ok=bool(dec_ok and out==tokens and covered==N
+                        and consumed==B)
+        attr={}; tok_contains={}; match_cov={}
+        lit_tokens=[a for e_out in elems
+                    for _p,a in e_out["literals"]]
+        lit_counts=collections.Counter(lit_tokens)
+        if collect:
+            for e_out in elems:
+                if e_out["kind"]=="literal":
+                    span=[a for _p,a in e_out["literals"]]
+                else:
+                    ML,D=e_out["match"]
+                    span=tokens[e_out["start"]:e_out["start"]+ML]
+                    for a in span:
+                        match_cov[a]=match_cov.get(a,0)+1
+                share=((e_out["charge"]+e_out["header_share"])
+                       /len(span)) if span else 0.0
+                for a in span:
+                    attr[a]=attr.get(a,0.0)+share
+                for a in set(span):
+                    tok_contains[a]=tok_contains.get(a,0)+1
+        n_items=len(elems); n_lit_elem=n_items-n_match
+        block_sizes=[block_items.get(bl,0) for bl in range(n_blocks)]
+        block_starts=[bl*block_size for bl in range(n_blocks)]
+        block_profile=[]
+        for bl in range(n_blocks):
+            belems=[e_out for e_out in elems if e_out["chunk"]==bl]
+            block_profile.append([bl,bl*block_size+1,
+                min(N,(bl+1)*block_size),len(belems),
+                sum(1 for x in belems if x["kind"]=="literal"),
+                sum(1 for x in belems if x["kind"]=="match"),
+                block_headers[bl]+sum(x["charge"] for x in belems)])
+        matches=[e_out for e_out in elems if e_out["kind"]=="match"]
+        def _dist(vals,denom,keys=None):
+            cnt=collections.Counter(vals)
+            ks=keys if keys is not None else sorted(cnt)
+            return [[k,cnt.get(k,0),r(div(cnt.get(k,0),denom))]
+                    for k in ks]
+        slot_dist=_dist([x["slot"] for x in matches],n_match,
+                        list(range(0,19)))
+        lh_dist=_dist([x["lh"] for x in matches],n_match,
+                      list(range(0,8)))
+        ls_dist=_dist([x["ls"] for x in matches if x["ls"]>=0],
+                      sum(1 for x in matches if x["ls"]>=0))
+        extra_dist=_dist([x["extra"] for x in matches],n_match)
+        main_len_dist=_dist(
+            [main_lens_by_block[bl][s]
+             for bl in range(n_blocks)
+             for s in main_lens_by_block[bl]],
+            sum(len(main_lens_by_block[bl])
+                for bl in range(n_blocks)))
+        len_len_dist=_dist(
+            [len_lens_by_block[bl][s]
+             for bl in range(n_blocks)
+             for s in len_lens_by_block[bl]],
+            sum(len(len_lens_by_block[bl])
+                for bl in range(n_blocks)))
+        distinct_main=sum(len(main_lens_by_block[bl])
+                          for bl in range(n_blocks))
+        distinct_len=sum(len(len_lens_by_block[bl])
+                         for bl in range(n_blocks))
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=main_total,
+                    lit_payload_total=len_total,
+                    short_total=plain_total,long_total=aligned_total,
+                    extra_total=extra_total,
+                    lit_main_total=lit_main_total,
+                    match_main_total=match_main_total,
+                    n_short=n_repeat,n_long=n_match-n_repeat,
+                    n_blocks=n_blocks,block_size=block_size,
+                    block_sizes=block_sizes,block_starts=block_starts,
+                    block_headers=block_headers,
+                    n_chunks=n_blocks,chunk_profile=block_profile,
+                    lb_dist=slot_dist,lh_dist=lh_dist,ls_dist=ls_dist,
+                    extra_dist=extra_dist,
+                    main_len_dist=main_len_dist,
+                    len_len_dist=len_len_dist,
+                    distinct_main=distinct_main,
+                    distinct_len=distinct_len,
+                    header_per_chunk=(block_headers[0]
+                                      if block_headers else 0),
+                    elems=elems_out,raw_elems=elems,parse=parse,
+                    dec_ok=dec_ok,covered=covered,consumed=consumed,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_items,n_lit_elem=n_lit_elem,
+                    n_lit=len(lit_tokens),n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens)
+    def _bzip2_encode(tokens,block_size=4096,group_size=50,
+                      no_bwt=False,no_mtf=False,no_rle=False,
+                      sentinel_first=False,header_excluded=False,
+                      fixed_width=False,no_matches=False,collect=True):
+        if no_matches: no_rle=True
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        Wlit=max(1,clog2(V))
+        SENT=chr(0)+"sentinel"
+        n_blocks=(N+block_size-1)//block_size if N else 0
+        def bwt_of(block,alpha):
+            # alpha includes sentinel; returns (bwt symbols,primary)
+            s=block+[SENT]; m=len(s)
+            rank={a:i for i,a in enumerate(alpha)}
+            ranks=[rank[t] for t in s]
+            order=cyc_order(ranks)
+            primary=order.index(0)
+            return [s[i-1] for i in order],primary
+        def run_symbols(L):
+            # digits of L+1 excluding leading 1, LSB first
+            v=L+1; digs=[]
+            while v>1:
+                digs.append(v&1); v>>=1
+            return digs  # 0=RUNA,1=RUNB
+        elems=[]; elems_out=[]
+        block_headers=[]; block_starts=[]; block_sizes=[]
+        block_profile=[]; primaries=[]
+        tot_block_hdr=0; tot_selector=0; tot_table=0; tot_coded=0
+        n_run_sym=0; n_runa=0; n_runb=0; n_nonzero=0; n_eob=0
+        n_zero_runs=0; n_groups_tot=0; mtf_all=[]; zrun_lens=[]
+        coded_sym_all=[]; huff_lens_all=[]
+        lit_counts=collections.Counter(); lit_lens={}
+        attr={}; tok_contains={}; match_cov={}
+        cum=0.0; dec_ok=True; covered=0
+        for bl in range(n_blocks):
+            bs=bl*block_size; be=min(N,bs+block_size)
+            block=tokens[bs:be]
+            distinct=sorted(set(block))
+            alpha=([SENT]+distinct if sentinel_first
+                   else distinct+[SENT])
+            A=len(alpha)
+            if no_bwt:
+                bwt=block+[SENT]; primary=-1
+            else:
+                bwt,primary=bwt_of(block,alpha)
+            primaries.append(primary)
+            # MTF
+            if no_mtf:
+                mtf=None
+                coded=[alpha.index(s) for s in bwt]+[A]
+                kinds=["nonzero"]*len(bwt)+["eob"]
+                spans=[1]*len(bwt)+[0]
+                starts=list(range(len(bwt)))+[len(bwt)]
+                run_of=[0]*len(coded)
+                alpha_coded=A+1; eob=A
+            else:
+                lst=list(alpha); mtf=[]
+                for s in bwt:
+                    j=lst.index(s); mtf.append(j)
+                    if j: lst.insert(0,lst.pop(j))
+                mtf_all.extend(mtf)
+                coded=[]; kinds=[]; spans=[]; starts=[]; run_of=[]
+                i=0
+                while i<len(mtf):
+                    if mtf[i]==0 and not no_rle:
+                        j=i
+                        while j<len(mtf) and mtf[j]==0: j+=1
+                        L=j-i; zrun_lens.append(L); n_zero_runs+=1
+                        digs=run_symbols(L)
+                        for di,d in enumerate(digs):
+                            coded.append(d)
+                            kinds.append("runa" if d==0 else "runb")
+                            spans.append(L if di==0 else 0)
+                            starts.append(i); run_of.append(L)
+                        i=j
+                    elif mtf[i]==0:
+                        coded.append(0); kinds.append("zero")
+                        spans.append(1); starts.append(i)
+                        run_of.append(1); i+=1
+                    else:
+                        coded.append(mtf[i]+1); kinds.append("nonzero")
+                        spans.append(1); starts.append(i)
+                        run_of.append(0); i+=1
+                eob=A+1; coded.append(eob); kinds.append("eob")
+                spans.append(0); starts.append(len(mtf)); run_of.append(0)
+                alpha_coded=A+2
+            coded_sym_all.extend(coded)
+            cfreq=collections.Counter(coded)
+            if fixed_width:
+                fw=max(1,clog2(alpha_coded))
+                lens={s:fw for s in cfreq}
+            else:
+                lens=pm_lengths({s:float(c) for s,c in cfreq.items()},20)
+            huff_lens_all.extend(lens[s] for s in sorted(lens))
+            n_groups=(len(coded)+group_size-1)//group_size
+            n_groups_tot+=n_groups
+            selector=3+15+n_groups
+            table=5
+            prev=lens.get(0,0)
+            for s in range(alpha_coded):
+                li=lens.get(s,0)
+                table+=1+2*abs(li-prev); prev=li
+            block_hdr=48+16+16*((A+15)//16)
+            coded_bits=sum(lens[s] for s in coded)
+            hdr_total=0 if header_excluded else block_hdr+selector+table
+            block_headers.append(hdr_total)
+            block_starts.append(bs); block_sizes.append(len(block))
+            tot_block_hdr+=0 if header_excluded else block_hdr
+            tot_selector+=0 if header_excluded else selector
+            tot_table+=0 if header_excluded else table
+            tot_coded+=coded_bits
+            block_profile.append([bl,bs+1,be,len(coded),
+                sum(1 for k in kinds if k in ("nonzero","eob","zero")),
+                sum(1 for k in kinds if k in ("runa","runb")),
+                hdr_total+coded_bits,A,primary,
+                sum(1 for k in kinds if k=="runa")+sum(1 for k in kinds if k=="runb"),
+                n_groups,block_hdr,selector,table,coded_bits])
+            # decode check per block
+            if collect:
+                if no_mtf:
+                    rec_bwt=[alpha[s] for s in coded[:-1]]
+                    ok=(coded[-1]==eob and rec_bwt==bwt)
+                    rec_mtf=None
+                else:
+                    rec_mtf=[]; idx=0; ok=True
+                    while idx<len(coded):
+                        s=coded[idx]
+                        if s==eob:
+                            if idx!=len(coded)-1: ok=False
+                            break
+                        if no_rle:
+                            rec_mtf.append(0 if s==0 else s-1); idx+=1
+                        elif s in (0,1):
+                            # bijective: value accumulates
+                            val=0; mult=1
+                            while idx<len(coded) and coded[idx] in (0,1):
+                                val+=(coded[idx]+1)*mult; mult*=2; idx+=1
+                            rec_mtf.extend([0]*val)
+                        else:
+                            rec_mtf.append(s-1); idx+=1
+                    lst2=list(alpha); rec_bwt=[]
+                    for j in rec_mtf:
+                        sym=lst2[j]; rec_bwt.append(sym)
+                        if j: lst2.insert(0,lst2.pop(j))
+                    ok=ok and rec_mtf==mtf and rec_bwt==bwt
+                if no_bwt:
+                    rec=rec_bwt[:-1] if rec_bwt and rec_bwt[-1]==SENT else []
+                    ok=ok and rec==block
+                else:
+                    # inverse BWT via LF mapping
+                    m=len(rec_bwt)
+                    ranks_b=[alpha.index(s) for s in rec_bwt]
+                    order_sorted=sorted(range(m),key=lambda x:ranks_b[x])
+                    lf=[0]*m
+                    for rank_i,row in enumerate(order_sorted):
+                        lf[row]=rank_i
+                    # standard: T[lf[i]] etc; reconstruct rotation primary
+                    rec=[]; row=primary
+                    for _ in range(m):
+                        rec.append(rec_bwt[row]); row=lf[row]
+                    rec=list(reversed(rec))
+                    ok=ok and rec==block+[SENT]
+                dec_ok=bool(dec_ok and ok)
+                covered+=len(block)
+            hdr_share_pos=(hdr_total/len(block)) if block else 0.0
+            # position charges for attr: symbol covering BWT pos
+            pos_charge=[0.0]*len(bwt)
+            for ci,s in enumerate(coded):
+                if kinds[ci] in ("runa","runb"):
+                    L=run_of[ci]
+                    # total run bits split evenly: sum lens of run syms
+                    pass
+            # compute run bit totals
+            ci=0
+            while ci<len(coded):
+                if kinds[ci] in ("runa","runb"):
+                    j=ci; bits=0
+                    while j<len(coded) and kinds[j] in ("runa","runb"):
+                        bits+=lens[coded[j]]; j+=1
+                    L=run_of[ci]
+                    for p in range(starts[ci],starts[ci]+L):
+                        if p<len(pos_charge):
+                            pos_charge[p]=bits/L if L else 0.0
+                    ci=j
+                else:
+                    if starts[ci]<len(pos_charge):
+                        pos_charge[starts[ci]]=float(lens[coded[ci]])
+                    ci+=1
+            if collect:
+                seen_sym={}
+                for p,sym in enumerate(bwt):
+                    if sym==SENT: continue
+                    attr[sym]=attr.get(sym,0.0)+pos_charge[p]+hdr_share_pos
+                # tok_contains: coded symbols covering type
+                for ci2,s in enumerate(coded):
+                    if kinds[ci2]=="eob": continue
+                    cov=bwt[starts[ci2]:starts[ci2]+max(spans[ci2],0)]
+                    if kinds[ci2] in ("runa","runb") and spans[ci2]==0:
+                        # subsequent run symbols cover same run
+                        cov=bwt[starts[ci2]:starts[ci2]+run_of[ci2]]
+                    for a in set(cov):
+                        if a!=SENT:
+                            tok_contains[a]=tok_contains.get(a,0)+1
+                    if kinds[ci2] in ("runa","runb","zero"):
+                        for a in cov:
+                            if a!=SENT:
+                                match_cov[a]=match_cov.get(a,0)+1
+            for ci,s in enumerate(coded):
+                kind=kinds[ci]; charge=lens[s]
+                is_run=kind in ("runa","runb")
+                if kind=="runa": n_runa+=1
+                if kind=="runb": n_runb+=1
+                if is_run: n_run_sym+=1
+                if kind=="nonzero": n_nonzero+=1
+                if kind=="eob": n_eob+=1
+                # literal identifier for nonzero/zero positions
+                lit_tok=None
+                if kind in ("nonzero","zero") and starts[ci]<len(bwt):
+                    lit_tok=bwt[starts[ci]]
+                    if lit_tok!=SENT:
+                        lit_counts[lit_tok]+=1
+                        lit_lens[lit_tok]=charge
+                e_out=dict(kind=("match" if is_run else "literal"),
+                           start=bs+starts[ci],chunk=bl,
+                           pos=starts[ci],lb=s,
+                           literals=([(bs+starts[ci],lit_tok)]
+                                     if lit_tok is not None
+                                     and lit_tok!=SENT else []),
+                           match=((run_of[ci],s) if is_run else None),
+                           slot=s,lh=(run_of[ci] if is_run else -1),
+                           ls=-1,extra=0,repeat=False,
+                           sym_kind=kind,span=spans[ci])
+                e_out["charge"]=charge; e_out["mask_share"]=0.0
+                e_out["header_share"]=(hdr_total/len(coded)
+                                       if coded else 0.0)
+                e_out["tag"]=0.0
+                e_out["lit_charge"]=charge if not is_run else 0
+                elems.append(e_out)
+                cum+=charge+e_out["header_share"]
+                if collect:
+                    row=[len(elems),bl,kind,bs+starts[ci]+1,
+                         spans[ci],s,charge,
+                         r(charge+e_out["header_share"]),r(cum)]
+                    elems_out.append(row)
+        header=tot_block_hdr+tot_selector+tot_table
+        payload=tot_coded; B=header+payload
+        if collect:
+            dec_ok=bool(dec_ok and covered==N)
+        n_items=len(elems)
+        def _dist(vals,denom,keys=None):
+            cnt=collections.Counter(vals)
+            ks=keys if keys is not None else sorted(cnt)
+            return [[k,cnt.get(k,0),r(div(cnt.get(k,0),denom))]
+                    for k in ks]
+        run_bits=sum(e["charge"] for e in elems if e["kind"]=="match")
+        lit_bits=sum(e["charge"] for e in elems if e["kind"]=="literal")
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=tot_block_hdr,
+                    lit_payload_total=tot_selector,
+                    short_total=tot_table,long_total=tot_coded,
+                    extra_total=tot_coded,
+                    lit_main_total=lit_bits,
+                    match_main_total=run_bits,
+                    n_short=n_runa,n_long=n_runb,
+                    n_blocks=n_blocks,block_size=block_size,
+                    block_sizes=block_sizes,block_starts=block_starts,
+                    block_headers=block_headers,
+                    n_chunks=n_blocks,chunk_profile=block_profile,
+                    lb_dist=_dist(mtf_all,len(mtf_all)),
+                    lh_dist=_dist(zrun_lens,len(zrun_lens)),
+                    ls_dist=_dist(coded_sym_all,len(coded_sym_all)),
+                    extra_dist=_dist(huff_lens_all,len(huff_lens_all)),
+                    main_len_dist=_dist(
+                        [e["charge"] for e in elems],n_items),
+                    len_len_dist=_dist(
+                        [len(p) for p in [block_profile]],n_blocks),
+                    distinct_main=len(set(coded_sym_all)),
+                    distinct_len=n_groups_tot,
+                    header_per_chunk=(block_headers[0]
+                                      if block_headers else 0),
+                    elems=elems_out,raw_elems=elems,parse=[],
+                    dec_ok=dec_ok,covered=covered,consumed=B,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_items,n_lit_elem=n_items-n_run_sym,
+                    n_lit=sum(lit_counts.values()),n_match=n_run_sym,
+                    alpha=sorted(fr),lit_lens=lit_lens,
+                    primaries=primaries,mtf_all=mtf_all,
+                    zrun_lens=zrun_lens,n_zero_runs=n_zero_runs,
+                    n_nonzero=n_nonzero,n_eob=n_eob,
+                    n_groups=n_groups_tot)
+
+    def _xz_encode(tokens,chunk_size=4096,W=4096,min_match=2,
+                   max_match=273,overlap=True,lazy=False,
+                   tie_largest=False,no_rep=False,
+                   dict_reset_every=False,no_props_reset=False,
+                   unc_only=False,lzma_only=False,
+                   container_excluded=False,
+                   index_footer_check_excluded=False,
+                   header_excluded=False,literal_no_plus2=False,
+                   no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        Wlit=(max(1,clog2(V)) if V else 0)
+        lit_charge=(0 if literal_no_plus2 else 2)+Wlit
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i,bs,be):
+            pos=i-bs
+            if pos<=0 or i+1>=be: return (0,0)
+            maxell=min(max_match,be-i); maxof=min(W,pos)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,i-maxof)
+            hi=_bisect4.bisect_left(cand,i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest
+                 else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                if s<bs: continue
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<min_match: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        n_chunks=(N+chunk_size-1)//chunk_size if N else 0
+        chunks=[]  # per chunk dict
+        for ch in range(n_chunks):
+            bs=ch*chunk_size; be=min(N,bs+chunk_size)
+            ring=[]; toks=[]; i=bs
+            while i<be:
+                ell,dist=((0,0) if no_matches
+                          else best_match(i,bs,be))
+                take=ell>=min_match
+                if take and lazy and i+1<be:
+                    nell,_nd=best_match(i+1,bs,be)
+                    if nell>=min_match and nell>=ell+1:
+                        take=False
+                if take:
+                    if (not no_rep) and dist in ring:
+                        slot=ring.index(dist); kind="rep"
+                        charge=4+clog2(ell)
+                    else:
+                        slot=-1; kind="explicit"
+                        charge=20+clog2(ell)
+                    ring=[dist]+[d for d in ring if d!=dist]
+                    ring=ring[:4]
+                    toks.append(dict(kind=kind,start=i,chunk=ch,
+                                     span=ell,ml=ell,of=dist,
+                                     slot=slot,charge=charge))
+                    i+=ell
+                else:
+                    toks.append(dict(kind="literal",start=i,
+                                     chunk=ch,span=1,ml=0,of=0,
+                                     slot=-1,charge=lit_charge,
+                                     tok=tokens[i]))
+                    i+=1
+            props=8 if (ch==0 or not no_props_reset) else 0
+            lzma_hdr=8+16+16+props
+            lzma_payload=sum(t["charge"] for t in toks)+32
+            unc_hdr=8+16; unc_payload=(be-bs)*Wlit
+            if unc_only:
+                choice=1
+            elif lzma_only:
+                choice=0
+            else:
+                choice=1 if (unc_hdr+unc_payload
+                             <lzma_hdr+lzma_payload) else 0
+            if dict_reset_every or ch==0:
+                reset=2
+            elif no_props_reset:
+                reset=0
+            else:
+                reset=1
+            chunks.append(dict(ch=ch,bs=bs,be=be,toks=toks,
+                               choice=choice,reset=reset,
+                               lzma_hdr=lzma_hdr,
+                               lzma_payload=lzma_payload,
+                               unc_hdr=unc_hdr,
+                               unc_payload=unc_payload,
+                               hdr=(unc_hdr if choice else lzma_hdr),
+                               payload=(unc_payload if choice
+                                        else lzma_payload)))
+        chunk_hdr_total=sum(c["hdr"] for c in chunks)
+        payload=sum(c["payload"] for c in chunks)
+        chunk_bits=chunk_hdr_total+payload
+        stream_hdr=96; footer=96; block_hdr=64; end_ctrl=8
+        padding=(-(block_hdr+chunk_bits+end_ctrl))%32
+        check=64
+        def varint_bits(v):
+            bits=max(1,int(v).bit_length())
+            return 8*((bits+6)//7)
+        unpadded=(block_hdr+chunk_bits+end_ctrl+check+7)//8
+        index_body=8+varint_bits(1)+varint_bits(unpadded) \
+            +varint_bits(N)
+        index_pad=(-index_body)%32
+        index_bits=index_body+index_pad+32
+        B=(stream_hdr+block_hdr+chunk_bits+end_ctrl+padding
+           +check+index_bits+footer)
+        control_total=stream_hdr+footer
+        lit_payload_total=block_hdr+chunk_hdr_total+end_ctrl
+        short_total=padding+check
+        long_total=index_bits
+        if container_excluded:
+            B=chunk_bits+end_ctrl
+            control_total=0; lit_payload_total=chunk_hdr_total+end_ctrl
+            short_total=0; long_total=0
+        elif index_footer_check_excluded:
+            B=B-index_bits-footer-check
+            control_total=stream_hdr; short_total=padding
+            long_total=0
+        elif header_excluded:
+            B=B-stream_hdr-block_hdr-chunk_hdr_total
+            control_total=footer
+            lit_payload_total=end_ctrl
+        header=B-payload
+        elems=[]; elems_out=[]
+        lit_counts=collections.Counter(); lit_lens={}
+        attr={}; tok_contains={}; match_cov={}
+        mlens=[]; odists=[]; rep_slots=[]
+        n_lit=0; n_rep=0; n_explicit=0; cov_lit=0
+        lit_bits=0; rep_bits=0; explicit_bits=0; end_bits=0
+        fixed=header-chunk_hdr_total
+        dec_ok=True; covered=0
+        # count elems first for hdr share
+        n_elem=sum(1 if c["choice"] else len(c["toks"])
+                   for c in chunks)
+        hdr_share=(header/n_elem if n_elem else 0.0)
+        cum=0.0
+        chunk_profile=[]; block_starts=[]; block_headers=[]
+        block_sizes=[]
+        for c in chunks:
+            bs,be=c["bs"],c["be"]; positions=be-bs
+            block_starts.append(bs); block_sizes.append(positions)
+            block_headers.append(c["hdr"]+(fixed if c["ch"]==0
+                                           else 0))
+            ctoks=c["toks"]
+            c_lit=sum(1 for t in ctoks if t["kind"]=="literal")
+            c_rep=sum(1 for t in ctoks if t["kind"]=="rep")
+            c_exp=sum(1 for t in ctoks if t["kind"]=="explicit")
+            c_covlit=(positions if c["choice"] else c_lit)
+            c_covmatch=(0 if c["choice"]
+                        else sum(t["ml"] for t in ctoks
+                                 if t["kind"]!="literal"))
+            savings_unc=((c["unc_hdr"]+c["unc_payload"])
+                         -(c["hdr"]+c["payload"]))
+            chunk_profile.append(
+                [c["ch"],bs+1,be,
+                 1 if c["choice"] else len(ctoks),positions,
+                 c["choice"],c["reset"],c["hdr"],c["payload"],
+                 savings_unc,c_lit,c_rep,c_exp,c_covlit,
+                 c_covmatch])
+            if collect:
+                # decode chunk
+                if c["choice"]:
+                    rec=list(tokens[bs:be])
+                else:
+                    rec=[]
+                    for t in ctoks:
+                        if t["kind"]=="literal":
+                            rec.append(t["tok"])
+                        else:
+                            for k in range(t["ml"]):
+                                rec.append(rec[len(rec)-t["of"]])
+                dec_ok=bool(dec_ok and rec==tokens[bs:be])
+                covered+=positions
+            end_c=0 if c["choice"] else 32
+            end_bits+=end_c
+            pos_extra=((c["hdr"]+end_c)/positions
+                       if positions else 0.0) \
+                +(fixed/N if N else 0.0)
+            if c["choice"]:
+                charge=c["payload"]
+                e_out=dict(kind="literal",start=bs,chunk=c["ch"],
+                           pos=0,lb=-1,span=positions,match=None,
+                           slot=-1,lh=-1,ls=-1,extra=0,
+                           repeat=False,sym_kind="uncompressed",
+                           literals=[(bs+k,tokens[bs+k])
+                                     for k in range(positions)])
+                e_out["charge"]=charge; e_out["mask_share"]=0.0
+                e_out["header_share"]=hdr_share; e_out["tag"]=0.0
+                e_out["lit_charge"]=charge
+                elems.append(e_out); cum+=charge+hdr_share
+                n_lit+=1; cov_lit+=positions; lit_bits+=charge
+                if collect:
+                    elems_out.append(
+                        [len(elems),c["ch"],"uncompressed",bs+1,
+                         positions,positions,charge,
+                         r(charge+hdr_share),r(cum)])
+                    for k in range(positions):
+                        a=tokens[bs+k]
+                        attr[a]=attr.get(a,0.0)+Wlit+pos_extra
+                        lit_counts[a]+=1; lit_lens[a]=Wlit
+                    for a in set(tokens[bs:be]):
+                        tok_contains[a]=tok_contains.get(a,0)+1
+                continue
+            for t in ctoks:
+                kind=t["kind"]; charge=t["charge"]
+                if kind=="literal":
+                    n_lit+=1; cov_lit+=1; lit_bits+=charge
+                    lit_counts[t["tok"]]+=1
+                    lit_lens[t["tok"]]=charge
+                    e_out=dict(kind="literal",start=t["start"],
+                               chunk=c["ch"],pos=t["start"]-bs,
+                               lb=-1,span=1,match=None,slot=-1,
+                               lh=-1,ls=-1,extra=0,repeat=False,
+                               sym_kind="literal",
+                               literals=[(t["start"],t["tok"])])
+                    detail=t["tok"]
+                else:
+                    mlens.append(t["ml"]); odists.append(t["of"])
+                    if kind=="rep":
+                        n_rep+=1; rep_bits+=charge
+                        rep_slots.append(t["slot"])
+                    else:
+                        n_explicit+=1; explicit_bits+=charge
+                    e_out=dict(kind="match",start=t["start"],
+                               chunk=c["ch"],pos=t["start"]-bs,
+                               lb=t["slot"],span=t["ml"],
+                               match=(t["ml"],t["of"]),
+                               slot=t["slot"],lh=t["ml"],ls=t["of"],
+                               extra=0,repeat=(kind=="rep"),
+                               sym_kind=kind,literals=[])
+                    detail=[t["ml"],t["of"],t["slot"]]
+                e_out["charge"]=charge; e_out["mask_share"]=0.0
+                e_out["header_share"]=hdr_share; e_out["tag"]=0.0
+                e_out["lit_charge"]=(charge if kind=="literal"
+                                     else 0)
+                elems.append(e_out); cum+=charge+hdr_share
+                if collect:
+                    elems_out.append(
+                        [len(elems),c["ch"],kind,t["start"]+1,
+                         t["span"],detail,charge,
+                         r(charge+hdr_share),r(cum)])
+                    cov=tokens[t["start"]:t["start"]+t["span"]]
+                    per=charge/t["span"] if t["span"] else 0.0
+                    for a in cov:
+                        attr[a]=attr.get(a,0.0)+per+pos_extra
+                    for a in set(cov):
+                        tok_contains[a]=tok_contains.get(a,0)+1
+                    if kind!="literal":
+                        for a in cov:
+                            match_cov[a]=match_cov.get(a,0)+1
+        if collect:
+            dec_ok=bool(dec_ok and covered==N)
+        n_match=n_rep+n_explicit
+        def _dist(vals,denom):
+            cnt=collections.Counter(vals)
+            return [[k,cnt[k],r(div(cnt[k],denom))]
+                    for k in sorted(cnt)]
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=control_total,
+                    lit_payload_total=lit_payload_total,
+                    short_total=short_total,long_total=long_total,
+                    extra_total=payload,
+                    lit_main_total=lit_bits,
+                    match_main_total=rep_bits+explicit_bits,
+                    n_short=n_rep,n_long=n_explicit,
+                    n_blocks=n_chunks,block_size=chunk_size,
+                    block_sizes=block_sizes,
+                    block_starts=block_starts,
+                    block_headers=block_headers,
+                    n_chunks=n_chunks,chunk_profile=chunk_profile,
+                    lb_dist=_dist(rep_slots,len(rep_slots)),
+                    lh_dist=_dist(mlens,len(mlens)),
+                    ls_dist=_dist(odists,len(odists)),
+                    extra_dist=_dist([c["payload"]
+                                      for c in chunks],n_chunks),
+                    main_len_dist=_dist(
+                        [e["charge"] for e in elems],n_elem),
+                    len_len_dist=_dist(
+                        [c["hdr"] for c in chunks],n_chunks),
+                    distinct_main=len(set(odists)),
+                    distinct_len=len(set(mlens)),
+                    header_per_chunk=(block_headers[0]
+                                      if block_headers else 0),
+                    elems=elems_out,raw_elems=elems,parse=[],
+                    dec_ok=dec_ok,covered=covered,consumed=B,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_elem,n_lit_elem=n_lit,
+                    n_lit=n_lit,n_match=n_match,
+                    alpha=sorted(fr),lit_lens=lit_lens,
+                    mlens=mlens,odists=odists,
+                    rep_slots=rep_slots,cov_lit=cov_lit,
+                    n_unc_chunks=sum(c["choice"] for c in chunks),
+                    n_lzma_chunks=sum(1-c["choice"]
+                                      for c in chunks),
+                    stream_total=stream_hdr+footer,
+                    block_hdr=block_hdr,
+                    chunk_hdr_total=chunk_hdr_total,
+                    end_ctrl=end_ctrl,padding=padding,
+                    check=check,index_bits=index_bits,
+                    footer=footer,end_bits=end_bits,
+                    rep_bits=rep_bits,explicit_bits=explicit_bits,
+                    overhead=header)
+
+    _LEN_BASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258]
+    _LEN_EXTRA=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0]
+    _DIST_BASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577]
+    _DIST_EXTRA=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13]
+    def _len_sym(ml):
+        for i in range(28,-1,-1):
+            if ml>=_LEN_BASE[i]:
+                return 257+i,_LEN_EXTRA[i]
+        return 257,0
+    def _dist_sym(of):
+        for i in range(29,-1,-1):
+            if of>=_DIST_BASE[i]:
+                return i,_DIST_EXTRA[i]
+        return 0,0
+    def _gzip_encode(tokens,W=32768,min_match=3,max_match=258,
+                     overlap=True,lazy=False,tie_largest=False,
+                     mode="dynamic",container_excluded=False,
+                     header_excluded=False,trailer_excluded=False,
+                     table_excluded=False,member_size=None,
+                     fname_extra=0,no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        fr=collections.Counter(tokens); V=len(fr)
+        Wlit=(max(1,clog2(V)) if V else 0)
+        alpha=sorted(fr); aidx={a:i for i,a in enumerate(alpha)}
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i,bs,be):
+            if i<=bs or i+1>=be: return (0,0)
+            maxell=min(max_match,be-i)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(bs,i-W,i-32768))
+            hi=_bisect4.bisect_left(cand,i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest
+                 else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                if dist>32768: continue
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<min_match: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        def split_ml(ell):
+            parts=[]
+            while ell>258:
+                take=258 if ell-258>=3 else ell-3
+                parts.append(take); ell-=take
+            if ell>=3: parts.append(ell)
+            return parts
+        ms=member_size or (N if N else 1)
+        members=[]
+        for bs in range(0,N,ms) if N else [0]:
+            be=min(N,bs+ms)
+            toks=[]; i=bs
+            while i<be:
+                ell,dist=((0,0) if (no_matches or mode in
+                          ("stored","static"))
+                          else best_match(i,bs,be))
+                take=ell>=max(min_match,3)
+                if take and lazy and i+1<be:
+                    nell,_nd=best_match(i+1,bs,be)
+                    if nell>=max(min_match,3) and nell>=ell+1:
+                        take=False
+                if take:
+                    for part in split_ml(ell):
+                        toks.append(dict(kind="match",start=i,
+                                         span=part,ml=part,of=dist))
+                    i+=ell
+                else:
+                    toks.append(dict(kind="literal",start=i,span=1,
+                                     ml=0,of=0,tok=tokens[i]))
+                    i+=1
+            members.append((bs,be,toks))
+        # per-member Huffman / charges
+        B=0; payload=0; header_total=0
+        control_total=0; lit_payload_total=0; short_total=0
+        elems=[]; elems_out=[]; chunk_profile=[]
+        lit_counts=collections.Counter(); lit_lens={}
+        attr={}; tok_contains={}; match_cov={}
+        mlens=[]; odists=[]; len_syms=[]; dist_syms=[]
+        rle_syms=[]; huff_lens_used=[]; extra_bits_list=[]
+        n_lit=0; n_match=0; n_short=0; n_long=0; cov_lit=0
+        lit_bits=0; match_bits=0; eob_bits_total=0
+        dec_ok=True; covered=0
+        n_elem=sum(len(t) for _,_,t in members)
+        # first pass charges to get header for share
+        member_data=[]
+        for bs,be,toks in members:
+            positions=be-bs
+            if mode=="stored":
+                block_hdr=3; table=0; pad=(-3)%8
+                tok_bits=positions*Wlit; eob=0
+                ll_lens={}; d_lens={}
+                for t in toks: t["charge"]=Wlit
+            else:
+                ll_freq={s:0 for s in range(286)}
+                d_freq={s:0 for s in range(30)}
+                for t in toks:
+                    if t["kind"]=="literal":
+                        ll_freq[aidx[t["tok"]]]+=1
+                    else:
+                        ls,le=_len_sym(t["ml"]); ds,de=_dist_sym(t["of"])
+                        t["lsym"]=ls; t["lextra"]=le
+                        t["dsym"]=ds; t["dextra"]=de
+                        ll_freq[ls]+=1; d_freq[ds]+=1
+                ll_freq[256]=1
+                if mode=="fixed":
+                    ll_lens={s:(8 if s<144 else 9 if s<256 else
+                                7 if s<280 else 8)
+                             for s in range(286)}
+                    d_lens={s:5 for s in range(30)}
+                    block_hdr=3; table=0; rle=[]
+                else:
+                    ll_lens=_pm_lengths_alpha(list(range(286)),
+                                              ll_freq,15)
+                    d_lens=_pm_lengths_alpha(list(range(30)),
+                                             d_freq,15)
+                    seq_lens=([ll_lens[s] for s in range(286)]
+                              +[d_lens[s] for s in range(30)])
+                    rle=[]; j=0
+                    while j<len(seq_lens):
+                        v=seq_lens[j]; run=1
+                        while (j+run<len(seq_lens)
+                               and seq_lens[j+run]==v):
+                            run+=1
+                        if v==0 and run>=11:
+                            take=min(run,138)
+                            rle.append((18,7)); j+=take
+                        elif v==0 and run>=3:
+                            take=min(run,10)
+                            rle.append((17,3)); j+=take
+                        elif j>0 and run>=3:
+                            # first emitted literally below via
+                            # handling: emit one literal then repeats
+                            rle.append((v,0)); j+=1; run-=1
+                            while run>=3:
+                                take=min(run,6)
+                                rle.append((16,2)); j+=take
+                                run-=take
+                            for _ in range(run):
+                                rle.append((v,0)); j+=1
+                        else:
+                            rle.append((v,0)); j+=1
+                    cl_freq={s:0 for s in range(19)}
+                    for s,_e in rle: cl_freq[s]+=1
+                    cl_lens=_pm_lengths_alpha(list(range(19)),
+                                              cl_freq,7)
+                    table=sum(cl_lens[s]+e for s,e in rle)
+                    block_hdr=3+5+5+4+19*3
+                tok_bits=0
+                for t in toks:
+                    if t["kind"]=="literal":
+                        t["charge"]=ll_lens[aidx[t["tok"]]]
+                    else:
+                        t["charge"]=(ll_lens[t["lsym"]]+t["lextra"]
+                                     +d_lens[t["dsym"]]
+                                     +t["dextra"])
+                    tok_bits+=t["charge"]
+                eob=ll_lens[256]
+                pad=(-(block_hdr+table+tok_bits+eob))%8
+            gz_hdr=80+fname_extra; trailer=64
+            if container_excluded:
+                mB=block_hdr+table+tok_bits+eob+pad
+                m_control=0; m_litpay=block_hdr+table
+                m_short=pad
+            else:
+                mB=gz_hdr+block_hdr+table+tok_bits+eob+pad+trailer
+                m_control=gz_hdr+trailer
+                m_litpay=block_hdr+table; m_short=pad
+                if header_excluded:
+                    mB-=gz_hdr; m_control-=gz_hdr
+                if trailer_excluded:
+                    mB-=trailer; m_control-=trailer
+                if table_excluded:
+                    mB-=table; m_litpay-=table
+            member_data.append(dict(bs=bs,be=be,toks=toks,
+                block_hdr=block_hdr,table=table,pad=pad,
+                tok_bits=tok_bits,eob=eob,B=mB,
+                payload=tok_bits+eob,control=m_control,
+                litpay=m_litpay,short=m_short,
+                ll_lens=ll_lens,d_lens=d_lens,
+                rle=(rle if mode not in ("stored","fixed")
+                     else [])))
+            B+=mB; payload+=tok_bits+eob
+            control_total+=m_control; lit_payload_total+=m_litpay
+            short_total+=m_short; eob_bits_total+=eob
+        header=B-payload
+        hdr_share=(header/n_elem if n_elem else 0.0)
+        cum=0.0
+        for mi,md in enumerate(member_data):
+            bs,be,toks=md["bs"],md["be"],md["toks"]
+            positions=be-bs
+            c_lit=sum(1 for t in toks if t["kind"]=="literal")
+            c_match=len(toks)-c_lit
+            c_covmatch=sum(t["ml"] for t in toks
+                           if t["kind"]=="match")
+            chunk_profile.append(
+                [mi,bs+1,be,len(toks),positions,0,0,
+                 md["block_hdr"]+md["table"],md["payload"],
+                 (8+8*positions)-md["B"],c_lit,c_match,0,
+                 c_lit,c_covmatch])
+            if collect:
+                rec=[]
+                for t in toks:
+                    if t["kind"]=="literal":
+                        rec.append(t["tok"])
+                    else:
+                        for k in range(t["ml"]):
+                            rec.append(rec[len(rec)-t["of"]])
+                dec_ok=bool(dec_ok and rec==tokens[bs:be])
+                covered+=positions
+            pos_extra=((header+eob_bits_total)/N if N else 0.0)
+            for s,_e in md["rle"]: rle_syms.append(s)
+            if md["ll_lens"]:
+                huff_lens_used += [md["ll_lens"][s]
+                                   for s in range(286)
+                                   if md["ll_lens"][s]>0]
+            for t in toks:
+                kind=t["kind"]; charge=t["charge"]
+                if kind=="literal":
+                    n_lit+=1; cov_lit+=1; lit_bits+=charge
+                    lit_counts[t["tok"]]+=1
+                    lit_lens[t["tok"]]=charge
+                    detail=t["tok"]
+                    e_out=dict(kind="literal",start=t["start"],
+                               chunk=mi,pos=t["start"]-bs,lb=-1,
+                               span=1,match=None,slot=-1,lh=-1,
+                               ls=-1,extra=0,repeat=False,
+                               sym_kind="literal",
+                               literals=[(t["start"],t["tok"])])
+                else:
+                    n_match+=1; match_bits+=charge
+                    mlens.append(t["ml"]); odists.append(t["of"])
+                    if t["ml"]<=10: n_short+=1
+                    else: n_long+=1
+                    if "lsym" in t:
+                        len_syms.append(t["lsym"])
+                        dist_syms.append(t["dsym"])
+                        extra_bits_list.append(t["lextra"]
+                                               +t["dextra"])
+                    detail=[t["ml"],t["of"],t.get("lsym",-1),
+                            t.get("dsym",-1)]
+                    e_out=dict(kind="match",start=t["start"],
+                               chunk=mi,pos=t["start"]-bs,
+                               lb=t.get("lsym",-1),span=t["ml"],
+                               match=(t["ml"],t["of"]),
+                               slot=t.get("dsym",-1),lh=t["ml"],
+                               ls=t["of"],
+                               extra=t.get("lextra",0)
+                                     +t.get("dextra",0),
+                               repeat=False,sym_kind="match",
+                               literals=[])
+                e_out["charge"]=charge; e_out["mask_share"]=0.0
+                e_out["header_share"]=hdr_share; e_out["tag"]=0.0
+                e_out["lit_charge"]=(charge if kind=="literal"
+                                     else 0)
+                elems.append(e_out); cum+=charge+hdr_share
+                if collect:
+                    elems_out.append(
+                        [len(elems),mi,kind,t["start"]+1,
+                         t["span"],detail,charge,
+                         r(charge+hdr_share),r(cum)])
+                    cov=tokens[t["start"]:t["start"]+t["span"]]
+                    per=charge/t["span"] if t["span"] else 0.0
+                    for a in cov:
+                        attr[a]=attr.get(a,0.0)+per+pos_extra
+                    for a in set(cov):
+                        tok_contains[a]=tok_contains.get(a,0)+1
+                    if kind!="literal":
+                        for a in cov:
+                            match_cov[a]=match_cov.get(a,0)+1
+        if collect:
+            dec_ok=bool(dec_ok and covered==N)
+        def _dist(vals,denom):
+            cnt=collections.Counter(vals)
+            return [[k,cnt[k],r(div(cnt[k],denom))]
+                    for k in sorted(cnt)]
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=control_total,
+                    lit_payload_total=lit_payload_total,
+                    short_total=short_total,long_total=0,
+                    extra_total=payload,
+                    lit_main_total=lit_bits,
+                    match_main_total=match_bits,
+                    n_short=n_short,n_long=n_long,
+                    n_blocks=len(member_data),
+                    block_size=ms,
+                    block_sizes=[md["be"]-md["bs"]
+                                 for md in member_data],
+                    block_starts=[md["bs"] for md in member_data],
+                    block_headers=[md["block_hdr"]+md["table"]
+                                   +md["control"]
+                                   for md in member_data],
+                    n_chunks=len(member_data),
+                    chunk_profile=chunk_profile,
+                    lb_dist=_dist(len_syms,len(len_syms)),
+                    lh_dist=_dist(mlens,len(mlens)),
+                    ls_dist=_dist(dist_syms,len(dist_syms)),
+                    extra_dist=_dist(rle_syms,len(rle_syms)),
+                    main_len_dist=_dist(
+                        [e["charge"] for e in elems],n_elem),
+                    len_len_dist=_dist(huff_lens_used,
+                                       len(huff_lens_used)),
+                    distinct_main=len(set(dist_syms)),
+                    distinct_len=len(set(len_syms)),
+                    header_per_chunk=(member_data[0]["block_hdr"]
+                                      +member_data[0]["table"]
+                                      if member_data else 0),
+                    elems=elems_out,raw_elems=elems,parse=[],
+                    dec_ok=dec_ok,covered=covered,consumed=B,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_elem,n_lit_elem=n_lit,
+                    n_lit=n_lit,n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens,
+                    mlens=mlens,odists=odists,
+                    rep_slots=[],cov_lit=cov_lit,
+                    n_unc_chunks=0,
+                    n_lzma_chunks=len(member_data),
+                    eob_bits=eob_bits_total,
+                    table_total=sum(md["table"]
+                                    for md in member_data),
+                    block_hdr_total=sum(md["block_hdr"]
+                                        for md in member_data),
+                    padding=short_total,
+                    overhead=header)
+    _LEN_BASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258]
+    _LEN_EXTRA=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0]
+    _DIST_BASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577]
+    _DIST_EXTRA=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13]
+    def _len_sym(ml):
+        for i in range(28,-1,-1):
+            if ml>=_LEN_BASE[i]:
+                return 257+i,_LEN_EXTRA[i]
+        return 257,0
+    def _dist_sym(of):
+        for i in range(29,-1,-1):
+            if of>=_DIST_BASE[i]:
+                return i,_DIST_EXTRA[i]
+        return 0,0
+    def _zlib_encode(tokens,W=32768,min_match=3,max_match=258,
+                     overlap=True,lazy=False,tie_largest=False,
+                     mode="dynamic",container_excluded=False,
+                     header_excluded=False,trailer_excluded=False,
+                     table_excluded=False,member_size=None,
+                     fname_extra=0,fdict=False,flevel=2,cinfo=7,no_matches=False,collect=True):
+        tokens=list(tokens); N=len(tokens)
+        W=min(W,1<<(cinfo+8))
+        fr=collections.Counter(tokens); V=len(fr)
+        Wlit=(max(1,clog2(V)) if V else 0)
+        alpha=sorted(fr); aidx={a:i for i,a in enumerate(alpha)}
+        pair_pos={}
+        for j in range(N-1):
+            pair_pos.setdefault((tokens[j],tokens[j+1]),[]).append(j)
+        def best_match(i,bs,be):
+            if i<=bs or i+1>=be: return (0,0)
+            maxell=min(max_match,be-i)
+            cand=pair_pos.get((tokens[i],tokens[i+1]),[])
+            lo=_bisect4.bisect_left(cand,max(bs,i-W,i-32768))
+            hi=_bisect4.bisect_left(cand,i)
+            best_ell=0; best_dist=0
+            rng=(range(lo,hi) if tie_largest
+                 else range(hi-1,lo-1,-1))
+            for ci in rng:
+                s=cand[ci]; dist=i-s
+                if dist>32768: continue
+                cap=maxell if overlap else min(maxell,dist)
+                if cap<min_match: continue
+                ell=2
+                while ell<cap and tokens[i+ell]==tokens[s+ell]:
+                    ell+=1
+                if ell>best_ell:
+                    best_ell=ell; best_dist=dist
+                    if best_ell>=maxell and not tie_largest: break
+            return (best_ell,best_dist)
+        def split_ml(ell):
+            parts=[]
+            while ell>258:
+                take=258 if ell-258>=3 else ell-3
+                parts.append(take); ell-=take
+            if ell>=3: parts.append(ell)
+            return parts
+        ms=member_size or (N if N else 1)
+        members=[]
+        for bs in range(0,N,ms) if N else [0]:
+            be=min(N,bs+ms)
+            toks=[]; i=bs
+            while i<be:
+                ell,dist=((0,0) if (no_matches or mode in
+                          ("stored","static"))
+                          else best_match(i,bs,be))
+                take=ell>=max(min_match,3)
+                if take and lazy and i+1<be:
+                    nell,_nd=best_match(i+1,bs,be)
+                    if nell>=max(min_match,3) and nell>=ell+1:
+                        take=False
+                if take:
+                    for part in split_ml(ell):
+                        toks.append(dict(kind="match",start=i,
+                                         span=part,ml=part,of=dist))
+                    i+=ell
+                else:
+                    toks.append(dict(kind="literal",start=i,span=1,
+                                     ml=0,of=0,tok=tokens[i]))
+                    i+=1
+            members.append((bs,be,toks))
+        # per-member Huffman / charges
+        B=0; payload=0; header_total=0
+        control_total=0; lit_payload_total=0; short_total=0
+        elems=[]; elems_out=[]; chunk_profile=[]
+        lit_counts=collections.Counter(); lit_lens={}
+        attr={}; tok_contains={}; match_cov={}
+        mlens=[]; odists=[]; len_syms=[]; dist_syms=[]
+        rle_syms=[]; huff_lens_used=[]; extra_bits_list=[]
+        n_lit=0; n_match=0; n_short=0; n_long=0; cov_lit=0
+        lit_bits=0; match_bits=0; eob_bits_total=0
+        dec_ok=True; covered=0
+        n_elem=sum(len(t) for _,_,t in members)
+        # first pass charges to get header for share
+        member_data=[]
+        for bs,be,toks in members:
+            positions=be-bs
+            if mode=="stored":
+                block_hdr=3; table=0; pad=(-3)%8
+                tok_bits=positions*Wlit; eob=0
+                ll_lens={}; d_lens={}
+                for t in toks: t["charge"]=Wlit
+            else:
+                ll_freq={s:0 for s in range(286)}
+                d_freq={s:0 for s in range(30)}
+                for t in toks:
+                    if t["kind"]=="literal":
+                        ll_freq[aidx[t["tok"]]]+=1
+                    else:
+                        ls,le=_len_sym(t["ml"]); ds,de=_dist_sym(t["of"])
+                        t["lsym"]=ls; t["lextra"]=le
+                        t["dsym"]=ds; t["dextra"]=de
+                        ll_freq[ls]+=1; d_freq[ds]+=1
+                ll_freq[256]=1
+                if mode=="fixed":
+                    ll_lens={s:(8 if s<144 else 9 if s<256 else
+                                7 if s<280 else 8)
+                             for s in range(286)}
+                    d_lens={s:5 for s in range(30)}
+                    block_hdr=3; table=0; rle=[]
+                else:
+                    ll_lens=_pm_lengths_alpha(list(range(286)),
+                                              ll_freq,15)
+                    d_lens=_pm_lengths_alpha(list(range(30)),
+                                             d_freq,15)
+                    seq_lens=([ll_lens[s] for s in range(286)]
+                              +[d_lens[s] for s in range(30)])
+                    rle=[]; j=0
+                    while j<len(seq_lens):
+                        v=seq_lens[j]; run=1
+                        while (j+run<len(seq_lens)
+                               and seq_lens[j+run]==v):
+                            run+=1
+                        if v==0 and run>=11:
+                            take=min(run,138)
+                            rle.append((18,7)); j+=take
+                        elif v==0 and run>=3:
+                            take=min(run,10)
+                            rle.append((17,3)); j+=take
+                        elif j>0 and run>=3:
+                            # first emitted literally below via
+                            # handling: emit one literal then repeats
+                            rle.append((v,0)); j+=1; run-=1
+                            while run>=3:
+                                take=min(run,6)
+                                rle.append((16,2)); j+=take
+                                run-=take
+                            for _ in range(run):
+                                rle.append((v,0)); j+=1
+                        else:
+                            rle.append((v,0)); j+=1
+                    cl_freq={s:0 for s in range(19)}
+                    for s,_e in rle: cl_freq[s]+=1
+                    cl_lens=_pm_lengths_alpha(list(range(19)),
+                                              cl_freq,7)
+                    table=sum(cl_lens[s]+e for s,e in rle)
+                    block_hdr=3+5+5+4+19*3
+                tok_bits=0
+                for t in toks:
+                    if t["kind"]=="literal":
+                        t["charge"]=ll_lens[aidx[t["tok"]]]
+                    else:
+                        t["charge"]=(ll_lens[t["lsym"]]+t["lextra"]
+                                     +d_lens[t["dsym"]]
+                                     +t["dextra"])
+                    tok_bits+=t["charge"]
+                eob=ll_lens[256]
+                pad=(-(block_hdr+table+tok_bits+eob))%8
+            gz_hdr=16+(32 if fdict else 0)+fname_extra; trailer=32
+            if container_excluded:
+                mB=block_hdr+table+tok_bits+eob+pad
+                m_control=0; m_litpay=block_hdr+table
+                m_short=pad
+            else:
+                mB=gz_hdr+block_hdr+table+tok_bits+eob+pad+trailer
+                m_control=gz_hdr+trailer
+                m_litpay=block_hdr+table; m_short=pad
+                if header_excluded:
+                    mB-=gz_hdr; m_control-=gz_hdr
+                if trailer_excluded:
+                    mB-=trailer; m_control-=trailer
+                if table_excluded:
+                    mB-=table; m_litpay-=table
+            member_data.append(dict(bs=bs,be=be,toks=toks,
+                block_hdr=block_hdr,table=table,pad=pad,
+                tok_bits=tok_bits,eob=eob,B=mB,
+                payload=tok_bits+eob,control=m_control,
+                litpay=m_litpay,short=m_short,
+                ll_lens=ll_lens,d_lens=d_lens,
+                rle=(rle if mode not in ("stored","fixed")
+                     else [])))
+            B+=mB; payload+=tok_bits+eob
+            control_total+=m_control; lit_payload_total+=m_litpay
+            short_total+=m_short; eob_bits_total+=eob
+        header=B-payload
+        hdr_share=(header/n_elem if n_elem else 0.0)
+        cum=0.0
+        for mi,md in enumerate(member_data):
+            bs,be,toks=md["bs"],md["be"],md["toks"]
+            positions=be-bs
+            c_lit=sum(1 for t in toks if t["kind"]=="literal")
+            c_match=len(toks)-c_lit
+            c_covmatch=sum(t["ml"] for t in toks
+                           if t["kind"]=="match")
+            chunk_profile.append(
+                [mi,bs+1,be,len(toks),positions,0,0,
+                 md["block_hdr"]+md["table"],md["payload"],
+                 (8+8*positions)-md["B"],c_lit,c_match,0,
+                 c_lit,c_covmatch])
+            if collect:
+                rec=[]
+                for t in toks:
+                    if t["kind"]=="literal":
+                        rec.append(t["tok"])
+                    else:
+                        for k in range(t["ml"]):
+                            rec.append(rec[len(rec)-t["of"]])
+                dec_ok=bool(dec_ok and rec==tokens[bs:be])
+                covered+=positions
+            pos_extra=((header+eob_bits_total)/N if N else 0.0)
+            for s,_e in md["rle"]: rle_syms.append(s)
+            if md["ll_lens"]:
+                huff_lens_used += [md["ll_lens"][s]
+                                   for s in range(286)
+                                   if md["ll_lens"][s]>0]
+            for t in toks:
+                kind=t["kind"]; charge=t["charge"]
+                if kind=="literal":
+                    n_lit+=1; cov_lit+=1; lit_bits+=charge
+                    lit_counts[t["tok"]]+=1
+                    lit_lens[t["tok"]]=charge
+                    detail=t["tok"]
+                    e_out=dict(kind="literal",start=t["start"],
+                               chunk=mi,pos=t["start"]-bs,lb=-1,
+                               span=1,match=None,slot=-1,lh=-1,
+                               ls=-1,extra=0,repeat=False,
+                               sym_kind="literal",
+                               literals=[(t["start"],t["tok"])])
+                else:
+                    n_match+=1; match_bits+=charge
+                    mlens.append(t["ml"]); odists.append(t["of"])
+                    if t["ml"]<=10: n_short+=1
+                    else: n_long+=1
+                    if "lsym" in t:
+                        len_syms.append(t["lsym"])
+                        dist_syms.append(t["dsym"])
+                        extra_bits_list.append(t["lextra"]
+                                               +t["dextra"])
+                    detail=[t["ml"],t["of"],t.get("lsym",-1),
+                            t.get("dsym",-1)]
+                    e_out=dict(kind="match",start=t["start"],
+                               chunk=mi,pos=t["start"]-bs,
+                               lb=t.get("lsym",-1),span=t["ml"],
+                               match=(t["ml"],t["of"]),
+                               slot=t.get("dsym",-1),lh=t["ml"],
+                               ls=t["of"],
+                               extra=t.get("lextra",0)
+                                     +t.get("dextra",0),
+                               repeat=False,sym_kind="match",
+                               literals=[])
+                e_out["charge"]=charge; e_out["mask_share"]=0.0
+                e_out["header_share"]=hdr_share; e_out["tag"]=0.0
+                e_out["lit_charge"]=(charge if kind=="literal"
+                                     else 0)
+                elems.append(e_out); cum+=charge+hdr_share
+                if collect:
+                    elems_out.append(
+                        [len(elems),mi,kind,t["start"]+1,
+                         t["span"],detail,charge,
+                         r(charge+hdr_share),r(cum)])
+                    cov=tokens[t["start"]:t["start"]+t["span"]]
+                    per=charge/t["span"] if t["span"] else 0.0
+                    for a in cov:
+                        attr[a]=attr.get(a,0.0)+per+pos_extra
+                    for a in set(cov):
+                        tok_contains[a]=tok_contains.get(a,0)+1
+                    if kind!="literal":
+                        for a in cov:
+                            match_cov[a]=match_cov.get(a,0)+1
+        if collect:
+            dec_ok=bool(dec_ok and covered==N)
+        def _dist(vals,denom):
+            cnt=collections.Counter(vals)
+            return [[k,cnt[k],r(div(cnt[k],denom))]
+                    for k in sorted(cnt)]
+        return dict(N=N,V=V,B=B,bpt=div(B,N),header=header,
+                    payload=payload,Wlit=Wlit,
+                    control_total=control_total,
+                    lit_payload_total=lit_payload_total,
+                    short_total=short_total,long_total=0,
+                    extra_total=payload,
+                    lit_main_total=lit_bits,
+                    match_main_total=match_bits,
+                    n_short=n_short,n_long=n_long,
+                    n_blocks=len(member_data),
+                    block_size=ms,
+                    block_sizes=[md["be"]-md["bs"]
+                                 for md in member_data],
+                    block_starts=[md["bs"] for md in member_data],
+                    block_headers=[md["block_hdr"]+md["table"]
+                                   +md["control"]
+                                   for md in member_data],
+                    n_chunks=len(member_data),
+                    chunk_profile=chunk_profile,
+                    lb_dist=_dist(len_syms,len(len_syms)),
+                    lh_dist=_dist(mlens,len(mlens)),
+                    ls_dist=_dist(dist_syms,len(dist_syms)),
+                    extra_dist=_dist(rle_syms,len(rle_syms)),
+                    main_len_dist=_dist(
+                        [e["charge"] for e in elems],n_elem),
+                    len_len_dist=_dist(huff_lens_used,
+                                       len(huff_lens_used)),
+                    distinct_main=len(set(dist_syms)),
+                    distinct_len=len(set(len_syms)),
+                    header_per_chunk=(member_data[0]["block_hdr"]
+                                      +member_data[0]["table"]
+                                      if member_data else 0),
+                    elems=elems_out,raw_elems=elems,parse=[],
+                    dec_ok=dec_ok,covered=covered,consumed=B,
+                    attr=attr,tok_contains=tok_contains,
+                    match_cov=match_cov,lit_counts=lit_counts,
+                    n_elem=n_elem,n_lit_elem=n_lit,
+                    n_lit=n_lit,n_match=n_match,
+                    alpha=alpha,lit_lens=lit_lens,
+                    mlens=mlens,odists=odists,
+                    rep_slots=[],cov_lit=cov_lit,
+                    n_unc_chunks=0,
+                    n_lzma_chunks=len(member_data),
+                    eob_bits=eob_bits_total,
+                    table_total=sum(md["table"]
+                                    for md in member_data),
+                    block_hdr_total=sum(md["block_hdr"]
+                                        for md in member_data),
+                    padding=short_total,
+                    cmf=((cinfo<<4)|8),
+                    flg=((flevel<<6)|(32 if fdict else 0)
+                         +((-( (((cinfo<<4)|8)*256)
+                              +((flevel<<6)|(32 if fdict else 0)))
+                           )%31)),
+                    overhead=header)
+    def snappy_total_fast(tokens):
+        return _snappy_encode(tokens,collect=False)["B"]
+    def lzo_total_fast(tokens):
+        return _lzo_encode(tokens,collect=False)["B"]
+    def lzma_total_fast(tokens):
+        return _lzma_encode(tokens,collect=False)["B"]
+    def lzf_total_fast(tokens):
+        return _lzf_encode(tokens,collect=False)["B"]
+    def lzjb_total_fast(tokens):
+        return _lzjb_encode(tokens,collect=False)["B"]
+    def lzrw_total_fast(tokens):
+        return _lzrw_encode(tokens,collect=False)["B"]
+    def lznt1_total_fast(tokens):
+        return _lznt1_encode(tokens,collect=False)["B"]
+    def lzx_total_fast(tokens):
+        return _lzx_encode(tokens,collect=False)["B"]
+    def bzip2_total_fast(tokens):
+        return _bzip2_encode(tokens,collect=False)["B"]
+    def xz_total_fast(tokens):
+        return _xz_encode(tokens,collect=False)["B"]
+    def gzip_total_fast(tokens):
+        return _gzip_encode(tokens,collect=False)["B"]
+    def zlib_total_fast(tokens):
+        return _zlib_encode(tokens,collect=False)["B"]
+    def lz4_total_fast(tokens):
+        return _lz4_encode(tokens,collect=False)["B"]
+    prim_lz4=_lz4_encode(seq,collect=False)
+    B_lz4tot=prim_lz4["B"]; bpt_lz4=prim_lz4["bpt"]
+    prim_z=_zstd_encode(seq,collect=False)
+    B_z=prim_z["B"]; bpt_z=prim_z["bpt"]
+    prim_snappy=_snappy_encode(seq,collect=False)
+    B_snappy_tot=prim_snappy["B"]; bpt_snappy_tot=prim_snappy["bpt"]
+    prim_lzo=_lzo_encode(seq,collect=False)
+    B_lzo_tot=prim_lzo["B"]; bpt_lzo_tot=prim_lzo["bpt"]
+    prim_lzma=_lzma_encode(seq,collect=False)
+    B_lzma_tot=prim_lzma["B"]; bpt_lzma_tot=prim_lzma["bpt"]
+    prim_lzf=_lzf_encode(seq,collect=False)
+    B_lzf_tot=prim_lzf["B"]; bpt_lzf_tot=prim_lzf["bpt"]
+    prim_lzjb=_lzjb_encode(seq,collect=False)
+    B_lzjb_tot=prim_lzjb["B"]; bpt_lzjb_tot=prim_lzjb["bpt"]
+    prim_lzrw=_lzrw_encode(seq,collect=False)
+    B_lzrw_tot=prim_lzrw["B"]; bpt_lzrw_tot=prim_lzrw["bpt"]
+    prim_lznt1=_lznt1_encode(seq,collect=False)
+    B_lznt1_tot=prim_lznt1["B"]; bpt_lznt1_tot=prim_lznt1["bpt"]
+    prim_lzx_tot=_lzx_encode(seq,collect=False)
+    B_lzx_tot=prim_lzx_tot["B"]; bpt_lzx_tot=prim_lzx_tot["bpt"]
+    prim_bzip2_tot=_bzip2_encode(seq,collect=False)
+    B_bzip2_tot=prim_bzip2_tot["B"]; bpt_bzip2_tot=prim_bzip2_tot["bpt"]
+    prim_xz_tot=_xz_encode(seq,collect=False)
+    B_xz_tot=prim_xz_tot["B"]; bpt_xz_tot=prim_xz_tot["bpt"]
+    prim_gzip_tot=_gzip_encode(seq,collect=False)
+    B_gzip_tot=prim_gzip_tot["B"]; bpt_gzip=prim_gzip_tot["bpt"]
+    prim=_zlib_encode(seq)
+    B_zlib=prim["B"]; bpt_zlib=prim["bpt"]
+    header_zlib=prim["header"]; payload_zlib=prim["payload"]
+    B_brotli_tot=brotli_total_fast(seq); bpt_brotli=div(B_brotli_tot,total)
+    B_deflate_tot=_deflate_total(seq); bpt_deflate=div(B_deflate_tot,total)
+    B_lzss_tot=_lzss_total(seq); bpt_lzss=div(B_lzss_tot,total)
+    B_lzwtot=_lzw_total(seq); bpt_lzw=div(B_lzwtot,total)
+    B_lz77tot=_lz77_total(seq); bpt_lz77=div(B_lz77tot,total)
+    attr_bits={a:prim["attr"].get(a,0.0) for a in freq}
+    first_pos_map={}
+    for _pos,_t in enumerate(seq,1):
+        if _t not in first_pos_map: first_pos_map[_t]=_pos
+    first_pos_map={a:first_pos_map.get(a,0) for a in freq}
+    lit_count_map={a:prim["tok_contains"].get(a,0) for a in freq}
+    cov_count_map={a:prim["match_cov"].get(a,0) for a in freq}
+    _elems=prim["elems"]; _raw=prim["raw_elems"]
+    _lits=[e for e in _raw if e["kind"]=="literal"]
+    _matches=[e for e in _raw if e["kind"]=="match"]
+    def _stats5(vals):
+        if not vals: return [0.0,0.0,0,0,0.0]
+        return [r(mean(vals)),r(q(vals,0.5)),min(vals),max(vals),
+                r(pstd(vals))]
+    _bsizes=prim["block_sizes"]
+    _llens=_bsizes
+    _mlens=list(prim["mlens"])
+    _odists=list(prim["odists"])
+    def _dist_rows(vals,denom):
+        cnt=collections.Counter(vals)
+        return [[v,cnt[v],r(div(cnt[v],denom))] for v in sorted(cnt)]
+    ll_dist=_dist_rows([p[3] for p in prim["chunk_profile"]],prim["n_blocks"])
+    ml_dist=_dist_rows(_mlens,len(_mlens))
+    of_dist=_dist_rows(_odists,len(_odists))
+    ll_class=[prim["n_short"],prim["n_long"],0,prim["n_blocks"]]
+    ml_class=[sum(1 for v in _mlens if v==3),
+              sum(1 for v in _mlens if v==4),
+              sum(1 for v in _mlens if 5<=v<=6),
+              sum(1 for v in _mlens if 7<=v<=12),
+              sum(1 for v in _mlens if 13<=v<=32),
+              sum(1 for v in _mlens if v>=33)]
+    of_class=[sum(1 for v in _odists if v==1),
+              sum(1 for v in _odists if 2<=v<=16),
+              sum(1 for v in _odists if 17<=v<=64),
+              sum(1 for v in _odists if 65<=v<=256),
+              sum(1 for v in _odists if 257<=v<=1024),
+              sum(1 for v in _odists if v>=1025)]
+    _used_lit={a:c for a,c in prim["lit_counts"].items() if c>0}
+    lit_top=[[a,_used_lit[a],r(div(_used_lit[a],prim["n_lit"])),
+              prim["lit_lens"].get(a,0)]
+             for a in sorted(_used_lit,
+                             key=lambda a:(-_used_lit[a],a))[:10]]
+    lit_bot=[[a,_used_lit[a],r(div(_used_lit[a],prim["n_lit"])),
+              prim["lit_lens"].get(a,0)]
+             for a in sorted(_used_lit,
+                             key=lambda a:(_used_lit[a],a))[:10]]
+    ks=sorted({k for k in (1,2,4,8,16,32,64,128,256) if k<=total}
+              | ({total} if total>0 else set()))
+    prefix=[]; prev=None
+    for k in ks:
+        vm=_zlib_encode(seq[:k],collect=False)
+        bits=vm["B"]
+        cur=[float(bits),div(bits,k),div(bits,k)]
+        row=[k,vm["n_elem"],bits,r(cur[1]),r(cur[2])]
+        if prev is None: row+=[0.0]*6
+        else:
+            for a,bv in zip(cur,prev):
+                row+=[r(a-bv),r(div(a,bv))]
+        prefix.append(row); prev=cur
+    _fixed_tot=total*clog2(n)
+    _lit_only=_zlib_encode(seq,no_matches=True,collect=False)["B"]
+    savings=[[lab,tot,tot-B_zlib,r(div(tot-B_zlib,tot)),
+              r(div(B_zlib,tot))]
+             for lab,tot in [("fixed-length",_fixed_tot),
+                             ("literal-only",_lit_only),
+                             ("stored",8+8*total),
+                             ("bytes8",8*total)]]
+    shannon_total=sum(freq[a]*sh[a] for a in freq)
+    comp_totals=[("zlib",float(B_zlib)),("gzip",float(B_gzip_tot)),("xz",float(B_xz_tot)),("bzip2",float(B_bzip2_tot)),("lzx",float(B_lzx_tot)),("lznt1",float(B_lznt1_tot)),("lzrw",float(B_lzrw_tot)),("lzjb",float(B_lzjb_tot)),("lzf",float(B_lzf_tot)),("lzma",float(B_lzma_tot)),("lzo",float(B_lzo_tot)),("snappy",float(B_snappy_tot)),("lz4",float(B_lz4tot)),("zstd",float(B_z)),
+                 ("brotli",float(B_brotli_tot)),
+                 ("deflate",float(B_deflate_tot)),
+                 ("lzss",float(B_lzss_tot)),("lzw",float(B_lzwtot)),
+                 ("lz77",float(B_lz77tot)),
+                 ("adaptive-huffman",float(B_ah)),
+                 ("elias-delta",float(prim_e["totals"]["delta"])),
+                 ("elias-gamma",float(prim_e["totals"]["gamma"])),
+                 ("elias-omega",float(prim_e["totals"]["omega"])),
+                 ("package-merge",float(pm_B)),
+                 ("golomb",float(golomb_B)),
+                 ("huffman",float(huff_total)),
+                 ("shannon-length",float(shannon_total)),
+                 ("fixed",float(total*fixed)),("bytes8",float(8*total)),
+                 ("arithmetic-ideal",Lideal),
+                 ("arithmetic-terminated",Lterm),
+                 ("tans",float(tans_total)),("rans",float(rans_total)),
+                 ("dmc",float(dmc_total)),("repair",rep_total),
+                 ("ctw",float(ctw_total)),("ppm",float(ppm_total)),
+                 ("bwt-mtf",float(bwt_total)),("lz78",float(lz_bits))]
+    comparisons=[[lab,r(tot),r(B_zlib-tot),r(div(B_zlib,tot)),
+                  r(tot-B_zlib)] for lab,tot in comp_totals]
+    _cov_lit=prim["cov_lit"]; _cov_match=sum(_mlens)
+    core=[r(H),r(Hbits),r(div(H,math.log(10))),r(math.exp(H)),
+          r(div(H,lnV)),r(1-div(H,lnV)) if lnV>0 else 0.0,r(lnV-H),
+          B_zlib,r(bpt_zlib),r(bpt_zlib-Hbits),
+          r(div(bpt_zlib,Hbits)),r(div(Hbits,bpt_zlib)),
+          r(B_zlib-total*Hbits),
+          header_zlib,payload_zlib,prim["Wlit"],
+          prim["control_total"],prim["lit_payload_total"],
+          prim["short_total"],[prim["cmf"],prim["flg"]],
+          r(div(header_zlib,B_zlib)),
+          r(div(prim["control_total"],B_zlib)),
+          r(div(prim["lit_payload_total"],B_zlib)),
+          r(div(prim["short_total"],B_zlib)),
+          0.0,
+          r(div(payload_zlib,B_zlib)),
+          r(div(payload_zlib,total)),
+          prim["n_elem"],prim["n_lit_elem"],prim["n_match"],
+          prim["n_short"],prim["n_long"],
+          r(div(prim["n_lit_elem"],prim["n_elem"])),
+          r(div(prim["n_match"],prim["n_elem"])),
+          r(div(prim["n_short"],prim["n_blocks"])),
+          r(div(prim["n_long"],prim["n_blocks"])),
+          _cov_lit,_cov_match,r(div(_cov_lit,total)),
+          r(div(_cov_match,total)),
+          ll_dist,ml_dist,of_dist,ll_class,ml_class,of_class,
+          lit_top,lit_bot,
+          _elems[:10],_elems[-10:] if total else [],
+          prefix,savings,
+          [prim["dec_ok"],prim["covered"],prim["consumed"],
+           B_zlib,0],comparisons,
+          _stats5(_llens),_stats5(_mlens),_stats5(_odists),
+          _stats5([e["charge"] for e in _raw]),prim["chunk_profile"],prim["lb_dist"],prim["lh_dist"],prim["ls_dist"],prim["extra_dist"],prim["main_len_dist"],prim["len_len_dist"],prim["distinct_main"],prim["distinct_len"],prim["lit_main_total"],prim["match_main_total"],prim["extra_total"]]
+    def variant_row_zlib(label,tokens,**kw):
+        vm=_zlib_encode(tokens,**kw)
+        return [label,vm["N"],vm["V"],vm["B"],r(vm["bpt"]),
+                vm["header"],vm["payload"],
+                r(vm["bpt"]-bpt_zlib),r(div(vm["bpt"],bpt_zlib)),
+                vm["dec_ok"],vm["n_elem"],vm["n_lit_elem"],
+                vm["n_match"],vm["n_short"],vm["n_long"]]
+    variants=[]
+    for wx in (64,1024,4096,65536):
+        variants.append(variant_row_zlib(f"W-{wx}",seq,W=wx))
+    for mm in (2,4):
+        variants.append(variant_row_zlib(f"min-match-{mm}",seq,
+                                         min_match=mm))
+    for mx in (16,64,1024):
+        variants.append(variant_row_zlib(f"max-match-{mx}",seq,
+                                         max_match=mx))
+    variants.append(variant_row_zlib("no-overlap",seq,overlap=False))
+    variants.append(variant_row_zlib("lazy",seq,lazy=True))
+    variants.append(variant_row_zlib("largest-distance",seq,
+                                     tie_largest=True))
+    variants.append(variant_row_zlib("fixed-huffman",seq,
+                                     mode="fixed"))
+    variants.append(variant_row_zlib("stored",seq,mode="stored"))
+    variants.append(variant_row_zlib("static-huffman-only",seq,
+                                     no_matches=True))
+    variants.append(variant_row_zlib("container-excluded",seq,
+                                     container_excluded=True))
+    variants.append(variant_row_zlib("header-excluded",seq,
+                                     header_excluded=True))
+    variants.append(variant_row_zlib("trailer-excluded",seq,
+                                     trailer_excluded=True))
+    variants.append(variant_row_zlib("table-excluded",seq,
+                                     table_excluded=True))
+    variants.append(variant_row_zlib("multi-stream-4096",seq,
+                                     member_size=4096))
+    variants.append(variant_row_zlib("fdict",seq,fdict=True))
+    for fl in (0,1,3):
+        variants.append(variant_row_zlib(f"flevel-{fl}",seq,
+                                         flevel=fl))
+    for ci in (0,3,6):
+        variants.append(variant_row_zlib(f"cinfo-{ci}",seq,
+                                         cinfo=ci))
+    variants.append(variant_row_zlib("reversed",list(reversed(seq))))
+    variants.append(variant_row_zlib("hapax-merged",
+        [(chr(0)+"hapax" if freq[t]==1 else t) for t in seq]))
+    variants.append(variant_row_zlib("hapax-removed",
+                                       [t for t in seq if freq[t]>=2]))
+    variants.append(variant_row_zlib("dis-merged",
+        [(chr(0)+"dis" if freq[t]<2 else t) for t in seq]))
+    for cap in (2,3,5):
+        seen_c=collections.Counter(); toks2=[]
+        for t in seq:
+            seen_c[t]+=1
+            toks2.append(t if seen_c[t]<=cap else chr(0)+"overflow")
+        variants.append(variant_row_zlib(f"cap-{cap}-overflow",toks2))
+    half=total//2
+    variants.append(variant_row_zlib("first-half",seq[:half]))
+    variants.append(variant_row_zlib("second-half",seq[half:]))
+    variants.append(variant_row_zlib("even-positions",seq[0::2]))
+    variants.append(variant_row_zlib("odd-positions",seq[1::2]))
+    nv_rows=[]
+    for lab,Nx in [("N-half",total/2),("N-double",2*total)]:
+        val=div(B_zlib,Nx)
+        nv_rows.append([lab,r(val),r(val-bpt_zlib),
+                        r(div(val,bpt_zlib))])
+    for lab,Vx in [("V=V1-literal-width",V1),
+                   ("V=V-V1-literal-width",n-V1)]:
+        Wx=max(1,clog2(Vx))
+        tot=header_zlib+Wx*prim["n_lit_elem"]+prim["match_main_total"]+prim["eob_bits"]
+        nv_rows.append([lab,r(float(tot)),r(tot-B_zlib),
+                        r(div(tot,B_zlib))])
+    sens=[]
+    if V1>0:
+        hap=sorted(v for v,f in freq.items() if f==1)[0]
+        sens.append(variant_row_zlib(
+            "drop-one-hapax-type",[t for t in seq if t!=hap]))
+    else:
+        sens.append(variant_row_zlib("drop-one-hapax-type",list(seq)))
+    dup=[]
+    for t in seq:
+        dup.append(t)
+        if freq[t]==1: dup.append(t)
+    sens.append(variant_row_zlib("duplicate-hapax-occurrences",dup))
+    B_pm=B_zlib; bpt0=bpt_zlib
+    # comparators (entropy/richness as previously defined)
+    def sgt_q(fr):
+        N=sum(fr.values()); vk=collections.Counter(fr.values())
+        obs=sorted(k for k in vk if k>=1 and vk[k]>0)
+        pts=[k for k in obs if k<=10]; Zmap={}
+        for i,k in enumerate(obs):
+            qq=obs[i-1] if i>0 else 0
+            tt=obs[i+1] if i+1<len(obs) else 2*k-qq
+            Zmap[k]=2*vk[k]/(tt-qq) if tt>qq else 0.0
+        xs=[math.log(k) for k in pts]
+        ys=[math.log(Zmap[k]) if Zmap[k]>0 else 0.0 for k in pts]
+        if len(pts)>=2:
+            mx=mean(xs); my=mean(ys); den=sum((x-mx)**2 for x in xs)
+            b=sum((x-mx)*(y-my) for x,y in zip(xs,ys))/den if den>0 else 0.0
+            a=my-b*mx
+        elif len(pts)==1: b=0.0; a=ys[0]
+        else: b=0.0; a=0.0
+        p0=div(vk.get(1,0),N)
+        fs={v:(f+1)*(1+1/f)**b for v,f in fr.items()}; sfs=sum(fs.values())
+        qmap={v:((1-p0)*fs[v]/sfs if sfs>0 else 0.0) for v in fr}
+        Hx=entropy_p(list(qmap.values()))
+        Hfull=Hx+(-p0*math.log(p0/vk.get(1,0))
+                   if p0>0 and vk.get(1,0)>0 else 0.0)
+        return qmap,Hx,Hfull,p0
+    qsgt,Hsgt,Hfull_sgt,p0_sgt=sgt_q(freq)
+    _,qkn,Hkn=kn(freq,0.75)
+    Hmkn=mkn(freq)[9]
+    def adaptive(tokens,alpha,Vx):
+        if not tokens or Vx<=0: return 0.0
+        counts={}; A=0.0
+        for t,tok in enumerate(tokens):
+            A+=-math.log((counts.get(tok,0)+alpha)/(t+alpha*Vx),2)
+            counts[tok]=counts.get(tok,0)+1
+        return A
+    adapt_pt=div(adaptive(seq,0.5,n),total)
+    def richness(V,V1x,V2x,fr,N):
+        Cx=1-div(V1x,N) if N>0 else 0.0
+        Sc=V+(V1x*V1x/(2*V2x) if V2x>0 else V1x*(V1x-1)/2)
+        Sbc=V+V1x*(V1x-1)/(2*(V2x+1))
+        jack1=V+V1x*(N-1)/N if N>0 else float(V)
+        jack2=V+V1x*(2*N-3)/N-V2x*(N-2)**2/(N*(N-1)) if N>1 else float(V)
+        boot=V+sum((1-div(f,N))**N for f in fr.values()) if N>0 else float(V)
+        GT=div(V,Cx) if Cx>0 else float(V)
+        lamz=div(2*V2x,V1x); qz=1-math.exp(-lamz) if lamz>0 else 0.0
+        Sz=V/qz if qz>0 else float(V)
+        Vkx=vk_of(fr)
+        A10=sum(k*Vkx[k] for k in range(1,11))
+        B10=sum(k*(k-1)*Vkx[k] for k in range(1,11))
+        Scb=V+(A10*A10/B10 if B10>0 else 0.0)
+        P=sum(f*(f-1) for f in fr.values())
+        if Cx<=0: Scl=float(V)
+        else:
+            g2raw=(V/Cx)*P/(N*(N-1))-1 if N>1 else 0.0
+            Scl=V/Cx+N*(1-Cx)/Cx*max(g2raw,0.0)
+        U10=sum(((-1)**(k+1))*Vkx[k] for k in range(1,11)); S10=V+U10
+        return [Sc,Sbc,jack1,jack2,boot,GT,Sz,Scb,Scl,S10,S10]
+    rich=richness(n,V1,V2,freq,total)
+    marg=div(n-1,math.log(total)) if total>1 else 0.0
+    menh=div(n,math.sqrt(total)) if total>0 else 0.0
+    Hwb,Hfull_wb=wb(freq); Hnsb=nsb_H(freq)
+    Hmm=H+div(n-1,2*total); B1=div(n-1,2*total)
+    sinv=sum(div(total,f) for f in freq.values()) if total>0 else 0.0
+    B2=(1/(12*total*total))*(1-sinv) if total>0 else 0.0
+    Hpt=H+B1+B2
+    Hg=(math.log(total)-sum(f*G(f) for f in freq.values())/total) if total>0 else 0.0
+    Hhs=hs(freq)
+    C=1-div(V1,total) if total>0 else 0.0
+    Hcs=0.0
+    for f in freq.values():
+        qq=C*div(f,total); d=1-(1-qq)**total if total>0 else 0.0
+        if qq>0 and d>0: Hcs+=-qq*math.log(qq)/d
+    if total>0 and n>0:
+        M2=sum(p*(math.log(p)**2) for p in ps.values())
+        Acoef=M2-H*H; Var=Acoef/total+(n-1)/(2*total*total)
+        sd_b=math.sqrt(Var) if Var>0 else 0.0
+    else:
+        Var=sd_b=0.0
+    if total>1:
+        avg=sum(f*entropy({**freq,v:f-1}) if f>1 else
+                f*entropy({x:fx for x,fx in freq.items() if x!=v})
+                for v,f in freq.items())/total
+        Hjack=total*H-(total-1)*avg
+    else:
+        Hjack=H
+    BP=div(max(freq.values()),total) if freq else 0.0
+    renyi2=-math.log(S2) if S2>0 else 0.0
+    Hpk=dirichlet_H(freq,div(1,n)); Hl=dirichlet_H(freq,1.0)
+    Hj=dirichlet_H(freq,0.5)
+    Hww=dirichlet_H(freq,div(1,math.sqrt(total)) if total>0 else 0.0)
+    Hsb=sb(freq,5,0.4)[1]; Hkatz=katz(freq,5,0.75)[1]; Hjm=jm(freq,0.1)[1]
+    ent_comp=[Hsgt,Hfull_sgt,Hsb,Hkatz,Hjm,Hkn,Hmkn,Hwb,Hfull_wb,Hpk,Hl,Hj,
+              Hww,Hnsb,Hmm,Hpt,Hg,Hhs,Hcs,Hjack,renyi2]
+    rich_all=rich+[marg,menh,div(n,total)]
+    comparators=([r(bpt_zlib),r(bpt_gzip),r(bpt_xz_tot),r(bpt_bzip2_tot),r(bpt_lzx_tot),r(bpt_lznt1_tot),r(bpt_lzrw_tot),r(bpt_lzjb_tot),r(bpt_lzf_tot),r(bpt_lzma_tot),r(bpt_lzo_tot),r(bpt_snappy_tot),r(bpt_lz4),r(bpt_z),r(bpt_brotli),r(bpt_deflate),r(bpt_lzss),r(bpt_lzw),r(bpt_lz77),r(bpt_ah),r(prim_e["bpts"]["delta"]),r(prim_e["bpts"]["gamma"]),r(prim_e["bpts"]["omega"]),r(pm_bpt),r(golomb_bpt),golomb_m,r(tans_bpt),_tans["E"],r(rans_bpt),_rans["E"],r(dmc_bpt),dmc_states,r(rep_bpt),r(rep_Gn),r(ctw_bpt),r(ppm_bpt),r(ppm_esc_pt),r(bwt_bpt),r(bwt_RM),r(lz_bpt),r(lz_norm),r(Lhuff),r(Lhuff-Hbits),r(exp_sh),fixed,
+                  r(div(Lideal,total)),r(div(Lterm,total)),r(adapt_pt)]
+                 +[r(x) for x in ent_comp]
+                 +[r(sd_b),r(Var),r(S2),r(1-S2),r(BP)]
+                 +[r(x) for x in rich_all])
+    ent_bits=[x/LN2 for x in ent_comp]; sd_bits=sd_b/LN2
+    pairs_vs=([r(x-Hbits) for x in ent_bits]+[r(div(x,Hbits)) for x in ent_bits]
+              +[r(x-bpt0) for x in ent_bits]
+              +[r(div(x,bpt0)) for x in ent_bits]
+              +[r(div(x-Hbits,sd_bits)) for x in ent_bits]
+              +[r(div(x-bpt0,sd_bits)) for x in ent_bits]
+              +[r(x-math.exp(H)) for x in rich_all]
+              +[r(div(x,math.exp(H))) for x in rich_all]
+              +[r(x-2.0**bpt0) for x in rich_all]
+              +[r(div(x,2.0**bpt0)) for x in rich_all])
+    shares=[r(div(V1,n)),r(div(V2,n)),r(div(n-V1,n)),r(div(V1,total)),
+            r(div(2*V2,total))]
+
+    indices=[core,[variants,nv_rows],sens,comparators,pairs_vs,shares]
+    total_ideal=B_pm
+    spectrum=[]; cum=[0,0,0.0,0.0]
+    for k in range(1,11):
+        v=Vk[k]; vs=[x for x,f in freq.items() if f==k]
+        p=div(k,total)
+        term=v*p*(-math.log(p)) if p>0 else 0.0
+        db=sum(attr_bits[x] for x in vs)
+        cum[0]+=v; cum[1]+=k*v; cum[2]+=term; cum[3]+=db
+        spectrum.append([k,v,r(div(v,n)),r(div(k*v,total)),r(div(cum[0],n)),
+                         r(div(cum[1],total)),r(div(term,H)),r(div(cum[2],H)),
+                         r(div(db,total_ideal)),r(div(cum[3],total_ideal)),
+                         r(div(db,k*v)),r(div(sum(first_pos_map[x] for x in vs),v))])
+    gt_ids=[x for x,f in freq.items() if f>10]
+    gt=[freq[x] for x in gt_ids]; v_gt=len(gt); tok_gt=sum(gt)
+    term_gt=sum(div(f,total)*(-math.log(div(f,total))) for f in gt)
+    db_gt=sum(attr_bits[x] for x in gt_ids)
+    spectrum.append([">10",v_gt,r(div(v_gt,n)),r(div(tok_gt,total)),
+                     r(div(cum[0]+v_gt,n)),r(div(cum[1]+tok_gt,total)),
+                     r(div(term_gt,H)),r(div(cum[2]+term_gt,H)),
+                     r(div(db_gt,total_ideal)),
+                     r(div(cum[3]+db_gt,total_ideal)),
+                     r(div(db_gt,tok_gt)),
+                     r(div(sum(first_pos_map[x] for x in gt_ids),v_gt))])
+    singletons=sorted(v for v,f in freq.items() if f==1)
+    exactly_two=sorted(v for v,f in freq.items() if f==2)
+    eligible_ids=sorted(v for v,f in freq.items() if f>=3)
+    def seq_quantities(tokens):
+        fr=collections.Counter(tokens); Hb=entropy(fr)/LN2
+        Bx=zlib_total_fast(tokens)
+        return Hb,div(Bx,len(tokens)),Bx
+    per_id=[]
+    for v in eligible_ids:
+        f=freq[v]; p=div(f,total)
+        term=-p*math.log(p) if p>0 else 0.0
+        si=-math.log(p,2) if p>0 else 0.0
+        tot=attr_bits[v]
+        idx=seq.index(v); loo_tokens=seq[:idx]+seq[idx+1:]
+        lot_tokens=[t for t in seq if t!=v]
+        Hb1,bpt1,L1=seq_quantities(loo_tokens)
+        Hb2,bpt2,L2=seq_quantities(lot_tokens)
+        per_id.append([v,f,r(p),r(si),r(term),r(div(term,H)),
+                       lit_count_map[v],cov_count_map[v],r(tot),r(div(tot,B_pm)),
+                       r(Hb1),r(Hb1-Hbits),r(div(Hb1,Hbits)),
+                       r(bpt1),r(bpt1-bpt0),r(div(bpt1,bpt0)),L1,
+                       r(Hb2),r(Hb2-Hbits),r(div(Hb2,Hbits)),
+                       r(bpt2),r(bpt2-bpt0),r(div(bpt2,bpt0)),L2])
+    agg=[len(per_id),agg4([p[21] for p in per_id]),
+         agg4([p[14] for p in per_id])]
+    bands=[sorted(p[0] for p in per_id if p[21]<-0.1),
+           sorted(p[0] for p in per_id if -0.1<=p[21]<-0.01),
+           sorted(p[0] for p in per_id if -0.01<=p[21]<0),
+           sorted(p[0] for p in per_id if 0<=p[21]<0.01),
+           sorted(p[0] for p in per_id if 0.01<=p[21]<0.1),
+           sorted(p[0] for p in per_id if p[21]>=0.1)]
+    top_elig=[[p[0],p[1],p[3],p[6],p[7],p[21],p[14]]
+              for p in sorted(per_id,key=lambda p:(-p[1],p[0]))[:10]]
+    bot_elig=[[p[0],p[1],p[3],p[6],p[7],p[21],p[14]]
+              for p in sorted(per_id,key=lambda p:(p[1],p[0]))[:10]]
+    ttr=r(div(n,total))
+    if n==0 or total==0:
+        return (indices,spectrum,per_id,singletons,exactly_two,eligible_ids,
+                [len(singletons),len(exactly_two),len(eligible_ids)],agg,bands,
+                [len(b) for b in bands],top_elig,bot_elig,ttr,0.0,0.0,0.0,
+                [[],[],[]],[0,0,0],[0.0,0.0,0.0])
+    fs=sorted(freq.values())
+    lists=[sorted(v for v,f in freq.items() if f>mu),
+           sorted(v for v,f in freq.items() if f==mu),
+           sorted(v for v,f in freq.items() if f<mu)]
+    desc=sorted(fs,reverse=True)
+    top=[r(sum(desc[:min(kk,n)])/total) for kk in (1,5,10)]
+    return (indices,spectrum,per_id,singletons,exactly_two,eligible_ids,
+            [len(singletons),len(exactly_two),len(eligible_ids)],agg,bands,
+            [len(b) for b in bands],top_elig,bot_elig,ttr,r(mu),r(q(fs,0.5)),
+            r(pstd(fs,mu)),lists,[len(l) for l in lists],top)
+
+
+def _ids():
+    tree=ast.parse(TARGET.read_text()); out=[]
+    for idx,node in enumerate(ast.walk(tree)):
+        v=None
+        if isinstance(node,ast.Name): v=node.id
+        elif isinstance(node,ast.arg): v=node.arg
+        elif isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)): v=node.name
+        elif isinstance(node,ast.Attribute): v=node.attr
+        elif isinstance(node,ast.keyword) and node.arg is not None: v=node.arg
+        if v is not None:
+            out.append((getattr(node,"lineno",0),getattr(node,"col_offset",0),idx,v))
+    return [v for _,_,_,v in sorted(out)]
+
+
+class TestLogTriageIdentZlib(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.seq=_ids(); cls.freq=collections.Counter(cls.seq)
+        (cls.indices,cls.spectrum,cls.per_id,cls.singletons,
+         cls.exactly_two,cls.eligible_ids,cls.elig_counts,cls.agg,cls.bands,
+         cls.band_counts,cls.top_elig,cls.bot_elig,cls.ttr,cls.mean,
+         cls.median,cls.pop_std,cls.lists,cls.counts,
+         cls.top_shares)=_profile(cls.seq,cls.freq)
+
+    def test_totals(self):
+        self.assertEqual(len(self.seq), 1063)
+        self.assertEqual(len(self.freq), 207)
+        self.assertEqual(max(self.freq.values()), 35)
+        self.assertEqual(sorted(v for v in self.freq if self.freq[v]==35), ['r'])
+        self.assertEqual(min(self.freq.values()), 1)
+        self.assertEqual(sorted(v for v in self.freq if self.freq[v]==1), ['ArgumentParser', 'DictReader', 'Error', 'Exception', 'JSONDecodeError', 'TemporaryDirectory', 'TypeError', '__doc__', '__file__', '__name__', 'abs', 'all', 'argparse', 'asdict', 'default_factory', 'description', 'exit', 'field', 'file', 'indent', 'is_dir', 'loads', 'map', 'median', 'nargs', 'newline', 'object', 'open', 'parse_args', 'property', 'read_text', 'resolve', 'split', 'splitlines', 'statistics', 'stderr', 'tempfile', 'values'])
+        self.assertEqual(self.ttr, 0.194731890875)
+        self.assertEqual(self.mean, 5.135265700483)
+        self.assertEqual(self.median, 3.0)
+        self.assertEqual(self.pop_std, 5.387502338853)
+        self.assertEqual(self.top_shares, [0.032925682032, 0.13640639699, 0.222953904045])
+
+    def test_rankings(self):
+        ranked=sorted(self.freq.items(),key=lambda kv:(-kv[1],kv[0]))
+        bottom=sorted(self.freq.items(),key=lambda kv:(kv[1],kv[0]))
+        self.assertEqual(ranked[:10], [('r', 35), ('triage', 31), ('int', 29), ('str', 26), ('thresholds', 24), ('anomalies', 22), ('float', 20), ('path', 19), ('DataError', 16), ('append', 15)])
+        self.assertEqual(bottom[:10], [('ArgumentParser', 1), ('DictReader', 1), ('Error', 1), ('Exception', 1), ('JSONDecodeError', 1), ('TemporaryDirectory', 1), ('TypeError', 1), ('__doc__', 1), ('__file__', 1), ('__name__', 1)])
+        self.assertEqual(dict(sorted(collections.Counter(self.freq.values()).items())), {1: 38, 2: 40, 3: 27, 4: 23, 5: 17, 6: 8, 7: 18, 8: 5, 9: 7, 10: 3, 11: 1, 12: 3, 13: 2, 14: 5, 15: 1, 16: 1, 19: 1, 20: 1, 22: 1, 24: 1, 26: 1, 29: 1, 31: 1, 35: 1})
+        self.assertEqual(self.lists, [['DataError', 'Optional', 'Path', 'SeedTriage', 'Sequence', 'Thresholds', 'add_argument', 'anomalies', 'append', 'args', 'breach', 'burst_rows', 'c', 'check', 'checks', 'closure', 'closure_fail_mm', 'closure_warn_mm', 'cubes', 'current', 'd', 'default', 'directory', 'entry', 'float', 'frozen', 'get', 'i', 'int', 'join', 'len', 'lines', 'list', 'main', 'max_saturation_pct', 'missed', 'missed_pick', 'name', 'outcome', 'parser', 'path', 'r', 'raw', 'result', 'results', 'results_dir', 'row', 'row_number', 'rows', 'seed', 'self', 'stale_gap_factor', 'str', 'sum', 'taus', 'thresholds', 'times', 'torque_cap', 'triage', 'type', 'value', 'verified'], [], ['ArgumentParser', 'DEFAULT_BURST_ROWS', 'DEFAULT_CLOSURE_FAIL_MM', 'DEFAULT_CLOSURE_WARN_MM', 'DEFAULT_MAX_SATURATION_PCT', 'DEFAULT_STALE_GAP_FACTOR', 'DEFAULT_TORQUE_CAP', 'DictReader', 'Error', 'Exception', 'FROZEN_COLUMNS', 'JSONDecodeError', 'OSError', 'REQUIRED_COLUMNS', 'TORQUE_COLUMNS', 'TemporaryDirectory', 'TypeError', 'UnicodeDecodeError', 'ValueError', '__doc__', '__file__', '__name__', '_parse_finite', '_runs', '_write_fixture', 'a', 'abs', 'action', 'all', 'any', 'argparse', 'argv', 'asdict', 'b', 'bad', 'beside_script', 'bool', 'burst', 'cl', 'classify', 'clean', 'closure_breach_episodes', 'closure_breach_rows', 'closure_max_mm', 'closure_warn_rows', 'column', 'csv', 'dataclass', 'default_factory', 'deltas', 'description', 'detail', 'dict', 'dumps', 'encoding', 'enumerate', 'events', 'exc', 'exists', 'exit', 'failed', 'field', 'fieldnames', 'file', 'final', 'final_outside_box', 'flag', 'flags', 'frozen_rows', 'gap_limit', 'handle', 'help', 'indent', 'index', 'is_dir', 'isfinite', 'isinstance', 'isolated', 'json', 'key', 'kwargs', 'lengths', 'loads', 'map', 'math', 'max', 'median', 'missing', 'missing_events', 'nargs', 'newline', 'object', 'ok', 'open', 'parent', 'parse_args', 'parse_seeds', 'part', 'payload', 'pose', 'positive', 'previous', 'print', 'property', 'range', 'read_text', 'reader', 'render_text', 'resolve', 'saturated', 'saturated_rows', 'saturation_bursts', 'saturation_max_run', 'saturation_pct', 'saturation_runs', 'seeds', 'self_test', 'sorted_count', 'split', 'splitlines', 'stale', 'stale_frozen_rows', 'stale_gaps', 'stale_nonincreasing_t', 'stale_rows', 'statistics', 'stderr', 'strip', 'sys', 't', 'tau', 'tempfile', 'tmp', 'triage_control_log', 'triage_result_json', 'triage_seed', 'tuple', 'unsorted', 'v', 'validate', 'values', 'verdict', 'warn_only', 'write_text', 'zip']])
+        self.assertEqual(self.counts, [62, 0, 145])
+        self.assertEqual(self.seq[:10], ['DEFAULT_TORQUE_CAP', 'DEFAULT_CLOSURE_WARN_MM', 'DEFAULT_CLOSURE_FAIL_MM', 'DEFAULT_BURST_ROWS', 'DEFAULT_MAX_SATURATION_PCT', 'DEFAULT_STALE_GAP_FACTOR', 'TORQUE_COLUMNS', 'FROZEN_COLUMNS', 'REQUIRED_COLUMNS', 'TORQUE_COLUMNS'])
+        self.assertEqual(self.seq[-10:], ['thresholds', 'any', 'anomalies', 'r', 'r', 'results', '__name__', 'exit', 'sys', 'main'])
+
+    def test_indices(self):
+        self.assertEqual(self.indices, [[4.940368146358, 7.127444624916, 2.145574624534, 139.821714941096, 0.926425776022, 0.073574223978, 0.392350646908, 7776, 7.315145813735, 0.187701188819, 1.026334990827, 0.974340745407, 199.526363714373, 770, 7006, 8, 48, 719, 3, [120, 156], 0.099022633745, 0.006172839506, 0.09246399177, 0.000385802469, 0.0, 0.900977366255, 6.590780809031, 926, 876, 50, 50, 0, 0.946004319654, 0.053995680346, 50.0, 0.0, 876, 187, 0.824082784572, 0.175917215428, [[926, 1, 1.0]], [[3, 28, 0.56], [4, 11, 0.22], [5, 9, 0.18], [6, 1, 0.02], [8, 1, 0.02]], [[3, 1, 0.02], [4, 6, 0.12], [5, 3, 0.06], [6, 5, 0.1], [7, 3, 0.06], [8, 3, 0.06], [9, 1, 0.02], [12, 2, 0.04], [13, 2, 0.04], [14, 1, 0.02], [15, 1, 0.02], [17, 1, 0.02], [18, 1, 0.02], [20, 1, 0.02], [22, 1, 0.02], [26, 1, 0.02], [28, 1, 0.02], [35, 1, 0.02], [39, 1, 0.02], [40, 2, 0.04], [43, 1, 0.02], [51, 1, 0.02], [58, 1, 0.02], [82, 1, 0.02], [108, 1, 0.02], [118, 1, 0.02], [142, 1, 0.02], [150, 1, 0.02], [203, 1, 0.02], [416, 1, 0.02], [437, 1, 0.02], [456, 1, 0.02]], [50, 0, 0, 1], [28, 11, 10, 1, 0, 0], [0, 28, 13, 6, 3, 0], [['r', 29, 0.033105022831, 5], ['int', 28, 0.03196347032, 5], ['triage', 22, 0.025114155251, 5], ['str', 21, 0.02397260274, 6], ['thresholds', 21, 0.02397260274, 6], ['float', 15, 0.017123287671, 6], ['anomalies', 14, 0.01598173516, 6], ['path', 14, 0.01598173516, 6], ['DataError', 12, 0.013698630137, 6], ['args', 12, 0.013698630137, 6]], [['ArgumentParser', 1, 0.001141552511, 10], ['DictReader', 1, 0.001141552511, 10], ['Error', 1, 0.001141552511, 10], ['Exception', 1, 0.001141552511, 10], ['JSONDecodeError', 1, 0.001141552511, 10], ['TemporaryDirectory', 1, 0.001141552511, 10], ['TypeError', 1, 0.001141552511, 10], ['__doc__', 1, 0.001141552511, 10], ['__file__', 1, 0.001141552511, 10], ['__name__', 1, 0.001141552511, 10]], [[1, 0, 'literal', 1, 1, 'DEFAULT_TORQUE_CAP', 8, 8.831533477322, 8.831533477322], [2, 0, 'literal', 2, 1, 'DEFAULT_CLOSURE_WARN_MM', 8, 8.831533477322, 17.663066954644], [3, 0, 'literal', 3, 1, 'DEFAULT_CLOSURE_FAIL_MM', 8, 8.831533477322, 26.494600431965], [4, 0, 'literal', 4, 1, 'DEFAULT_BURST_ROWS', 8, 8.831533477322, 35.326133909287], [5, 0, 'literal', 5, 1, 'DEFAULT_MAX_SATURATION_PCT', 8, 8.831533477322, 44.157667386609], [6, 0, 'literal', 6, 1, 'DEFAULT_STALE_GAP_FACTOR', 8, 8.831533477322, 52.989200863931], [7, 0, 'literal', 7, 1, 'TORQUE_COLUMNS', 8, 8.831533477322, 61.820734341253], [8, 0, 'literal', 8, 1, 'FROZEN_COLUMNS', 9, 9.831533477322, 71.652267818575], [9, 0, 'literal', 9, 1, 'REQUIRED_COLUMNS', 9, 9.831533477322, 81.483801295896], [10, 0, 'literal', 10, 1, 'TORQUE_COLUMNS', 8, 8.831533477322, 90.315334773218]], [[917, 0, 'literal', 1052, 1, 'render_text', 9, 9.831533477322, 7677.516198703997], [918, 0, 'literal', 1053, 1, 'results', 7, 7.831533477322, 7685.347732181319], [919, 0, 'literal', 1054, 1, 'thresholds', 6, 6.831533477322, 7692.17926565864], [920, 0, 'literal', 1055, 1, 'any', 9, 9.831533477322, 7702.010799135962], [921, 0, 'literal', 1056, 1, 'anomalies', 6, 6.831533477322, 7708.842332613283], [922, 0, 'match', 1057, 3, [3, 456, 257, 17], 16, 16.831533477322, 7725.673866090605], [923, 0, 'literal', 1060, 1, '__name__', 10, 10.831533477322, 7736.505399567926], [924, 0, 'literal', 1061, 1, 'exit', 10, 10.831533477322, 7747.336933045248], [925, 0, 'literal', 1062, 1, 'sys', 9, 9.831533477322, 7757.168466522569], [926, 0, 'literal', 1063, 1, 'main', 8, 8.831533477322, 7765.999999999891]], [[1, 1, 152, 152.0, 152.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [2, 2, 160, 80.0, 80.0, 8.0, 1.052631578947, -72.0, 0.526315789474, -72.0, 0.526315789474], [4, 4, 168, 42.0, 42.0, 8.0, 1.05, -38.0, 0.525, -38.0, 0.525], [8, 8, 192, 24.0, 24.0, 24.0, 1.142857142857, -18.0, 0.571428571429, -18.0, 0.571428571429], [16, 16, 232, 14.5, 14.5, 40.0, 1.208333333333, -9.5, 0.604166666667, -9.5, 0.604166666667], [32, 32, 328, 10.25, 10.25, 96.0, 1.413793103448, -4.25, 0.706896551724, -4.25, 0.706896551724], [64, 64, 520, 8.125, 8.125, 192.0, 1.585365853659, -2.125, 0.792682926829, -2.125, 0.792682926829], [128, 122, 984, 7.6875, 7.6875, 464.0, 1.892307692308, -0.4375, 0.946153846154, -0.4375, 0.946153846154], [256, 230, 1888, 7.375, 7.375, 904.0, 1.918699186992, -0.3125, 0.959349593496, -0.3125, 0.959349593496], [1063, 926, 7776, 7.315145813735, 7.315145813735, 5888.0, 4.118644067797, -0.059854186265, 0.991884178134, -0.059854186265, 0.991884178134]], [['fixed-length', 8504, 728, 0.085606773283, 0.914393226717], ['literal-only', 8248, 472, 0.05722599418, 0.94277400582], ['stored', 8512, 736, 0.086466165414, 0.913533834586], ['bytes8', 8504, 728, 0.085606773283, 0.914393226717]], [True, 1063, 7776, 7776, 0], [['zlib', 7776.0, 0.0, 1.0, 0.0], ['gzip', 7872.0, -96.0, 0.987804878049, 96.0], ['xz', 8960.0, -1184.0, 0.867857142857, 1184.0], ['bzip2', 8261.0, -485.0, 0.941290400678, 485.0], ['lzx', 7973.0, -197.0, 0.975291609181, 197.0], ['lznt1', 8752.0, -976.0, 0.888482632541, 976.0], ['lzrw', 8736.0, -960.0, 0.89010989011, 960.0], ['lzjb', 8736.0, -960.0, 0.89010989011, 960.0], ['lzf', 8280.0, -504.0, 0.939130434783, 504.0], ['lzma', 9893.0, -2117.0, 0.78601031032, 2117.0], ['lzo', 8368.0, -592.0, 0.929254302103, 592.0], ['snappy', 8264.0, -488.0, 0.940948693127, 488.0], ['lz4', 8368.0, -592.0, 0.929254302103, 592.0], ['zstd', 8464.0, -688.0, 0.918714555766, 688.0], ['brotli', 11085.0, -3309.0, 0.70148849797, 3309.0], ['deflate', 7977.0, -201.0, 0.974802557352, 201.0], ['lzss', 8198.0, -422.0, 0.948524030251, 422.0], ['lzw', 8451.0, -675.0, 0.920127795527, 675.0], ['lz77', 8198.0, -422.0, 0.948524030251, 422.0], ['adaptive-huffman', 9051.0, -1275.0, 0.85913158767, 1275.0], ['elias-delta', 9832.0, -2056.0, 0.790886899919, 2056.0], ['elias-gamma', 10489.0, -2713.0, 0.74134807894, 2713.0], ['elias-omega', 11008.0, -3232.0, 0.706395348837, 3232.0], ['package-merge', 7606.0, 170.0, 1.022350775703, -170.0], ['golomb', 7701.0, 75.0, 1.009738994936, -75.0], ['huffman', 7606.0, 170.0, 1.022350775703, -170.0], ['shannon-length', 8237.0, -461.0, 0.944033021731, 461.0], ['fixed', 8504.0, -728.0, 0.914393226717, 728.0], ['bytes8', 8504.0, -728.0, 0.914393226717, 728.0], ['arithmetic-ideal', 7576.473636285627, 199.526363714373, 1.026334990827, -199.526363714373], ['arithmetic-terminated', 7578.473636285627, 197.526363714373, 1.026064135497, -197.526363714373], ['tans', 7594.0, 182.0, 1.023966289176, -182.0], ['rans', 7608.0, 168.0, 1.022082018927, -168.0], ['dmc', 11801.153584620093, -4025.153584620093, 0.658918634034, 4025.153584620093], ['repair', 8748.0, -972.0, 0.888888888889, 972.0], ['ctw', 7756.550548993906, 19.449451006094, 1.002507487173, -19.449451006094], ['ppm', 7843.040885569138, -67.040885569138, 0.991452182062, 67.040885569138], ['bwt-mtf', 7236.36542113873, 539.63457886127, 1.074572599289, -539.63457886127], ['lz78', 9533.0, -1757.0, 0.815692856394, 1757.0]], [1063.0, 1063.0, 1063, 1063, 0.0], [3.74, 3.0, 3, 8, 1.03556747728], [55.08, 13.0, 3, 456, 105.356507155467], [7.555075593952, 7.0, 5, 17, 1.72351640421], [[0, 1, 1063, 926, 1063, 0, 0, 719, 7006, 736, 876, 50, 0, 876, 187]], [[257, 28, 0.56], [258, 11, 0.22], [259, 9, 0.18], [260, 1, 0.02], [262, 1, 0.02]], [[3, 28, 0.56], [4, 11, 0.22], [5, 9, 0.18], [6, 1, 0.02], [8, 1, 0.02]], [[2, 1, 0.02], [3, 6, 0.12], [4, 8, 0.16], [5, 6, 0.12], [6, 3, 0.06], [7, 4, 0.08], [8, 4, 0.08], [9, 2, 0.04], [10, 5, 0.1], [11, 2, 0.04], [12, 1, 0.02], [13, 2, 0.04], [14, 2, 0.04], [15, 1, 0.02], [17, 3, 0.06]], [[0, 2, 0.008888888889], [3, 4, 0.017777777778], [4, 5, 0.022222222222], [5, 10, 0.044444444444], [6, 12, 0.053333333333], [7, 36, 0.16], [8, 59, 0.262222222222], [9, 48, 0.213333333333], [10, 44, 0.195555555556], [16, 2, 0.008888888889], [18, 3, 0.013333333333]], [[5, 79, 0.085313174946], [6, 154, 0.166306695464], [7, 245, 0.264578833693], [8, 265, 0.286177105832], [9, 101, 0.109071274298], [10, 45, 0.048596112311], [11, 10, 0.010799136069], [12, 9, 0.009719222462], [13, 5, 0.005399568035], [14, 3, 0.003239740821], [15, 4, 0.004319654428], [16, 4, 0.004319654428], [17, 2, 0.002159827214]], [[5, 4, 0.018779342723], [6, 12, 0.056338028169], [7, 36, 0.169014084507], [8, 69, 0.323943661972], [9, 48, 0.225352112676], [10, 44, 0.206572769953]], 15, 5, 6396, 600, 7006], [[['W-64', 1063, 207, 7792, 7.330197554092, 739, 7053, 0.015051740357, 1.002057613169, True, 948, 907, 41, 41, 0], ['W-1024', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['W-4096', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['W-65536', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['min-match-2', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['min-match-4', 1063, 207, 7952, 7.480714957667, 773, 7179, 0.165569143932, 1.022633744856, True, 979, 956, 23, 23, 0], ['max-match-16', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['max-match-64', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['max-match-1024', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['no-overlap', 1063, 207, 7768, 7.307619943556, 763, 7005, -0.007525870179, 0.998971193416, True, 926, 875, 51, 51, 0], ['lazy', 1063, 207, 7768, 7.307619943556, 774, 6994, -0.007525870179, 0.998971193416, True, 925, 875, 50, 50, 0], ['largest-distance', 1063, 207, 7800, 7.337723424271, 768, 7032, 0.022577610536, 1.003086419753, True, 926, 876, 50, 50, 0], ['fixed-huffman', 1063, 207, 8112, 7.631232361242, 51, 8061, 0.316086547507, 1.043209876543, True, 926, 876, 50, 50, 0], ['stored', 1063, 207, 8560, 8.052681091251, 56, 8504, 0.737535277516, 1.100823045267, True, 1063, 1063, 0, 0, 0], ['static-huffman-only', 1063, 207, 8248, 7.75917215428, 630, 7618, 0.444026340546, 1.060699588477, True, 1063, 1063, 0, 0, 0], ['container-excluded', 1063, 207, 7728, 7.269990592662, 722, 7006, -0.045155221072, 0.993827160494, True, 926, 876, 50, 50, 0], ['header-excluded', 1063, 207, 7760, 7.300094073377, 754, 7006, -0.015051740357, 0.997942386831, True, 926, 876, 50, 50, 0], ['trailer-excluded', 1063, 207, 7744, 7.28504233302, 738, 7006, -0.030103480715, 0.995884773663, True, 926, 876, 50, 50, 0], ['table-excluded', 1063, 207, 7131, 6.708372530574, 125, 7006, -0.606773283161, 0.917052469136, True, 926, 876, 50, 50, 0], ['multi-stream-4096', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['fdict', 1063, 207, 7808, 7.34524929445, 802, 7006, 0.030103480715, 1.004115226337, True, 926, 876, 50, 50, 0], ['flevel-0', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['flevel-1', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['flevel-3', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['cinfo-0', 1063, 207, 7760, 7.300094073377, 754, 7006, -0.015051740357, 0.997942386831, True, 932, 885, 47, 47, 0], ['cinfo-3', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['cinfo-6', 1063, 207, 7776, 7.315145813735, 770, 7006, 0.0, 1.0, True, 926, 876, 50, 50, 0], ['reversed', 1063, 207, 7760, 7.300094073377, 767, 6993, -0.015051740357, 0.997942386831, True, 926, 877, 49, 49, 0], ['hapax-merged', 1063, 170, 7456, 7.014111006585, 672, 6784, -0.30103480715, 0.958847736626, True, 919, 866, 53, 53, 0], ['hapax-removed', 1025, 169, 7208, 7.032195121951, 651, 6557, -0.282950691783, 0.961319883569, True, 886, 836, 50, 50, 0], ['dis-merged', 1063, 170, 7456, 7.014111006585, 672, 6784, -0.30103480715, 0.958847736626, True, 919, 866, 53, 53, 0], ['cap-2-overflow', 1063, 208, 4872, 4.583254938852, 613, 4259, -2.731890874882, 0.626543209877, True, 559, 460, 99, 87, 12], ['cap-3-overflow', 1063, 208, 5800, 5.456255879586, 602, 5198, -1.858889934149, 0.745884773663, True, 690, 584, 106, 104, 2], ['cap-5-overflow', 1063, 208, 6840, 6.434619002822, 712, 6128, -0.880526810913, 0.87962962963, True, 833, 750, 83, 83, 0], ['first-half', 531, 141, 3872, 7.291902071563, 560, 3312, -0.023243742172, 0.996822518271, True, 467, 442, 25, 25, 0], ['second-half', 532, 138, 3784, 7.112781954887, 548, 3236, -0.202363858847, 0.972336319193, True, 461, 437, 24, 24, 0], ['even-positions', 532, 168, 4248, 7.984962406015, 613, 3635, 0.66981659228, 1.091565719855, True, 509, 499, 10, 10, 0], ['odd-positions', 531, 170, 4000, 7.532956685499, 622, 3378, 0.217810871764, 1.029775328792, True, 473, 458, 15, 13, 2]], [['N-half', 14.630291627469, 7.315145813735, 2.0], ['N-double', 3.657572906867, -3.657572906867, 0.5], ['V=V1-literal-width', 6636.0, -1140.0, 0.853395061728], ['V=V-V1-literal-width', 8388.0, 612.0, 1.078703703704]]], [['drop-one-hapax-type', 1062, 206, 7768, 7.31450094162, 773, 6995, -0.000644872115, 0.999911844257, True, 925, 875, 50, 50, 0], ['duplicate-hapax-occurrences', 1101, 207, 8072, 7.331516802906, 710, 7362, 0.016370989172, 1.00223795801, True, 964, 914, 50, 50, 0]], [7.315145813735, 7.40545625588, 8.428974600188, 7.771401693321, 7.500470366886, 8.233301975541, 8.218250235183, 8.218250235183, 7.789275634995, 9.306679209784, 7.872060206961, 7.774223894638, 7.872060206961, 7.962370649106, 10.428033866416, 7.504233301976, 7.712135465663, 7.950141110066, 7.712135465663, 8.514581373471, 9.249294449671, 9.8673565381, 10.355597365945, 7.155221072437, 7.244590780809, 40, 7.143932267168, 7582, 7.157102539981, 947, 11.101743729652, 54, 8.229539040452, 0.914393226717, 7.29684905832, 7.378213438917, 1.876763875823, 6.807493340676, 0.859022556391, 8.96801505174, 5.551885693752, 7.155221072437, 0.027776447521, 7.748824082785, 8, 7.127444624916, 7.129326092461, 7.507298621679, 4.794874577343, 5.043996227744, 4.900398199137, 5.041565929059, 5.013572035612, 4.940368146358, 5.001612524273, 4.803767388499, 5.045503098939, 4.850519506909, 4.977412443707, 4.921947627072, 4.85476844583, 5.041812052295, 5.037263724909, 5.030752186002, 5.059076612332, 5.062833600255, 5.065542034103, 5.06390994048, 4.590472132646, 0.028476645159, 0.00081091932, 0.010148066009, 0.989851933991, 0.032925682032, 225.05, 224.146341463415, 244.964252116651, 243.0056089701, 228.284084482512, 214.674146341463, 235.71305962091, 367.415749656121, 253.233169908953, 235.0, 235.0, 29.560112330753, 6.348976406564, 0.194731890875], [-0.209902850499, 0.149503719114, -0.05766444464, 0.145997539253, 0.105610888001, 0.0, 0.0883569603, -0.197073235945, 0.151677674714, -0.129624186564, 0.053443624079, -0.026575191824, -0.123494263453, 0.146352620024, 0.13979077066, 0.13039660577, 0.171260115172, 0.176680303017, 0.180587747099, 0.178233133723, -0.504793243809, 0.970550055238, 1.020975781221, 0.991909520498, 1.020483854584, 1.014817496811, 1.0, 1.012396723503, 0.972350085295, 1.021280793145, 0.981813371638, 1.007498286818, 0.996271427809, 0.982673416638, 1.020533673389, 1.019613027953, 1.018295000892, 1.024028263169, 1.024788730368, 1.025336955473, 1.025006596768, 0.929176125474, -0.397604039318, -0.038197469705, -0.245365633458, -0.041703649566, -0.082090300818, -0.187701188819, -0.099344228519, -0.384774424764, -0.036023514105, -0.317325375382, -0.13425756474, -0.214276380643, -0.311195452272, -0.041348568795, -0.047910418159, -0.057304583049, -0.016441073647, -0.011020885801, -0.00711344172, -0.009468055096, -0.692494432628, 0.945646464275, 0.994778303717, 0.966457861578, 0.994298999551, 0.988778036295, 0.974340745407, 0.986419378226, 0.947400306903, 0.995075489263, 0.956620772373, 0.981646631775, 0.970707845599, 0.957458749259, 0.994347540043, 0.993450517682, 0.992166310213, 0.997752461254, 0.998493415431, 0.999027573489, 0.998705691542, 0.905334158708, -5.10922435571, 3.639055120731, -1.403604497558, 3.55371154632, 2.570664094936, 0.0, 2.150687961069, -4.796939987023, 3.691971157244, -3.155169401011, 1.300865925119, -0.646864094524, -3.005961553756, 3.562354531963, 3.402633210847, 3.173970779907, 4.16862538798, 4.3005576399, 4.395668346698, 4.338354937273, -12.287122017334, -9.67804027807, -0.92976080163, -5.972420419918, -1.01510437604, -1.998151827424, -4.56881592236, -2.418127961291, -9.365755909383, -0.876844765116, -7.723985323371, -3.267949997242, -5.215680016884, -7.574777476116, -1.006461390397, -1.166182711513, -1.394845142453, -0.40019053438, -0.26825828246, -0.173147575662, -0.230460985088, -16.855937939694, 85.228285058904, 84.324626522319, 105.142537175555, 103.183894029005, 88.462369541416, 74.852431400368, 95.891344679814, 227.594034715025, 113.411454967857, 95.178285058904, 95.178285058904, -110.261602610342, -133.472738534532, -139.626983050221, 1.609549704742, 1.603086770591, 1.751975737244, 1.737967590173, 1.632679763502, 1.535341963385, 1.685811533067, 2.627744551774, 1.811114747202, 1.680711755674, 1.680711755674, 0.211412886355, 0.045407656523, 0.001392715652, 65.800413775102, 64.896755238516, 85.714665891753, 83.756022745202, 69.034498257613, 55.424560116565, 76.463473396011, 208.166163431223, 93.983583684054, 75.750413775102, 75.750413775102, -129.689473894145, -152.900609818335, -159.054854334023, 1.413190485043, 1.407516005391, 1.538241058728, 1.525941854737, 1.433498760619, 1.348035818682, 1.480148647219, 2.307169257804, 1.590165324206, 1.47567102415, 1.47567102415, 0.18562128186, 0.039868087303, 0.001222809399], [0.183574879227, 0.193236714976, 0.816425120773, 0.035747883349, 0.075258701787]])
+
+    def test_spectrum(self):
+        self.assertEqual(self.spectrum, [[1, 38, 0.183574879227, 0.035747883349, 0.183574879227, 0.035747883349, 0.050425725983, 0.050425725983, 0.052454134389, 0.052454134389, 10.733772342427, 594.368421052632], [2, 40, 0.193236714976, 0.075258701787, 0.376811594203, 0.111006585136, 0.095600421158, 0.146026147141, 0.098598480889, 0.151052615279, 9.583772342427, 412.25], [3, 27, 0.130434782609, 0.07619943556, 0.507246376812, 0.187206020696, 0.090541598477, 0.236567745617, 0.089909408402, 0.240962023681, 8.631303206625, 321.333333333333], [4, 23, 0.111111111111, 0.086547507056, 0.618357487923, 0.273753527752, 0.097797632074, 0.334365377692, 0.096567265368, 0.337529289049, 8.162033211992, 346.913043478261], [5, 17, 0.082125603865, 0.079962370649, 0.700483091787, 0.353715898401, 0.086744816047, 0.421110193739, 0.089980364683, 0.427509653732, 8.231615479682, 360.117647058824], [6, 8, 0.038647342995, 0.045155221072, 0.739130434783, 0.398871119473, 0.047318879401, 0.468429073139, 0.045021571387, 0.472531225119, 7.293494564649, 301.625], [7, 18, 0.086956521739, 0.118532455315, 0.826086956522, 0.517403574788, 0.120513577256, 0.588942650395, 0.113784548416, 0.586315773534, 7.022132130787, 267.444444444444], [8, 5, 0.024154589372, 0.037629350894, 0.850241545894, 0.555032925682, 0.037241208616, 0.626183859011, 0.036164809718, 0.622480583252, 7.030439009094, 480.4], [9, 7, 0.033816425121, 0.059266227658, 0.884057971014, 0.61429915334, 0.057241940811, 0.683425799822, 0.058469777637, 0.680950360889, 7.216841125496, 196.857142857143], [10, 3, 0.014492753623, 0.02822201317, 0.898550724638, 0.64252116651, 0.026656191692, 0.710081991514, 0.024116491376, 0.705066852265, 6.250994564649, 475.666666666667], ['>10', 21, 0.101449275362, 0.35747883349, 1.0, 1.0, 0.289918008486, 1.0, 0.294933147735, 1.0, 6.035263570497, 289.619047619048]])
+
+    def test_eligible_anchors(self):
+        self.assertEqual(self.per_id, [['DEFAULT_BURST_ROWS', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['DEFAULT_CLOSURE_FAIL_MM', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['DEFAULT_CLOSURE_WARN_MM', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['DEFAULT_MAX_SATURATION_PCT', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['DEFAULT_STALE_GAP_FACTOR', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['DEFAULT_TORQUE_CAP', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['DataError', 16, 0.015051740357, 6.053925881531, 0.06316104092, 0.012784683054, 16, 4, 96.690357478833, 0.012434459552, 7.128412745045, 0.000968120129, 1.000135829905, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.121969723319, -0.005474901597, 0.999231856312, 7.335243553009, 0.020097739274, 1.002747414718, 7680], ['Optional', 9, 0.008466603951, 6.884000880089, 0.04039946586, 0.008177420116, 9, 1, 65.270617748511, 0.008393855163, 7.127596063263, 0.000151438347, 1.000021247215, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117256636676, -0.01018798824, 0.998570597349, 7.316888045541, 0.001742231806, 1.000238167748, 7712], ['Path', 9, 0.008466603951, 6.884000880089, 0.04039946586, 0.008177420116, 9, 2, 64.603951081844, 0.008308121281, 7.127596063263, 0.000151438347, 1.000021247215, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117256636676, -0.01018798824, 0.998570597349, 7.309297912713, -0.005847901021, 0.999200576288, 7704], ['SeedTriage', 9, 0.008466603951, 6.884000880089, 0.04039946586, 0.008177420116, 9, 4, 63.520617748511, 0.008168803723, 7.127596063263, 0.000151438347, 1.000021247215, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117256636676, -0.01018798824, 0.998570597349, 7.324478178368, 0.009332364633, 1.001275759209, 7720], ['Sequence', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 1, 47.069300721229, 0.006053150813, 7.127003605181, -0.000441019735, 0.999938123723, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117339793097, -0.010104831819, 0.998582264423, 7.318826868496, 0.003681054761, 1.000503210032, 7736], ['TORQUE_COLUMNS', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['Thresholds', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 3, 50.053073063656, 0.006436866392, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.310606060606, -0.004539753129, 0.999379403604, 7720], ['_parse_finite', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 2, 26.935089369708, 0.003463874662, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.327667610954, 0.012521797219, 1.001711763174, 7760], ['_runs', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['_write_fixture', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['add_argument', 10, 0.009407337723, 6.731997786644, 0.043897133446, 0.008885397231, 10, 7, 49.787723424271, 0.00640274221, 7.127747316486, 0.00030269157, 1.000042468456, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117563894973, -0.009880729943, 0.99861370653, 7.346628679962, 0.031482866227, 1.004303792027, 7736], ['anomalies', 22, 0.020696142992, 5.594494262894, 0.080255667309, 0.016244875874, 22, 8, 130.409658200063, 0.016770789378, 7.128857367141, 0.001412742225, 1.000198211603, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.129669742183, 0.002225117267, 1.000312190046, 7.339097022094, 0.023951208359, 1.00327419425, 7640], ['append', 15, 0.014111006585, 6.147035285923, 0.060124179359, 0.01216997956, 15, 6, 93.956585136406, 0.012082894179, 7.12832211318, 0.000877488264, 1.000123114007, 7.337099811676, 0.021953997941, 1.003001170243, 7792, 7.120974321339, -0.006470303577, 0.999092198689, 7.328244274809, 0.013098461074, 1.001790594666, 7680], ['args', 12, 0.011288805268, 6.46896338081, 0.050618367585, 0.010245869556, 12, 0, 80.805268109125, 0.010391623985, 7.128007058734, 0.000562433818, 1.000078911005, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118584036956, -0.00886058796, 0.998756835244, 7.307326355852, -0.007819457883, 0.998931059191, 7680], ['bad', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['beside_script', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['bool', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['breach', 8, 0.007525870179, 7.053925881531, 0.036797056156, 0.007448241723, 8, 0, 61.870178739417, 0.007956555908, 7.127425809527, -1.8815389e-05, 0.999997360149, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117103515081, -0.010341109835, 0.99854911397, 7.302369668246, -0.012776145488, 0.998253466737, 7704], ['burst', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.281663516068, -0.033482297667, 0.995422880347, 7704], ['burst_rows', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 49.88640639699, 0.006415432921, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.318181818182, 0.003036004447, 1.000415029929, 7728], ['c', 13, 0.01222953904, 6.35348616339, 0.053857679465, 0.010901551842, 13, 1, 85.205707118219, 0.010957524064, 7.12812039595, 0.000675771034, 1.000094812527, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119274698795, -0.008169926121, 0.998853736991, 7.299047619048, -0.016098194687, 0.997799333725, 7664], ['check', 14, 0.013170272813, 6.246570959473, 0.057024555675, 0.011542572129, 13, 7, 76.789479460646, 0.00987519026, 7.128224996935, 0.000780372019, 1.000109488331, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.120073884529, -0.007370740387, 0.998965864938, 7.336510962822, 0.021365149087, 1.00292067303, 7696], ['checks', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 0, 46.402634054563, 0.005967416931, 7.127003605181, -0.000441019735, 0.999938123723, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117339793097, -0.010104831819, 0.998582264423, 7.296121097446, -0.019024716289, 0.997399270394, 7712], ['clean', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['closure', 14, 0.013170272813, 6.246570959473, 0.057024555675, 0.011542572129, 14, 3, 85.789479460646, 0.011032597667, 7.128224996935, 0.000780372019, 1.000109488331, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.120073884529, -0.007370740387, 0.998965864938, 7.313632030505, -0.001513783229, 0.999793061783, 7672], ['closure_breach_episodes', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['closure_breach_rows', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.31190926276, -0.003236550975, 0.999557554824, 7736], ['closure_fail_mm', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 50.13640639699, 0.006447583127, 7.127231076857, -0.000213548059, 0.999970038623, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.117123199541, -0.010321425375, 0.998551875754, 7.310606060606, -0.004539753129, 0.999379403604, 7720], ['closure_max_mm', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['closure_warn_mm', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 50.13640639699, 0.006447583127, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.310606060606, -0.004539753129, 0.999379403604, 7720], ['closure_warn_rows', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['column', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 1, 22.401317027281, 0.002880827807, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['cubes', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 2, 52.469739730323, 0.006747651714, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.325757575758, 0.010611762023, 1.001450656254, 7736], ['current', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 5, 3, 43.73640639699, 0.00562453786, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.333333333333, 0.018187519599, 1.002486282579, 7744], ['d', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 5, 4, 39.73640639699, 0.005110134568, 7.127231076857, -0.000213548059, 0.999970038623, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.117123199541, -0.010321425375, 0.998551875754, 7.333333333333, 0.018187519599, 1.002486282579, 7744], ['default', 8, 0.007525870179, 7.053925881531, 0.036797056156, 0.007448241723, 8, 5, 41.320178739417, 0.005313808994, 7.127425809527, -1.8815389e-05, 0.999997360149, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117103515081, -0.010341109835, 0.99854911397, 7.332701421801, 0.017555608066, 1.002399898582, 7736], ['deltas', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 2, 26.235089369708, 0.003373854086, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.320113314448, 0.004967500713, 1.000679070635, 7752], ['detail', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 2, 28.935089369708, 0.003721076308, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.327667610954, 0.012521797219, 1.001711763174, 7760], ['dict', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['directory', 14, 0.013170272813, 6.246570959473, 0.057024555675, 0.011542572129, 13, 5, 85.272812793979, 0.010966153909, 7.128224996935, 0.000780372019, 1.000109488331, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.120073884529, -0.007370740387, 0.998965864938, 7.321258341277, 0.006112527543, 1.000835598865, 7680], ['encoding', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['entry', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 0, 54.13640639699, 0.006961986419, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.295454545455, -0.01969126828, 0.997308150954, 7704], ['events', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['exc', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 1, 25.201317027281, 0.003240910112, 7.125925218149, -0.001519406767, 0.99978682307, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.119570541639, -0.007874083276, 0.998895244552, 7.31320754717, -0.001938266565, 0.999735033776, 7752], ['failed', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['fieldnames', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['final', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['final_outside_box', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['float', 20, 0.018814675447, 5.731997786644, 0.074752927654, 0.015131043971, 20, 5, 116.542113515208, 0.014987411717, 7.128724701803, 0.001280076887, 1.000179598293, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.126800514539, -0.000644110377, 0.99990962955, 7.34803451582, 0.032888702085, 1.004495973549, 7664], ['frozen', 8, 0.007525870179, 7.053925881531, 0.036797056156, 0.007448241723, 8, 0, 61.870178739417, 0.007956555908, 7.127425809527, -1.8815389e-05, 0.999997360149, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117103515081, -0.010341109835, 0.99854911397, 7.294786729858, -0.020359083877, 0.997216858776, 7696], ['frozen_rows', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['get', 10, 0.009407337723, 6.731997786644, 0.043897133446, 0.008885397231, 10, 5, 64.004390090938, 0.008231017244, 7.127747316486, 0.00030269157, 1.000042468456, 7.329566854991, 0.014421041256, 1.001971394914, 7784, 7.117563894973, -0.009880729943, 0.99861370653, 7.346628679962, 0.031482866227, 1.004303792027, 7736], ['help', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 2, 27.185089369708, 0.003496024868, 7.126386823606, -0.00105780131, 0.999851587579, 7.337099811676, 0.021953997941, 1.003001170243, 7792, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['i', 13, 0.01222953904, 6.35348616339, 0.053857679465, 0.010901551842, 10, 6, 78.505707118219, 0.010095898549, 7.12812039595, 0.000675771034, 1.000094812527, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.119274698795, -0.008169926121, 0.998853736991, 7.344761904762, 0.029616091027, 1.004048598863, 7712], ['int', 29, 0.027281279398, 5.195944886404, 0.098255015901, 0.019888197193, 29, 1, 166.279397930386, 0.021383667429, 7.129240306227, 0.001795681311, 1.000251939006, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.141710869809, 0.014266244893, 1.002001593228, 7.334622823985, 0.01947701025, 1.0026625594, 7584], ['isinstance', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 1, 39.668861712135, 0.005101448265, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.31190926276, -0.003236550975, 0.999557554824, 7736], ['isolated', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.306967984934, -0.008177828801, 0.998882068928, 7760, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['join', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 0, 46.402634054563, 0.005967416931, 7.127003605181, -0.000441019735, 0.999938123723, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.117339793097, -0.010104831819, 0.998582264423, 7.303689687796, -0.011456125939, 0.99843391694, 7720], ['json', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['key', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 2, 26.935089369708, 0.003463874662, 7.126386823606, -0.00105780131, 0.999851587579, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.118506160317, -0.008938464599, 0.998745908938, 7.320113314448, 0.004967500713, 1.000679070635, 7752], ['len', 9, 0.008466603951, 6.884000880089, 0.04039946586, 0.008177420116, 9, 1, 66.603951081844, 0.008565322927, 7.127596063263, 0.000151438347, 1.000021247215, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117256636676, -0.01018798824, 0.998570597349, 7.309297912713, -0.005847901021, 0.999200576288, 7704], ['lengths', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 1, 29.135089369708, 0.003746796472, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.312559017941, -0.002586795793, 0.999646378096, 7744], ['lines', 8, 0.007525870179, 7.053925881531, 0.036797056156, 0.007448241723, 8, 1, 58.620178739417, 0.007538603233, 7.127425809527, -1.8815389e-05, 0.999997360149, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117103515081, -0.010341109835, 0.99854911397, 7.309952606635, -0.0051932071, 0.999290074698, 7712], ['list', 12, 0.011288805268, 6.46896338081, 0.050618367585, 0.010245869556, 12, 1, 80.138601442458, 0.010305890103, 7.128007058734, 0.000562433818, 1.000078911005, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118584036956, -0.00886058796, 0.998756835244, 7.307326355852, -0.007819457883, 0.998931059191, 7680], ['main', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 6, 4, 37.13640639699, 0.004775772428, 7.127231076857, -0.000213548059, 0.999970038623, 7.329566854991, 0.014421041256, 1.001971394914, 7784, 7.117123199541, -0.010321425375, 0.998551875754, 7.318181818182, 0.003036004447, 1.000415029929, 7728], ['max', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 2, 35.002195045469, 0.004501311091, 7.126730070289, -0.000714554627, 0.999899746029, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.117785598969, -0.009659025947, 0.998644812208, 7.327032136106, 0.011886322371, 1.001624892063, 7752], ['max_saturation_pct', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 0, 46.402634054563, 0.005967416931, 7.127003605181, -0.000441019735, 0.999938123723, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117339793097, -0.010104831819, 0.998582264423, 7.303689687796, -0.011456125939, 0.99843391694, 7720], ['missed', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 0, 54.13640639699, 0.006961986419, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.30303030303, -0.012115510704, 0.998343777279, 7712], ['missed_pick', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 0, 54.13640639699, 0.006961986419, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.30303030303, -0.012115510704, 0.998343777279, 7712], ['missing', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['missing_events', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['name', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 2, 44.402634054563, 0.005710215285, 7.127003605181, -0.000441019735, 0.999938123723, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117339793097, -0.010104831819, 0.998582264423, 7.326395458846, 0.011249645111, 1.001537856578, 7744], ['ok', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 2, 35.668861712135, 0.004587044973, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.327032136106, 0.011886322371, 1.001624892063, 7752], ['outcome', 9, 0.008466603951, 6.884000880089, 0.04039946586, 0.008177420116, 9, 2, 61.453951081844, 0.007903028689, 7.127596063263, 0.000151438347, 1.000021247215, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117256636676, -0.01018798824, 0.998570597349, 7.294117647059, -0.021028166676, 0.997125393367, 7688], ['parser', 12, 0.011288805268, 6.46896338081, 0.050618367585, 0.010245869556, 12, 7, 67.255268109125, 0.008649082833, 7.128007058734, 0.000562433818, 1.000078911005, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118584036956, -0.00886058796, 0.998756835244, 7.345385347288, 0.030239533554, 1.004133825124, 7720], ['part', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['path', 19, 0.017873941675, 5.805998368088, 0.071932094623, 0.01456006769, 19, 5, 114.475007839448, 0.014721580226, 7.12865317034, 0.001208545425, 1.000169562233, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.125474049226, -0.001970575689, 0.999723522834, 7.333333333333, 0.018187519599, 1.002486282579, 7656], ['payload', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['pose', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['positive', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 1, 22.701317027281, 0.002919408054, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['previous', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['print', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['r', 35, 0.032925682032, 4.924642864586, 0.1123918919, 0.022749699733, 33, 6, 198.432031984948, 0.025518522632, 7.129499871151, 0.002055246235, 1.000288356675, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.154141406987, 0.026696782071, 1.003745631636, 7.346303501946, 0.031157688211, 1.004259339322, 7552], ['range', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 3, 31.652195045469, 0.004070498334, 7.126730070289, -0.000714554627, 0.999899746029, 7.306967984934, -0.008177828801, 0.998882068928, 7760, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['raw', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 49.33640639699, 0.006344702469, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.310606060606, -0.004539753129, 0.999379403604, 7720], ['reader', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['result', 11, 0.010348071496, 6.594494262894, 0.047300570236, 0.009574300707, 11, 2, 78.071495766698, 0.010040058612, 7.127883390799, 0.000438765883, 1.000061560055, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118010407565, -0.009434217351, 0.998676353469, 7.330798479087, 0.015652665353, 1.002139761223, 7712], ['results', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 52.469739730323, 0.006747651714, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.30303030303, -0.012115510704, 0.998343777279, 7712], ['results_dir', 8, 0.007525870179, 7.053925881531, 0.036797056156, 0.007448241723, 8, 1, 57.536845406083, 0.007399285675, 7.127425809527, -1.8815389e-05, 0.999997360149, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117103515081, -0.010341109835, 0.99854911397, 7.309952606635, -0.0051932071, 0.999290074698, 7712], ['row', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 3, 46.803073063656, 0.006018913717, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.333333333333, 0.018187519599, 1.002486282579, 7744], ['row_number', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 2, 49.669739730323, 0.00638756941, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.318181818182, 0.003036004447, 1.000415029929, 7728], ['rows', 9, 0.008466603951, 6.884000880089, 0.04039946586, 0.008177420116, 9, 2, 63.603951081844, 0.008179520458, 7.127596063263, 0.000151438347, 1.000021247215, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117256636676, -0.01018798824, 0.998570597349, 7.309297912713, -0.005847901021, 0.999200576288, 7704], ['saturated', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['saturated_rows', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['saturation_bursts', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['saturation_max_run', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 43.668861712135, 0.005615851558, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['saturation_pct', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['saturation_runs', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['seed', 14, 0.013170272813, 6.246570959473, 0.057024555675, 0.011542572129, 14, 3, 87.939479460646, 0.011309089437, 7.128224996935, 0.000780372019, 1.000109488331, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.120073884529, -0.007370740387, 0.998965864938, 7.298379408961, -0.016766404774, 0.997707987619, 7656], ['seeds', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['self', 14, 0.013170272813, 6.246570959473, 0.057024555675, 0.011542572129, 12, 4, 91.772812793979, 0.011802059258, 7.128224996935, 0.000780372019, 1.000109488331, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.120073884529, -0.007370740387, 0.998965864938, 7.32888465205, 0.013738838315, 1.001878135948, 7688], ['self_test', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['stale', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['stale_frozen_rows', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 38.668861712135, 0.004972847442, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['stale_gap_factor', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 0, 46.402634054563, 0.005967416931, 7.127003605181, -0.000441019735, 0.999938123723, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117339793097, -0.010104831819, 0.998582264423, 7.303689687796, -0.011456125939, 0.99843391694, 7720], ['stale_gaps', 5, 0.004703668862, 7.731997786644, 0.025208901533, 0.005102636238, 5, 0, 38.668861712135, 0.004972847442, 7.126730070289, -0.000714554627, 0.999899746029, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117785598969, -0.009659025947, 0.998644812208, 7.304347826087, -0.010797987648, 0.998523886205, 7728], ['stale_nonincreasing_t', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['stale_rows', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['str', 26, 0.024459078081, 5.35348616339, 0.090761617919, 0.018371428046, 25, 5, 158.411414236438, 0.020371838251, 7.129089192184, 0.001644567268, 1.000230737291, 7.322033898305, 0.00688808457, 1.000941619586, 7776, 7.136196183528, 0.008751558613, 1.00122786764, 7.313404050145, -0.00174176359, 0.999761896258, 7584], ['sum', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 49.93640639699, 0.006421862963, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.310606060606, -0.004539753129, 0.999379403604, 7720], ['taus', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 49.73640639699, 0.006396142798, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.287878787879, -0.027267025856, 0.996272524629, 7696], ['thresholds', 24, 0.022577610536, 5.46896338081, 0.085587128083, 0.017324038522, 24, 3, 156.527202884917, 0.02012952712, 7.128978219586, 0.00153359467, 1.000215167532, 7.329566854991, 0.014421041256, 1.001971394914, 7784, 7.132808162422, 0.005363537506, 1.000752519001, 7.330125120308, 0.014979306573, 1.002047711277, 7616], ['times', 10, 0.009407337723, 6.731997786644, 0.043897133446, 0.008885397231, 10, 1, 73.737723424271, 0.009482731922, 7.127747316486, 0.00030269157, 1.000042468456, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117563894973, -0.009880729943, 0.99861370653, 7.308641975309, -0.006503838426, 0.99911090789, 7696], ['torque_cap', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 0, 46.402634054563, 0.005967416931, 7.127003605181, -0.000441019735, 0.999938123723, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117339793097, -0.010104831819, 0.998582264423, 7.303689687796, -0.011456125939, 0.99843391694, 7720], ['triage', 31, 0.029162746943, 5.099729571144, 0.103086320216, 0.02086612114, 31, 9, 164.130275948573, 0.021107288574, 7.129332450024, 0.001887825108, 1.000264867033, 7.329566854991, 0.014421041256, 1.001971394914, 7784, 7.145656044028, 0.018211419112, 1.002555111975, 7.403100775194, 0.087954961459, 1.012023678502, 7640], ['triage_seed', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['tuple', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 2, 26.585089369708, 0.003418864374, 7.126386823606, -0.00105780131, 0.999851587579, 7.329566854991, 0.014421041256, 1.001971394914, 7784, 7.118506160317, -0.008938464599, 0.998745908938, 7.320113314448, 0.004967500713, 1.000679070635, 7752], ['type', 6, 0.005644402634, 7.46896338081, 0.029221585564, 0.005914859925, 6, 5, 26.602634054563, 0.003421120635, 7.127003605181, -0.000441019735, 0.999938123723, 7.337099811676, 0.021953997941, 1.003001170243, 7792, 7.117339793097, -0.010104831819, 0.998582264423, 7.349101229896, 0.033955416161, 1.004641796216, 7768], ['unsorted', 3, 0.002822201317, 8.46896338081, 0.016566993668, 0.003353392536, 3, 0, 26.201317027281, 0.003369510935, 7.125925218149, -0.001519406767, 0.99978682307, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.119570541639, -0.007874083276, 0.998895244552, 7.305660377358, -0.009485436376, 0.998703315475, 7744], ['v', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736], ['value', 7, 0.006585136406, 7.246570959473, 0.033076746571, 0.006695198736, 7, 1, 51.13640639699, 0.00657618395, 7.127231076857, -0.000213548059, 0.999970038623, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117123199541, -0.010321425375, 0.998551875754, 7.310606060606, -0.004539753129, 0.999379403604, 7720], ['verified', 9, 0.008466603951, 6.884000880089, 0.04039946586, 0.008177420116, 9, 0, 69.603951081844, 0.008951125396, 7.127596063263, 0.000151438347, 1.000021247215, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.117256636676, -0.01018798824, 0.998570597349, 7.256166982922, -0.058978830813, 0.991937436066, 7648], ['warn_only', 4, 0.003762935089, 8.053925881531, 0.021006795926, 0.00425207096, 4, 0, 34.935089369708, 0.004492681246, 7.126386823606, -0.00105780131, 0.999851587579, 7.31450094162, -0.000644872115, 0.999911844257, 7768, 7.118506160317, -0.008938464599, 0.998745908938, 7.305004721435, -0.010141092299, 0.998613685556, 7736]])
+        self.assertEqual(self.singletons, ['ArgumentParser', 'DictReader', 'Error', 'Exception', 'JSONDecodeError', 'TemporaryDirectory', 'TypeError', '__doc__', '__file__', '__name__', 'abs', 'all', 'argparse', 'asdict', 'default_factory', 'description', 'exit', 'field', 'file', 'indent', 'is_dir', 'loads', 'map', 'median', 'nargs', 'newline', 'object', 'open', 'parse_args', 'property', 'read_text', 'resolve', 'split', 'splitlines', 'statistics', 'stderr', 'tempfile', 'values'])
+        self.assertEqual(self.exactly_two, ['FROZEN_COLUMNS', 'OSError', 'REQUIRED_COLUMNS', 'UnicodeDecodeError', 'ValueError', 'a', 'action', 'any', 'argv', 'b', 'cl', 'classify', 'csv', 'dataclass', 'dumps', 'enumerate', 'exists', 'flag', 'flags', 'gap_limit', 'handle', 'index', 'isfinite', 'kwargs', 'math', 'parent', 'parse_seeds', 'render_text', 'sorted_count', 'strip', 'sys', 't', 'tau', 'tmp', 'triage_control_log', 'triage_result_json', 'validate', 'verdict', 'write_text', 'zip'])
+        self.assertEqual(self.eligible_ids, ['DEFAULT_BURST_ROWS', 'DEFAULT_CLOSURE_FAIL_MM', 'DEFAULT_CLOSURE_WARN_MM', 'DEFAULT_MAX_SATURATION_PCT', 'DEFAULT_STALE_GAP_FACTOR', 'DEFAULT_TORQUE_CAP', 'DataError', 'Optional', 'Path', 'SeedTriage', 'Sequence', 'TORQUE_COLUMNS', 'Thresholds', '_parse_finite', '_runs', '_write_fixture', 'add_argument', 'anomalies', 'append', 'args', 'bad', 'beside_script', 'bool', 'breach', 'burst', 'burst_rows', 'c', 'check', 'checks', 'clean', 'closure', 'closure_breach_episodes', 'closure_breach_rows', 'closure_fail_mm', 'closure_max_mm', 'closure_warn_mm', 'closure_warn_rows', 'column', 'cubes', 'current', 'd', 'default', 'deltas', 'detail', 'dict', 'directory', 'encoding', 'entry', 'events', 'exc', 'failed', 'fieldnames', 'final', 'final_outside_box', 'float', 'frozen', 'frozen_rows', 'get', 'help', 'i', 'int', 'isinstance', 'isolated', 'join', 'json', 'key', 'len', 'lengths', 'lines', 'list', 'main', 'max', 'max_saturation_pct', 'missed', 'missed_pick', 'missing', 'missing_events', 'name', 'ok', 'outcome', 'parser', 'part', 'path', 'payload', 'pose', 'positive', 'previous', 'print', 'r', 'range', 'raw', 'reader', 'result', 'results', 'results_dir', 'row', 'row_number', 'rows', 'saturated', 'saturated_rows', 'saturation_bursts', 'saturation_max_run', 'saturation_pct', 'saturation_runs', 'seed', 'seeds', 'self', 'self_test', 'stale', 'stale_frozen_rows', 'stale_gap_factor', 'stale_gaps', 'stale_nonincreasing_t', 'stale_rows', 'str', 'sum', 'taus', 'thresholds', 'times', 'torque_cap', 'triage', 'triage_seed', 'tuple', 'type', 'unsorted', 'v', 'value', 'verified', 'warn_only'])
+        self.assertEqual(self.elig_counts, [38, 40, 129])
+        self.assertEqual(self.agg, [129, [-0.001999793173, -0.009485436376, -0.058978830813, 0.087954961459], [0.000931793238, -0.000644872115, -0.008177828801, 0.021953997941]])
+        self.assertEqual(self.bands, [[], ['_write_fixture', 'bool', 'breach', 'burst', 'c', 'checks', 'closure_breach_episodes', 'closure_warn_rows', 'dict', 'encoding', 'entry', 'fieldnames', 'final_outside_box', 'frozen', 'help', 'isolated', 'join', 'json', 'max_saturation_pct', 'missed', 'missed_pick', 'outcome', 'pose', 'previous', 'print', 'range', 'results', 'saturated', 'saturated_rows', 'saturation_bursts', 'saturation_max_run', 'saturation_pct', 'saturation_runs', 'seed', 'seeds', 'stale', 'stale_frozen_rows', 'stale_gap_factor', 'stale_gaps', 'stale_nonincreasing_t', 'stale_rows', 'taus', 'torque_cap', 'v', 'verified', 'warn_only'], ['DEFAULT_BURST_ROWS', 'DEFAULT_CLOSURE_FAIL_MM', 'DEFAULT_CLOSURE_WARN_MM', 'DEFAULT_MAX_SATURATION_PCT', 'DEFAULT_STALE_GAP_FACTOR', 'DEFAULT_TORQUE_CAP', 'Path', 'TORQUE_COLUMNS', 'Thresholds', '_runs', 'args', 'bad', 'beside_script', 'clean', 'closure', 'closure_breach_rows', 'closure_fail_mm', 'closure_max_mm', 'closure_warn_mm', 'column', 'events', 'exc', 'failed', 'final', 'frozen_rows', 'isinstance', 'len', 'lengths', 'lines', 'list', 'missing', 'missing_events', 'part', 'payload', 'positive', 'raw', 'reader', 'results_dir', 'rows', 'self_test', 'str', 'sum', 'times', 'triage_seed', 'unsorted', 'value'], ['Optional', 'SeedTriage', 'Sequence', 'burst_rows', 'deltas', 'directory', 'key', 'main', 'row_number', 'tuple'], ['DataError', '_parse_finite', 'add_argument', 'anomalies', 'append', 'check', 'cubes', 'current', 'd', 'default', 'detail', 'float', 'get', 'i', 'int', 'max', 'name', 'ok', 'parser', 'path', 'r', 'result', 'row', 'self', 'thresholds', 'triage', 'type'], []])
+        self.assertEqual(self.band_counts, [0, 46, 46, 10, 27, 0])
+        self.assertEqual(self.top_elig, [['r', 35, 4.924642864586, 33, 6, 0.031157688211, -0.000644872115], ['triage', 31, 5.099729571144, 31, 9, 0.087954961459, 0.014421041256], ['int', 29, 5.195944886404, 29, 1, 0.01947701025, -0.000644872115], ['str', 26, 5.35348616339, 25, 5, -0.00174176359, 0.00688808457], ['thresholds', 24, 5.46896338081, 24, 3, 0.014979306573, 0.014421041256], ['anomalies', 22, 5.594494262894, 22, 8, 0.023951208359, -0.000644872115], ['float', 20, 5.731997786644, 20, 5, 0.032888702085, -0.000644872115], ['path', 19, 5.805998368088, 19, 5, 0.018187519599, -0.000644872115], ['DataError', 16, 6.053925881531, 16, 4, 0.020097739274, -0.000644872115], ['append', 15, 6.147035285923, 15, 6, 0.013098461074, 0.021953997941]])
+        self.assertEqual(self.bot_elig, [['DEFAULT_BURST_ROWS', 3, 8.46896338081, 3, 0, -0.001938266565, -0.000644872115], ['DEFAULT_CLOSURE_FAIL_MM', 3, 8.46896338081, 3, 0, -0.001938266565, 0.00688808457], ['DEFAULT_CLOSURE_WARN_MM', 3, 8.46896338081, 3, 0, -0.001938266565, -0.000644872115], ['DEFAULT_MAX_SATURATION_PCT', 3, 8.46896338081, 3, 0, -0.001938266565, -0.000644872115], ['DEFAULT_STALE_GAP_FACTOR', 3, 8.46896338081, 3, 0, -0.001938266565, 0.00688808457], ['DEFAULT_TORQUE_CAP', 3, 8.46896338081, 3, 0, -0.001938266565, -0.000644872115], ['TORQUE_COLUMNS', 3, 8.46896338081, 3, 0, -0.009485436376, -0.000644872115], ['_runs', 3, 8.46896338081, 3, 0, -0.009485436376, -0.000644872115], ['bad', 3, 8.46896338081, 3, 0, -0.009485436376, -0.000644872115], ['beside_script', 3, 8.46896338081, 3, 0, -0.009485436376, -0.000644872115]])
+        self.assertEqual(MD_ANCHORS, [])
+        root=pathlib.Path(__file__).resolve().parents[2]
+        hits=[]
+        for md in root.rglob("*.md"):
+            if ".git" in md.parts: continue
+            if "identifier-zlib" in md.read_text(errors="ignore"):
+                hits.append(str(md.relative_to(root)))
+        self.assertEqual(hits, [])
+
